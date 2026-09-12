@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24.0"
+    android:viewportHeight="24.0">
+    <!-- галочки -->
+    <path
+        android:pathData="M3.8,7.2L6,9.4L9.2,5.8M3.8,12.2L6,14.4L9.2,10.8"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- строки списка -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.5,6L20,6L20,8L11.5,8Z M11.5,11L20,11L20,13L11.5,13Z M4,16L20,16L20,18L4,18Z" />
+</vector>
