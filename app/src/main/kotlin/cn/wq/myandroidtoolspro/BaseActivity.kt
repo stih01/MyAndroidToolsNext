@@ -1,8 +1,10 @@
 package cn.wq.myandroidtoolspro
 
 import android.os.Bundle
+import android.view.Menu
 import androidx.appcompat.app.AppCompatActivity
 import cn.wq.myandroidtoolspro.helper.LanguageUtils
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 
 open class BaseActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -15,6 +17,12 @@ open class BaseActivity : AppCompatActivity() {
         cfg.locale = locale
         resources.updateConfiguration(cfg, resources.displayMetrics)
         super.onCreate(savedInstanceState)
+    }
+
+    override fun onPrepareOptionsMenu(menu: Menu?): Boolean {
+        val result = super.onPrepareOptionsMenu(menu)
+        ToolbarStyleHelper.tintMenu(menu, this)
+        return result
     }
 
 

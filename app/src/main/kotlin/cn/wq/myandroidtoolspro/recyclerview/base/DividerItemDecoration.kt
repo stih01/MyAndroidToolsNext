@@ -4,9 +4,13 @@ import android.R
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.view.View
 import androidx.recyclerview.widget.RecyclerView
 
-class DividerItemDecoration(context: Context) : RecyclerView.ItemDecoration() {
+class DividerItemDecoration(
+    context: Context,
+    private val insetStart: Int = 0
+) : RecyclerView.ItemDecoration() {
     private val mDivider: Drawable?
 
     init {
@@ -17,17 +21,17 @@ class DividerItemDecoration(context: Context) : RecyclerView.ItemDecoration() {
 
     override fun onDraw(c: Canvas, parent: RecyclerView, state: RecyclerView.State) {
         super.onDraw(c, parent, state)
-        val left = parent.getPaddingLeft()
-        val right = parent.width - parent.getPaddingRight()
-        var i = 0
+        val divider = mDivider ?: return
+        val isRtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val left = parent.paddingLeft + if (isRtl) 0 else insetStart
+        val right = parent.width - parent.paddingRight - if (isRtl) insetStart else 0
         val len = parent.childCount
-        while (i < len) {
+        for (i in 0 until len) {
             val child = parent.getChildAt(i)
             val params = child.layoutParams as RecyclerView.LayoutParams
             val top = child.bottom + params.bottomMargin
-            mDivider!!.setBounds(left, top, right, top + mDivider.intrinsicHeight)
-            mDivider.draw(c)
-            i++
+            divider.setBounds(left, top, right, top + divider.intrinsicHeight)
+            divider.draw(c)
         }
     }
 

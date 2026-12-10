@@ -1,10 +1,44 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--ff04aeda -->
-    <color name="actionbar_color">#FF2196F3</color>
-    <color name="actionbar_color_dark">#FF1976D2</color>
-    <color name="actionbar_color_light">#662196F3</color>
-    <color name="holo_red_light">#ffff4444</color>
+    <!-- Obsidian Mint Dense Palette -->
+    <color name="obsidian_light_bg">#FFFFFF</color>
+    <color name="obsidian_light_surface">#FFFFFF</color>
+    <color name="obsidian_light_seg_surface">#F8FAFC</color>
+    <color name="obsidian_light_accent">#0D9488</color>
+    <color name="obsidian_light_accent_dark">#0F766E</color>
+    <color name="obsidian_light_tint_bg">#CCFBF1</color>
+    <color name="obsidian_light_tint_border">#99F6E4</color>
+    <color name="obsidian_light_tint_text">#0F766E</color>
+    <color name="obsidian_light_header_grad_start">#CCFBF1</color>
+    <color name="obsidian_light_header_grad_center">#ECFEFA</color>
+    <color name="obsidian_light_header_grad_end">#FFFFFF</color>
+    <color name="obsidian_light_border">#E2E8F0</color>
+    <color name="obsidian_light_text">#0F172A</color>
+    <color name="obsidian_light_subtext">#475569</color>
+    <color name="obsidian_light_disabled">#E11D48</color>
+
+    <color name="obsidian_dark_bg">#161B22</color>
+    <color name="obsidian_dark_surface">#1F2630</color>
+    <color name="obsidian_dark_seg_surface">#262F3C</color>
+    <color name="obsidian_dark_accent">#2DD4BF</color>
+    <color name="obsidian_dark_accent_dark">#14B8A6</color>
+    <color name="obsidian_dark_tint_bg">#163D3E</color>
+    <color name="obsidian_dark_tint_border">#245E60</color>
+    <color name="obsidian_dark_tint_text">#3CE6CE</color>
+    <color name="obsidian_dark_header_grad_start">#164E4E</color>
+    <color name="obsidian_dark_header_grad_center">#1B3038</color>
+    <color name="obsidian_dark_header_grad_end">#1F2630</color>
+    <color name="obsidian_dark_border">#323D4D</color>
+    <color name="obsidian_dark_divider">#232B36</color>
+    <color name="obsidian_dark_text">#E6EDF3</color>
+    <color name="obsidian_dark_subtext">#9CA7B8</color>
+    <color name="obsidian_dark_disabled">#FB7185</color>
+
+    <!-- Legacy / shared semantic colors mapped to Obsidian Mint -->
+    <color name="actionbar_color">#0D9488</color>
+    <color name="actionbar_color_dark">#0F766E</color>
+    <color name="actionbar_color_light">#330D9488</color>
+    <color name="holo_red_light">#E11D48</color>
     <color name="divider_gray">#4D757575</color>
 
     <!-- log -->
@@ -17,11 +51,11 @@
     <color name="blue_grey_700">#FF455A64</color>
     <color name="blue_grey_800">#FF37474F</color>
     <color name="blue_grey_900">#FF263238</color>
-    <color name="teal_500">#ff009688</color>
+    <color name="teal_500">#0D9488</color>
 
     <color name="floating_background_default">#50000000</color>
-    <color name="splash_dark_background">#ff212121</color>
-    <color name="dark_black">#1A191B</color>
+    <color name="splash_dark_background">#161B22</color>
+    <color name="dark_black">#161B22</color>
     <color name="text_primary_black">#979297</color>
 
 </resources>

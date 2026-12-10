@@ -13,6 +13,7 @@ import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.recyclerview.base.RecyclerListFragment
 import java.util.Objects
 
@@ -45,6 +46,7 @@ open class RecyclerWithToolbarFragment : RecyclerListFragment() {
         if (mActionBar != null) {
             mActionBar!!.setDisplayHomeAsUpEnabled(true)
         }
+        ToolbarStyleHelper.setup(toolbar)
     }
 
     protected fun initActionbar(iconType: Int, title: String?) {
@@ -62,6 +64,7 @@ open class RecyclerWithToolbarFragment : RecyclerListFragment() {
             2 -> mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_close_white_24dp)
             else -> mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_menu_white)
         }
+        ToolbarStyleHelper.tintToolbarIcons(view?.findViewById(R.id.toolbar))
     }
 
     protected fun setToolbarLogo(packageName: String?) {

@@ -9,6 +9,8 @@ import android.os.StrictMode.VmPolicy
 import android.util.Log
 import android.view.KeyEvent
 import android.view.MenuItem
+import android.view.View
+import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -16,6 +18,7 @@ import androidx.drawerlayout.widget.DrawerLayout
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.fragment.AppListForDataFragment
 import cn.wq.myandroidtoolspro.recyclerview.fragment.AppManageParentFragment
@@ -53,6 +56,7 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         mDrawerLayout = findViewById(R.id.drawer_layout)
         mNavigationView = findViewById(R.id.navigationView)
         mNavigationView!!.setNavigationItemSelectedListener(this)
+        setupDrawerHeader()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -190,6 +194,24 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
                 // игнорируем — чистка временных файлов некритична
             }
         }
+    }
+
+    private fun setupDrawerHeader() {
+        val header = mNavigationView?.getHeaderView() ?: return
+        header.findViewById<TextView?>(R.id.drawer_version)?.text =
+            getString(R.string.drawer_version_format, BuildConfig.VERSION_NAME)
+        val channelRow = header.findViewById<View?>(R.id.drawer_channel_row)
+        val drawerBadge = header.findViewById<TextView?>(R.id.drawer_channel_badge)
+        ToolbarStyleHelper.bindChannelTrigger(
+            clickTarget = channelRow,
+            badge = drawerBadge,
+            trailingIconRes = R.drawable.ic_swap_vert_small
+        )
+        mDrawerLayout?.addDrawerListener(object : DrawerLayout.SimpleDrawerListener() {
+            override fun onDrawerOpened(drawerView: View) {
+                ToolbarStyleHelper.updateChannelBadge(drawerBadge, R.drawable.ic_swap_vert_small)
+            }
+        })
     }
 
     private fun changeContainerFragment(itemId: Int) {

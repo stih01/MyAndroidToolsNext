@@ -10,6 +10,7 @@ import androidx.fragment.app.FragmentPagerAdapter
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.TabStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.fragment.AppForComponentRecyclerFragment.Companion.newInstance
 import cn.wq.myandroidtoolspro.recyclerview.toolbar.BaseFragment
@@ -83,6 +84,7 @@ class ComponentParentFragment : BaseFragment() {
 
         val tabLayout = rootView.findViewById<TabLayout>(R.id.tab_layout)
         tabLayout.setupWithViewPager(viewPager)
+        TabStyleHelper.applySoftTint(tabLayout, this)
     }
 
     private class MyPagerAdapter(fragment: Fragment, private val type: Int) : FragmentPagerAdapter(

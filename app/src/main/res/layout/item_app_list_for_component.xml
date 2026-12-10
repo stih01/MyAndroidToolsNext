@@ -8,50 +8,57 @@
 
     <ImageView
         android:id="@+id/icon"
-        android:layout_width="30dp"
-        android:layout_height="30dp"
-        android:layout_marginLeft="@dimen/activity_padding"
-        android:layout_marginRight="@dimen/activity_padding"
+        android:layout_width="28dp"
+        android:layout_height="28dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="12dp"
         android:scaleType="fitXY" />
 
     <TextView
         android:id="@+id/name"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_weight="7"
+        android:layout_weight="1"
         android:ellipsize="end"
         android:gravity="center_vertical"
-        android:singleLine="true"
-        android:textAppearance="?attr/textAppearanceListItem"
-        android:textColor="?android:attr/textColorPrimary" />
+        android:maxLines="1"
+        android:textColor="?attr/matTextPrimaryColor"
+        android:textSize="15sp" />
 
     <TextView
         android:id="@+id/running_num"
-        android:layout_width="0dp"
+        android:layout_width="20dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:textAppearance="?attr/textAppearanceListItem"
-        android:textColor="@color/actionbar_color" />
+        android:layout_marginStart="4dp"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:textColor="?attr/matAccentColor"
+        android:textSize="13.5sp" />
 
     <TextView
         android:id="@+id/disabled_num"
-        android:layout_width="0dp"
+        android:layout_width="24dp"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:textAppearance="?attr/textAppearanceListItem"
-        android:textColor="@color/holo_red_light" />
+        android:layout_marginStart="4dp"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:textColor="?attr/matDisabledCountColor"
+        android:textSize="13.5sp" />
 
     <TextView
         android:id="@+id/total_num"
-        android:layout_width="0dp"
+        android:layout_width="28dp"
         android:layout_height="wrap_content"
-        android:layout_marginEnd="3dp"
-        android:layout_marginRight="3dp"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:textAppearance="?attr/textAppearanceListItem"
-        android:textColor="?android:attr/textColorPrimary" />
+        android:layout_marginStart="4dp"
+        android:layout_marginEnd="14dp"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end|center_vertical"
+        android:maxLines="1"
+        android:textColor="?attr/matTextSecondaryColor"
+        android:textSize="13.5sp" />
 
 </LinearLayout>

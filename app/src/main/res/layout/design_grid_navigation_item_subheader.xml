@@ -31,9 +31,10 @@
     android:layout_height="wrap_content"
     android:gravity="center_vertical|start"
     android:maxLines="1"
-    android:paddingLeft="?attr/listPreferredItemPaddingLeft"
-    android:paddingTop="5dp"
-    android:paddingRight="?attr/listPreferredItemPaddingRight"
-    android:paddingBottom="5dp"
+    android:paddingLeft="20dp"
+    android:paddingTop="10dp"
+    android:paddingRight="20dp"
+    android:paddingBottom="4dp"
     android:textAppearance="@style/TextAppearance.AppCompat.Body2"
-    android:textColor="?android:textColorSecondary" />
+    android:textColor="?attr/matTextSecondaryColor"
+    android:textSize="13sp" />

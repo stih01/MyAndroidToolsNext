@@ -29,7 +29,4 @@
     android:layout_height="wrap_content"
     android:focusable="true"
     android:foreground="?attr/selectableItemBackground"
-    android:paddingLeft="@dimen/design_grid_navigation_icon_padding"
-    android:paddingTop="@dimen/design_grid_navigation_item_padding_top"
-    android:paddingRight="?attr/listPreferredItemPaddingRight"
-    android:paddingBottom="@dimen/design_grid_navigation_item_padding_top" />
+    android:minHeight="42dp" />

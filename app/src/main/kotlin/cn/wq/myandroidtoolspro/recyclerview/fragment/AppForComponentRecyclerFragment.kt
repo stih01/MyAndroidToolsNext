@@ -33,6 +33,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.TabStyleHelper
 import cn.wq.myandroidtoolspro.helper.ApkIconLoader
 import cn.wq.myandroidtoolspro.helper.DBHelper
 import cn.wq.myandroidtoolspro.helper.DBHelper.Companion.getInstance
@@ -59,6 +60,10 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
     override fun onAttach(context: Context) {
         super.onAttach(context)
         mContext = context
+    }
+
+    override fun getDividerInsetStart(): Int {
+        return (54f * resources.displayMetrics.density).toInt()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -137,6 +142,16 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                     Utils.getAppsWithType(mContext!!, isSystem, type)
                 }
                 mAdapter!!.setData(result)
+                val tabIndex = if (type == 1) {
+                    if (isSystem) 2 else 1
+                } else {
+                    if (isSystem) 1 else 0
+                }
+                TabStyleHelper.updateParentTabCount(
+                    this@AppForComponentRecyclerFragment,
+                    tabIndex,
+                    result?.size ?: 0
+                )
                 scrollToPosition(0)
                 setListShown(true, isResumed)
                 if (type == 1) {

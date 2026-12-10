@@ -160,4 +160,6 @@
     <string name="shizuku_not_installed">Пожалуйста, сначала установите "Shizuku Manager"!</string>
     <string name="shizuku_not_running">"Shizuku Manager" установлен, но сервис Shizuku не запущен. Запустите "Shizuku Manager" (или Sui) и повторите попытку.</string>
     <string name="app_icon">Иконка приложения</string>
+    <string name="drawer_version_format">Версия %s</string>
+    <string name="drawer_control_channel">Канал управления</string>
 </resources>

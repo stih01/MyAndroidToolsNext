@@ -11,6 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.fragment.app.Fragment
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 
 open class BaseFragment : Fragment() {
@@ -29,10 +30,7 @@ open class BaseFragment : Fragment() {
             if (mActionBar != null) {
                 mActionBar!!.setDisplayHomeAsUpEnabled(true)
             }
-
-            if (Utils.isSystemNightMode(requireContext())) {
-                toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Dark
-            }
+            ToolbarStyleHelper.setup(toolbar)
         }
     }
 
@@ -66,6 +64,7 @@ open class BaseFragment : Fragment() {
                 mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_menu_white)
             }
         }
+        ToolbarStyleHelper.tintToolbarIcons(view?.findViewById(R.id.toolbar))
     }
 
     protected fun setToolbarLogo(packageName: String?) {

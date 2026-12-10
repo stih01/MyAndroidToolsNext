@@ -97,6 +97,8 @@ class NavigationMenuPresenter {
         mMenuView!!.setPadding(0, 0, 0, mMenuView!!.paddingBottom)
     }
 
+    fun getHeaderView(index: Int = 0): View? = mHeaderLayout?.getChildAt(index)
+
     fun setItemIconTintList(tint: ColorStateList?) {
         this.itemTintList = tint
         mAdapter?.notifyDataSetChanged()

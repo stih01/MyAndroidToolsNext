@@ -13,6 +13,7 @@ import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.model.ComponentEntry
 import cn.wq.myandroidtoolspro.recyclerview.multi.MultiSelectionRecyclerListFragment
 import java.util.Objects
@@ -47,6 +48,7 @@ abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
         if (mActionBar != null) {
             mActionBar!!.setDisplayHomeAsUpEnabled(true)
         }
+        ToolbarStyleHelper.setup(toolbar)
 
         //是子fragment时让父fragment设置title就行了
         if (args != null && !args.getBoolean("part")) {
@@ -66,6 +68,7 @@ abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
         }
 
         mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_arrow_back_white_24dp)
+        ToolbarStyleHelper.tintToolbarIcons(view?.findViewById(R.id.toolbar))
     }
 
     protected fun setToolbarLogo(packageName: String?) {

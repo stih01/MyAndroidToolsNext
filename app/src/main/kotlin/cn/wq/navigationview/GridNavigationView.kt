@@ -106,9 +106,8 @@ class GridNavigationView @JvmOverloads constructor(
 
         mMaxWidth = maxWidth
 
-        // Раньше применялось только на API 21+; minSdk 30 — проверка версии не нужна
-        val paddingTop = (16 * context.resources.displayMetrics.density).toInt()
-        setPadding(getPaddingLeft(), paddingTop, getPaddingRight(), paddingBottom)
+        // Отступ сверху задаёт сам header, чтобы градиент шапки начинался без разрыва
+        setPadding(getPaddingLeft(), 0, getPaddingRight(), paddingBottom)
     }
 
     fun inflateMenu(resId: Int) {
@@ -118,6 +117,8 @@ class GridNavigationView @JvmOverloads constructor(
     fun inflateHeaderView(res: Int) {
         mPresenter.inflateHeaderView(res)
     }
+
+    fun getHeaderView(index: Int = 0): View? = mPresenter.getHeaderView(index)
 
     fun setNavigationItemSelectedListener(listener: OnNavigationItemSelectedListener?) {
         mListener = listener
@@ -170,7 +171,7 @@ class GridNavigationView @JvmOverloads constructor(
         )
 
         if (!context.theme.resolveAttribute(
-                android.R.attr.colorPrimary,
+                R.attr.matTintTextColor,
                 value, true
             )
         ) {

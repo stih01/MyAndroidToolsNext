@@ -1,0 +1,262 @@
+package cn.wq.myandroidtoolspro.helper
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.view.Menu
+import android.view.View
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.content.res.AppCompatResources
+import androidx.appcompat.widget.Toolbar
+import androidx.core.graphics.drawable.DrawableCompat
+import androidx.lifecycle.findViewTreeLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import cn.wq.myandroidtoolspro.BaseActivity
+import cn.wq.myandroidtoolspro.MatApp
+import cn.wq.myandroidtoolspro.R
+import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import rikka.shizuku.Shizuku
+
+/**
+ * Единый helper для оформления Toolbar и кнопки канала доступа:
+ * - окраска системных иконок (навигация, overflow, меню) под светлую/тёмную шапку;
+ * - отображение канала (Root / Shizuku / IFW) с цветным индикатором фактического доступа;
+ * - быстрое переключение канала по клику.
+ */
+object ToolbarStyleHelper {
+
+    fun setup(toolbar: Toolbar?) {
+        if (toolbar == null) return
+        val context = toolbar.context
+        if (Utils.isSystemNightMode(context)) {
+            toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Dark
+        } else {
+            toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light
+        }
+
+        tintToolbarIcons(toolbar)
+    }
+
+    fun bindChannelTrigger(
+        clickTarget: View?,
+        badge: TextView?,
+        trailingIconRes: Int = R.drawable.ic_swap_vert_small,
+        onChanged: (() -> Unit)? = null
+    ) {
+        if (clickTarget == null || badge == null) return
+        updateChannelBadge(badge, trailingIconRes)
+        clickTarget.setOnClickListener {
+            showChannelPicker(clickTarget.context, badge, trailingIconRes, onChanged)
+        }
+    }
+
+    fun tintToolbarIcons(toolbar: Toolbar?) {
+        if (toolbar == null) return
+        val iconColor = Utils.getColorFromAttr(toolbar.context, R.attr.matTextPrimaryColor)
+        toolbar.navigationIcon?.let { icon ->
+            val wrapped = DrawableCompat.wrap(icon.mutate())
+            DrawableCompat.setTint(wrapped, iconColor)
+            toolbar.navigationIcon = wrapped
+        }
+        toolbar.overflowIcon?.let { icon ->
+            val wrapped = DrawableCompat.wrap(icon.mutate())
+            DrawableCompat.setTint(wrapped, iconColor)
+            toolbar.overflowIcon = wrapped
+        }
+        tintMenu(toolbar.menu, toolbar.context)
+    }
+
+    fun tintMenu(menu: Menu?, context: Context) {
+        if (menu == null) return
+        val iconColor = Utils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
+        for (i in 0 until menu.size()) {
+            val item = menu.getItem(i)
+            item.icon?.let { icon ->
+                val wrapped = DrawableCompat.wrap(icon.mutate())
+                DrawableCompat.setTint(wrapped, iconColor)
+                item.icon = wrapped
+            }
+        }
+    }
+
+    fun updateChannelBadge(
+        badge: TextView?,
+        trailingIconRes: Int = R.drawable.ic_swap_vert_small
+    ) {
+        if (badge == null) return
+        val channel = currentChannel()
+        val label = channelLabel(channel)
+        val isActive = isChannelActiveNow(channel)
+        applyBadgeVisuals(badge, label, isActive, trailingIconRes)
+
+        // Если root ещё не проверялся в текущей сессии, проверяем в фоне без блокировки UI.
+        if (channel != BaseActivity.PM_CHANNEL_SHIZUKU && Shell.isAppGrantedRoot() == null) {
+            badge.post {
+                badge.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
+                    try {
+                        val granted = withContext(Dispatchers.IO) {
+                            Utils.isRootGrantedOrInit()
+                        }
+                        if (currentChannel() == channel) {
+                            applyBadgeVisuals(badge, label, granted, trailingIconRes)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        // Игнорируем ошибку проверки, индикатор останется серым.
+                    }
+                }
+            }
+        }
+    }
+
+    private fun currentChannel(): Int {
+        return MatApp.defaultPrefs.getInt(
+            BaseActivity.PREFERENCE_PM_CHANNER,
+            BaseActivity.PM_CHANNEL_ROOT_COMMAND
+        )
+    }
+
+    private fun channelLabel(channel: Int): String {
+        return when (channel) {
+            BaseActivity.PM_CHANNEL_SHIZUKU -> "Shizuku"
+            BaseActivity.PM_CHANNEL_IFW -> "IFW"
+            else -> "Root"
+        }
+    }
+
+    private fun isChannelActiveNow(channel: Int): Boolean {
+        return when (channel) {
+            BaseActivity.PM_CHANNEL_SHIZUKU -> {
+                try {
+                    Shizuku.pingBinder() &&
+                        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+                } catch (_: Throwable) {
+                    false
+                }
+            }
+            else -> Shell.isAppGrantedRoot() == true
+        }
+    }
+
+    private fun applyBadgeVisuals(
+        badge: TextView,
+        label: String,
+        isActive: Boolean,
+        trailingIconRes: Int
+    ) {
+        val context = badge.context
+        badge.isSelected = isActive
+        badge.text = label
+        badge.visibility = View.VISIBLE
+
+        val textColor = Utils.getColorFromAttr(
+            context,
+            if (isActive) R.attr.matTintTextColor else R.attr.matTextPrimaryColor
+        )
+        val dotColor = Utils.getColorFromAttr(
+            context,
+            if (isActive) R.attr.matAccentColor else R.attr.matTextSecondaryColor
+        )
+        val chevronColor = Utils.getColorFromAttr(
+            context,
+            if (isActive) R.attr.matTintTextColor else R.attr.matTextSecondaryColor
+        )
+        badge.setTextColor(textColor)
+
+        val dot = AppCompatResources.getDrawable(context, R.drawable.ic_channel_dot)
+            ?.mutate()
+            ?.let { DrawableCompat.wrap(it).also { d -> DrawableCompat.setTint(d, dotColor) } }
+        val trailing = AppCompatResources.getDrawable(context, trailingIconRes)
+            ?.mutate()
+            ?.let { DrawableCompat.wrap(it).also { d -> DrawableCompat.setTint(d, chevronColor) } }
+
+        badge.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, trailing, null)
+    }
+
+    private fun showChannelPicker(
+        context: Context,
+        badge: TextView,
+        trailingIconRes: Int,
+        onChanged: (() -> Unit)? = null
+    ) {
+        val current = currentChannel().coerceIn(0, 2)
+
+        AlertDialog.Builder(context)
+            .setTitle(R.string.pm_channel)
+            .setSingleChoiceItems(R.array.pm_channel_options, current) { dialog, which ->
+                MatApp.defaultPrefs.edit()
+                    .putInt(BaseActivity.PREFERENCE_PM_CHANNER, which)
+                    .apply()
+                updateChannelBadge(badge, trailingIconRes)
+                onChanged?.invoke()
+                verifySelectedChannelAsync(context, badge, which, trailingIconRes, onChanged)
+                dialog.dismiss()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun verifySelectedChannelAsync(
+        context: Context,
+        badge: TextView,
+        channel: Int,
+        trailingIconRes: Int,
+        onChanged: (() -> Unit)?
+    ) {
+        val lifecycleOwner = badge.findViewTreeLifecycleOwner() ?: return
+        if (channel == BaseActivity.PM_CHANNEL_SHIZUKU) {
+            if (!Shizuku.pingBinder()) {
+                lifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val installed = ShizukuUtil.isShizukuInstalled(context.packageManager)
+                        Toast.makeText(
+                            context,
+                            if (installed) R.string.shizuku_not_running
+                            else R.string.shizuku_not_installed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                }
+                return
+            }
+            try {
+                if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+                    val listener = object : Shizuku.OnRequestPermissionResultListener {
+                        override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+                            Shizuku.removeRequestPermissionResultListener(this)
+                            badge.post {
+                                updateChannelBadge(badge, trailingIconRes)
+                                onChanged?.invoke()
+                            }
+                        }
+                    }
+                    Shizuku.addRequestPermissionResultListener(listener)
+                    Shizuku.requestPermission(0)
+                }
+            } catch (_: Throwable) {
+            }
+        } else if (Shell.isAppGrantedRoot() == null) {
+            lifecycleOwner.lifecycleScope.launch {
+                try {
+                    withContext(Dispatchers.IO) {
+                        Utils.isRootGrantedOrInit()
+                    }
+                    updateChannelBadge(badge, trailingIconRes)
+                    onChanged?.invoke()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                }
+            }
+        }
+    }
+}

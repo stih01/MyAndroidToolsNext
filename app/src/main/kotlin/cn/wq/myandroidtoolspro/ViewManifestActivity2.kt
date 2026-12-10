@@ -23,6 +23,7 @@ import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +126,7 @@ class ViewManifestActivity2 : BaseActivity() {
             actionBar.title = "Manifest"
             actionBar.setDisplayHomeAsUpEnabled(true)
         }
+        ToolbarStyleHelper.setup(toolbar)
 
         lifecycleScope.launch {
             if (isFinishing) return@launch

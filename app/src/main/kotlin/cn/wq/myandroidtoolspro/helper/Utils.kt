@@ -173,6 +173,9 @@ object Utils {
             if (value.resourceId != 0) {
                 return ContextCompat.getColor(context, value.resourceId)
             }
+            if (value.type in TypedValue.TYPE_FIRST_COLOR_INT..TypedValue.TYPE_LAST_COLOR_INT) {
+                return value.data
+            }
         }
         return ContextCompat.getColor(context, R.color.text_primary_black)
     }

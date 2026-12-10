@@ -25,6 +25,7 @@ import cn.wq.myandroidtoolspro.R
 import cn.wq.myandroidtoolspro.ViewManifestActivity2
 import cn.wq.myandroidtoolspro.helper.IfwUtil
 import cn.wq.myandroidtoolspro.helper.IfwUtil.IfwEntry
+import cn.wq.myandroidtoolspro.helper.TabStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.fragment.CustomProgressDialogFragment.Companion.hideProgressDialog
 import cn.wq.myandroidtoolspro.recyclerview.fragment.CustomProgressDialogFragment.Companion.showProgressDialog
@@ -130,6 +131,7 @@ class AppInfoForManageFragment2 : BaseFragment() {
         mViewPager!!.setAdapter(MyPagerAdapter(requireArguments()))
         mTabLayout = root.findViewById(R.id.tab_layout)
         mTabLayout!!.setupWithViewPager(mViewPager)
+        TabStyleHelper.applySoftTint(mTabLayout, this)
 
         mViewPager!!.addOnPageChangeListener(object : OnPageChangeListener {
             private var pre_pos = 0
@@ -276,7 +278,7 @@ class AppInfoForManageFragment2 : BaseFragment() {
         private val actionModeBackground: Int =
             Utils.getColorFromAttr(mContext!!, androidx.appcompat.R.attr.actionModeBackground)
         private val defaultTabBackground: Int =
-            Utils.getColorFromAttr(mContext!!, androidx.appcompat.R.attr.colorPrimary)
+            Utils.getColorFromAttr(mContext!!, android.R.attr.windowBackground)
         private val mActionModeLefecycleCallback
                 : ActionModeLefecycleCallback = object : ActionModeLefecycleCallback {
             override fun onModeCreated() {
@@ -286,10 +288,10 @@ class AppInfoForManageFragment2 : BaseFragment() {
             override fun onModeDestroyed() {
                 mTabLayout!!.setBackgroundColor(defaultTabBackground)
 
-                if (true && activity != null && activity is AppInfoActivity) {
-                    requireActivity().window.statusBarColor = ContextCompat.getColor(
-                        this@AppInfoForManageFragment2.requireContext(),
-                        R.color.actionbar_color_dark
+                if (activity != null && activity is AppInfoActivity) {
+                    requireActivity().window.statusBarColor = Utils.getColorFromAttr(
+                        requireContext(),
+                        R.attr.matSurfaceColor
                     )
                 }
             }

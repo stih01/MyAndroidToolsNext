@@ -10,6 +10,8 @@ import androidx.fragment.app.FragmentPagerAdapter
 import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.TabStyleHelper
+import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.fragment.ReceiverWithActionListFragment.Companion.newInstance
 import cn.wq.myandroidtoolspro.recyclerview.multi.MultiSelectionRecyclerListFragment
 import cn.wq.myandroidtoolspro.recyclerview.multi.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
@@ -38,6 +40,7 @@ class ReceiverWithActionParentFragment : BaseFragment() {
 
         mTabLayout = rootView.findViewById(R.id.tab_layout)
         mTabLayout!!.setupWithViewPager(mViewPager)
+        TabStyleHelper.applySoftTint(mTabLayout, this)
 
         mViewPager!!.addOnPageChangeListener(object : OnPageChangeListener {
             private var pre_pos = 0
@@ -83,16 +86,18 @@ class ReceiverWithActionParentFragment : BaseFragment() {
             object : ActionModeLefecycleCallback {
                 override fun onModeCreated() {
                     mTabLayout!!.setBackgroundColor(
-                        ContextCompat.getColor(
-                            requireContext(), R.color.blue_grey_500
+                        Utils.getColorFromAttr(
+                            requireContext(),
+                            androidx.appcompat.R.attr.actionModeBackground
                         )
                     )
                 }
 
                 override fun onModeDestroyed() {
                     mTabLayout!!.setBackgroundColor(
-                        ContextCompat.getColor(
-                            requireContext(), R.color.actionbar_color
+                        Utils.getColorFromAttr(
+                            requireContext(),
+                            android.R.attr.windowBackground
                         )
                     )
                 }

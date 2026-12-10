@@ -24,11 +24,11 @@
 
     <!-- 必须覆盖，不然 statusbar 是灰白色的 -->
     <style name="AppTheme.AppInfoTheme">
-        <item name="android:statusBarColor">@color/actionbar_color_dark</item>
+        <item name="android:statusBarColor">@color/obsidian_light_surface</item>
     </style>
 
     <style name="AppThemeDark.AppInfoTheme">
-        <item name="android:statusBarColor">@color/actionbar_color_dark</item>
+        <item name="android:statusBarColor">@color/obsidian_dark_surface</item>
     </style>
 
 </resources>
