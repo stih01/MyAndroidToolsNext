@@ -95,8 +95,6 @@ class SPreferenceFragment : RecyclerWithToolbarFragment() {
             initActionbar(1, data.getString("name"))
             setToolbarLogo(data.getString("packageName"))
 
-            if (!Utils.checkRootAccess(mContext)) return
-
             full_path = data.getString("dir")
             if (!TextUtils.isEmpty(data.getString("name"))) {
                 full_path = full_path + "/" + data.getString("name")
@@ -109,7 +107,15 @@ class SPreferenceFragment : RecyclerWithToolbarFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
-                val result = withContext(Dispatchers.IO) { loadPreferencesInternal() }
+                val result = withContext(Dispatchers.IO) {
+                    if (!Utils.isRootGrantedOrInit()) null else loadPreferencesInternal()
+                }
+                if (result == null) {
+                    setEmptyText(getString(R.string.failed_to_gain_root))
+                    mAdapter!!.setData(mutableListOf())
+                    setListShown(true, isResumed)
+                    return@launch
+                }
                 mAdapter!!.setData(result)
                 setListShown(true, isResumed)
                 if (activity != null) requireActivity().invalidateOptionsMenu()

@@ -14,6 +14,7 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.os.Build
 import android.os.Environment
+import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.TextUtils
@@ -615,14 +616,17 @@ object Utils {
     }
 
     fun checkRootAccess(context: Context?): Boolean {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            return true
+        val granted = if (Looper.myLooper() == Looper.getMainLooper()) {
+            Shell.isAppGrantedRoot() == true
+        } else {
+            isRootGrantedOrInit()
         }
-        if (!isRootGrantedOrInit()) {
-            Toast.makeText(context, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
-            return false
+        if (!granted && context != null) {
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(context, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
+            }
         }
-        return true
+        return granted
     }
 
 

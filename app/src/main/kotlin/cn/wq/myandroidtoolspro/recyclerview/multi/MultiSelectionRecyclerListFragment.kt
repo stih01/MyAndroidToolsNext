@@ -477,7 +477,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                 .append(Matcher.quoteReplacement(entry.className)).append("\n")
         }
 
-        if (java.lang.Boolean.TRUE == Shell.isAppGrantedRoot()) {
+        if (Utils.isRootGrantedOrInit()) {
             val r = Utils.runMultiPmDisableCommand(builder.toString())
             if (r == -2) result.errorType = 2
             result.success = r > 0

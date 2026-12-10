@@ -78,12 +78,19 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
-                val result = withContext(Dispatchers.IO) { performSearch() }
-                setListShown(true, isResumed)
-                if (result.isEmpty()) {
-                    setEmptyText(getString(R.string.no_apps_found))
+                val result = withContext(Dispatchers.IO) {
+                    if (!Utils.isRootGrantedOrInit()) null else performSearch()
                 }
-                mAdapter!!.setList(result)
+                setListShown(true, isResumed)
+                if (result == null) {
+                    setEmptyText(getString(R.string.failed_to_gain_root))
+                    mAdapter!!.setList(mutableListOf())
+                } else {
+                    if (result.isEmpty()) {
+                        setEmptyText(getString(R.string.no_apps_found))
+                    }
+                    mAdapter!!.setList(result)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
