@@ -29,6 +29,7 @@ import cn.wq.myandroidtoolspro.helper.IfwUtil
 import cn.wq.myandroidtoolspro.helper.IfwUtil.IfwEntry
 import cn.wq.myandroidtoolspro.helper.IfwUtil.loadAllIfwFile
 import cn.wq.myandroidtoolspro.helper.ShizukuUtil
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.model.ComponentEntry
 import cn.wq.myandroidtoolspro.model.ServiceEntry
@@ -183,6 +184,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         }
 
         toggleMenuItem = menu.findItem(R.id.toggle_name)
+        ToolbarStyleHelper.tintMenu(menu, requireContext())
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
@@ -196,6 +198,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             R.id.toggle_name -> {
                 val isFullMode = mAdapter!!.toggleName()
                 toggleMenuItem!!.setIcon(if (isFullMode) R.drawable.ic_short_name else R.drawable.ic_full_name_white)
+                ToolbarStyleHelper.tintMenuItem(toggleMenuItem, requireContext())
                 return true
             }
 
@@ -211,6 +214,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     override fun onPrepareMenu(menu: Menu) {
         if (toggleMenuItem != null) {
             toggleMenuItem!!.setIcon(if (mAdapter!!.isFullName) R.drawable.ic_short_name else R.drawable.ic_full_name_white)
+            ToolbarStyleHelper.tintMenuItem(toggleMenuItem, requireContext())
         }
     }
 
@@ -266,6 +270,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     override fun onCreateActionMode(mode: ActionMode, menu: Menu?): Boolean {
         mode.setTitle(R.string.multi_select)
         mode.menuInflater.inflate(R.menu.actionmode, menu)
+        ToolbarStyleHelper.tintMenu(menu, requireContext())
         if (mActionModeCallBack != null) {
             mActionModeCallBack!!.onModeCreated()
         }
@@ -279,6 +284,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     }
 
     override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
+        ToolbarStyleHelper.tintMenu(menu, requireContext())
         return true
     }
 

@@ -1,11 +1,7 @@
 package cn.wq.myandroidtoolspro.recyclerview.toolbar
 
-import android.content.pm.PackageManager
 import android.os.Bundle
-import android.text.TextUtils
-import android.util.Log
 import android.view.View
-import android.widget.ImageView
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
@@ -68,32 +64,10 @@ open class BaseFragment : Fragment() {
     }
 
     protected fun setToolbarLogo(packageName: String?) {
-        if (mActionBar == null || TextUtils.isEmpty(packageName)) {
+        if (mActionBar == null) {
             return
         }
-        try {
-            val length = (resources.displayMetrics.density * 24).toInt()
-            val icon = requireContext().packageManager.getApplicationIcon(packageName!!)
-            val view = getView()
-            if (view != null) {
-                val toolbar = view.findViewById<Toolbar?>(R.id.toolbar)
-                if (toolbar != null) {
-                    toolbar.setLogo(icon)
-                    for (i in 0..<toolbar.childCount) {
-                        val child = toolbar.getChildAt(i)
-                        if (child is ImageView) {
-                            if (child.getDrawable() === icon) {
-                                val params = child.layoutParams
-                                params.height = length
-                                params.width = params.height
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (e: PackageManager.NameNotFoundException) {
-            Log.e(TAG, "Package not found: $packageName", e)
-        }
+        ToolbarStyleHelper.setToolbarLogo(view?.findViewById(R.id.toolbar), packageName)
     }
 
     companion object {

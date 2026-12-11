@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24.0"
+    android:viewportHeight="24.0">
+    <!-- Копировать (два контурных листа) -->
+    <path
+        android:pathData="M5,15H4.5C3.7,15 3,14.3 3,13.5V4.5C3,3.7 3.7,3 4.5,3H13.5C14.3,3 15,3.7 15,4.5V5 M9.5,8H18.5C19.3,8 20,8.7 20,9.5V18.5C20,19.3 19.3,20 18.5,20H9.5C8.7,20 8,19.3 8,18.5V9.5C8,8.7 8.7,8 9.5,8Z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.9" />
+</vector>

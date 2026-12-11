@@ -4,7 +4,6 @@ import android.content.Context
 import android.text.TextUtils
 import android.widget.Filter
 import android.widget.Filterable
-import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 import cn.wq.myandroidtoolspro.R
 import cn.wq.myandroidtoolspro.helper.Utils
@@ -18,6 +17,7 @@ abstract class AbstractComponentAdapter<T : ComponentEntry?>
     protected val mContext: Context?
     protected val primaryTextColor: Int
     protected val redTextColor: Int
+    protected val runningTextColor: Int
     private val mLock = Any()
     private var list: MutableList<T?>
     var isFullName: Boolean = false
@@ -28,8 +28,9 @@ abstract class AbstractComponentAdapter<T : ComponentEntry?>
     init {
         this.list = ArrayList()
         mContext = context
-        primaryTextColor = Utils.getColorFromAttr(context, android.R.attr.textColorPrimary)
-        redTextColor = ContextCompat.getColor(mContext, R.color.holo_red_light)
+        primaryTextColor = Utils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
+        redTextColor = Utils.getColorFromAttr(context, R.attr.matDisabledCountColor)
+        runningTextColor = Utils.getColorFromAttr(context, R.attr.matAccentColor)
     }
 
     fun getItem(position: Int): T? {

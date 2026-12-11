@@ -7,3 +7,4 @@
 /captures
 ./idea
 /output/mapping*
+.vscode/tasks.json

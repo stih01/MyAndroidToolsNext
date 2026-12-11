@@ -27,6 +27,7 @@ import cn.wq.myandroidtoolspro.MainActivity.OnBackListener
 import cn.wq.myandroidtoolspro.R
 import cn.wq.myandroidtoolspro.helper.ApkIconLoader
 import cn.wq.myandroidtoolspro.helper.IfwUtil
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.helper.ZipUtil
 import cn.wq.myandroidtoolspro.model.BackupEntry
@@ -107,6 +108,7 @@ class BackupEditFragment : RecyclerWithToolbarFragment(), OnBackListener {
             val ifw = menu.findItem(R.id.save_as_ifw)
             ifw.isVisible = true
         }
+        ToolbarStyleHelper.tintMenu(menu, requireContext())
     }
 
     override fun onBack() {
@@ -123,6 +125,7 @@ class BackupEditFragment : RecyclerWithToolbarFragment(), OnBackListener {
             R.id.toggle_name -> {
                 val isFullMode = mAdapter!!.toggleName()
                 toggleMenuItem!!.setIcon(if (isFullMode) R.drawable.ic_short_name else R.drawable.ic_full_name_white)
+                ToolbarStyleHelper.tintMenuItem(toggleMenuItem, requireContext())
             }
 
             R.id.save -> save()

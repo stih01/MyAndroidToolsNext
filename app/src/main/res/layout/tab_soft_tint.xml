@@ -6,7 +6,7 @@
     android:gravity="center"
     android:minHeight="42dp"
     android:orientation="horizontal"
-    android:paddingHorizontal="4dp"
+    android:paddingHorizontal="2dp"
     android:paddingVertical="8dp">
 
     <TextView
@@ -17,20 +17,20 @@
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
         android:maxLines="1"
-        android:textSize="15sp" />
+        android:textSize="16sp" />
 
     <TextView
         android:id="@+id/tab_count"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="5dp"
+        android:layout_marginStart="4dp"
         android:background="@drawable/bg_tab_count_pill"
         android:duplicateParentState="true"
         android:fontFamily="sans-serif-medium"
         android:fontFeatureSettings="tnum"
         android:maxLines="1"
-        android:paddingHorizontal="6dp"
+        android:paddingHorizontal="5dp"
         android:paddingVertical="1.5dp"
-        android:textSize="13sp"
+        android:textSize="14sp"
         android:visibility="gone" />
 </LinearLayout>

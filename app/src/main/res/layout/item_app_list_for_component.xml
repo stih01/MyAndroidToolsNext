@@ -23,11 +23,11 @@
         android:gravity="center_vertical"
         android:maxLines="1"
         android:textColor="?attr/matTextPrimaryColor"
-        android:textSize="15sp" />
+        android:textSize="16sp" />
 
     <TextView
         android:id="@+id/running_num"
-        android:layout_width="20dp"
+        android:layout_width="22dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:fontFamily="sans-serif-medium"
@@ -35,11 +35,11 @@
         android:gravity="end|center_vertical"
         android:maxLines="1"
         android:textColor="?attr/matAccentColor"
-        android:textSize="13.5sp" />
+        android:textSize="14.5sp" />
 
     <TextView
         android:id="@+id/disabled_num"
-        android:layout_width="24dp"
+        android:layout_width="26dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:fontFamily="sans-serif-medium"
@@ -47,11 +47,11 @@
         android:gravity="end|center_vertical"
         android:maxLines="1"
         android:textColor="?attr/matDisabledCountColor"
-        android:textSize="13.5sp" />
+        android:textSize="14.5sp" />
 
     <TextView
         android:id="@+id/total_num"
-        android:layout_width="28dp"
+        android:layout_width="30dp"
         android:layout_height="wrap_content"
         android:layout_marginStart="4dp"
         android:layout_marginEnd="14dp"
@@ -59,6 +59,6 @@
         android:gravity="end|center_vertical"
         android:maxLines="1"
         android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="13.5sp" />
+        android:textSize="14.5sp" />
 
 </LinearLayout>

@@ -10,7 +10,9 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@drawable/bg_header_aurora_vertical"
+        app:contentInsetStartWithNavigation="0dp"
         app:popupTheme="@style/ThemeOverlay.AppCompat"
+        app:titleMarginStart="0dp"
         app:titleTextColor="?attr/matTextPrimaryColor" />
 
     <View

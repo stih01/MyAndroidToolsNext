@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -33,6 +34,16 @@ class CustomProgressDialogFragment : DialogFragment() {
             progressBar.indeterminateDrawable = ContextCompat.getDrawable(
                 requireContext(), R.drawable.progress_dark
             )
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Убираем системное затемнение окна, чтобы при быстром открытии/закрытии
+        // диалога ожидания светлый статус-бар и фон не мигали.
+        dialog?.window?.apply {
+            clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            setDimAmount(0f)
         }
     }
 

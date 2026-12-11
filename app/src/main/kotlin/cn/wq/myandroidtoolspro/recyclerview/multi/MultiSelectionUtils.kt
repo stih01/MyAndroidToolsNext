@@ -6,8 +6,9 @@ import android.view.MenuItem
 import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ActionMode
-import androidx.core.content.ContextCompat
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
+import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.base.RecyclerListView
 import cn.wq.myandroidtoolspro.recyclerview.base.RecyclerListView.OnRecyclerItemClickListener
 import java.util.Objects
@@ -25,6 +26,9 @@ object MultiSelectionUtils {
         var selectedItemsPosition: ArrayList<Int?>? = null
             private set
         private var mFragment: MultiSelectionRecyclerListFragment<*>? = null
+        private var mSavedStatusBarColor: Int = 0
+        private var mHasSavedStatusBarColor: Boolean = false
+        private var mStatusGuardCleanup: (() -> Unit)? = null
 
         val isInActionMode: Boolean
             get() = mActionMode != null
@@ -98,8 +102,12 @@ object MultiSelectionUtils {
         }
 
         override fun onCreateActionMode(mode: ActionMode, menu: Menu?): Boolean {
-            mActivity!!.window.statusBarColor =
-                ContextCompat.getColor(mActivity!!, R.color.blue_grey_700)
+            val window = mActivity!!.window
+            mSavedStatusBarColor = window.statusBarColor
+            mHasSavedStatusBarColor = true
+            window.statusBarColor = Utils.getColorFromAttr(mActivity!!, R.attr.matHeaderGradStartColor)
+            mStatusGuardCleanup?.invoke()
+            mStatusGuardCleanup = ToolbarStyleHelper.attachActionModeStatusGuardSync(mActivity!!)
             val fragment = mFragment
             if (fragment != null && fragment.onCreateActionMode(mode, menu)) {
                 if (this.selectedItemsPosition != null && !selectedItemsPosition!!.isEmpty()) {
@@ -127,8 +135,12 @@ object MultiSelectionUtils {
         }
 
         override fun onDestroyActionMode(mode: ActionMode?) {
-            mActivity!!.window.statusBarColor =
-                ContextCompat.getColor(mActivity!!, android.R.color.transparent)
+            mStatusGuardCleanup?.invoke()
+            mStatusGuardCleanup = null
+            if (mHasSavedStatusBarColor) {
+                mActivity!!.window.statusBarColor = mSavedStatusBarColor
+                mHasSavedStatusBarColor = false
+            }
             val fragment = mFragment
             fragment?.onDestroyActionMode(mode)
             if (this.selectedItemsPosition != null && !selectedItemsPosition!!.isEmpty()) {

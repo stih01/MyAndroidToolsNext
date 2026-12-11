@@ -16,6 +16,9 @@
     <color name="obsidian_light_text">#0F172A</color>
     <color name="obsidian_light_subtext">#475569</color>
     <color name="obsidian_light_disabled">#E11D48</color>
+    <color name="obsidian_light_switch_track_off">#CBD5E1</color>
+    <color name="obsidian_light_switch_track_on">#660D9488</color>
+    <color name="obsidian_light_switch_thumb_stroke">#CBD5E1</color>
 
     <color name="obsidian_dark_bg">#161B22</color>
     <color name="obsidian_dark_surface">#1F2630</color>
@@ -33,6 +36,9 @@
     <color name="obsidian_dark_text">#E6EDF3</color>
     <color name="obsidian_dark_subtext">#9CA7B8</color>
     <color name="obsidian_dark_disabled">#FB7185</color>
+    <color name="obsidian_dark_switch_track_off">#475569</color>
+    <color name="obsidian_dark_switch_track_on">#5C2DD4BF</color>
+    <color name="obsidian_dark_switch_thumb_off">#E2E8F0</color>
 
     <!-- Legacy / shared semantic colors mapped to Obsidian Mint -->
     <color name="actionbar_color">#0D9488</color>

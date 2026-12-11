@@ -20,7 +20,10 @@ android {
         applicationId "cn.wq.myandroidtoolspro"
         minSdk 30
         targetSdk 37
-        versionCode new Date().format("yyyyMMddHH").toInteger()
+        // Фиксированный versionCode для debug (чтобы смена часа не сбрасывала кэш сборки);
+        // для release остаётся дата yyyyMMddHH. Значение 2100000000 > текущей даты, чтобы debug обновлялся без переустановки.
+        def isReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+        versionCode isReleaseBuild ? new Date().format("yyyyMMddHH").toInteger() : 2100000000
         versionName "1.6.9-r2"
 
         // Ограничить языки только английским и русским

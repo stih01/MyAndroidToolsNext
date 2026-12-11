@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import cn.wq.myandroidtoolspro.R
@@ -133,7 +132,6 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
 
     private inner class ServiceAdapter(context: Context) :
         AbstractComponentAdapter<ServiceEntry?>(context) {
-        private val runningTextColor: Int = ContextCompat.getColor(context, R.color.actionbar_color)
 
         override fun onCreateViewHolder(
             parent: ViewGroup,

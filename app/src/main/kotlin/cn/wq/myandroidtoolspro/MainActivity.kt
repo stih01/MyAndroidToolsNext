@@ -54,6 +54,9 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         setContentView(R.layout.activity_main)
 
         mDrawerLayout = findViewById(R.id.drawer_layout)
+        mDrawerLayout!!.setStatusBarBackgroundColor(
+            Utils.getColorFromAttr(this, R.attr.matHeaderGradStartColor)
+        )
         mNavigationView = findViewById(R.id.navigationView)
         mNavigationView!!.setNavigationItemSelectedListener(this)
         setupDrawerHeader()

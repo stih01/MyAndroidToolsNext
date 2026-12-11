@@ -2,11 +2,11 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:minHeight="?attr/listPreferredItemHeightSmall"
     android:orientation="vertical"
-    android:paddingLeft="10dp"
-    android:paddingTop="5dp"
-    android:paddingRight="10dp"
-    android:paddingBottom="5dp">
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="10dp">
 
     <RelativeLayout
         android:layout_width="match_parent"
@@ -14,10 +14,10 @@
 
         <ImageView
             android:id="@+id/icon"
-            android:layout_width="45dp"
-            android:layout_height="45dp"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
             android:layout_centerVertical="true"
-            android:padding="5dp"
+            android:layout_marginEnd="12dp"
             android:scaleType="fitXY" />
 
         <androidx.appcompat.widget.SwitchCompat
@@ -25,8 +25,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_alignParentEnd="true"
-            android:layout_alignParentRight="true"
             android:layout_centerVertical="true"
+            android:layout_marginStart="12dp"
             android:clickable="false"
             android:focusable="false"
             android:focusableInTouchMode="false" />
@@ -36,35 +36,34 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_toStartOf="@id/checkbox"
-            android:layout_toLeftOf="@id/checkbox"
             android:layout_toEndOf="@id/icon"
-            android:layout_toRightOf="@id/icon"
             android:duplicateParentState="true"
-            android:singleLine="true"
-            android:textAppearance="?android:attr/textAppearanceSmall"
-            android:textColor="?android:attr/textColorSecondary" />
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="?attr/matTextSecondaryColor"
+            android:textSize="12.5sp" />
 
         <TextView
             android:id="@+id/receiver_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_below="@id/app_name"
+            android:layout_marginTop="2dp"
             android:layout_toStartOf="@id/checkbox"
-            android:layout_toLeftOf="@id/checkbox"
             android:layout_toEndOf="@id/icon"
-            android:layout_toRightOf="@id/icon"
             android:duplicateParentState="true"
-            android:textAppearance="?android:attr/textAppearanceMedium" />
+            android:textColor="?attr/matTextPrimaryColor"
+            android:textSize="16sp" />
 
     </RelativeLayout>
 
     <TextView
         android:id="@+id/actions"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="10dp"
-        android:layout_marginLeft="10dp"
-        android:textAppearance="?android:attr/textAppearanceSmall"
-        android:textColor="?android:attr/textColorSecondary" />
+        android:layout_marginTop="4dp"
+        android:lineSpacingExtra="2dp"
+        android:textColor="?attr/matTextSecondaryColor"
+        android:textSize="12.5sp" />
 
 </LinearLayout>

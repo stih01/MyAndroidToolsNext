@@ -2,7 +2,7 @@ package cn.wq.myandroidtoolspro.recyclerview.fragment
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.app.AppOpsManager
 import android.app.Dialog
 import android.content.BroadcastReceiver

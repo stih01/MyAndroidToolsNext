@@ -168,6 +168,7 @@ class ActivityRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.visibility =
                     if (entry.isIfwed) View.VISIBLE else View.INVISIBLE
+                vHolder.name.setTextColor(primaryTextColor)
             } else {
                 vHolder.checkBox.visibility = View.VISIBLE
                 vHolder.wall.visibility = View.GONE

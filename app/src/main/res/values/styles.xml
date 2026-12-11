@@ -2,12 +2,15 @@
 
     <style name="AppBaseTheme" parent="Theme.AppCompat.Light.NoActionBar">
         <item name="colorPrimary">@color/obsidian_light_accent</item>
-        <item name="colorPrimaryDark">@color/obsidian_light_surface</item>
+        <item name="colorPrimaryDark">@color/obsidian_light_header_grad_start</item>
+        <item name="android:colorPrimaryDark">@color/obsidian_light_header_grad_start</item>
+        <item name="actionButtonStyle">@style/ObsidianActionButton</item>
         <item name="colorAccent">@color/obsidian_light_accent</item>
         <item name="colorControlActivated">@color/obsidian_light_accent</item>
         <item name="windowActionModeOverlay">true</item>
         <item name="android:windowDisablePreview">true</item>
-        <item name="actionModeBackground">@color/obsidian_light_surface</item>
+        <item name="actionModeBackground">@drawable/bg_header_aurora_vertical</item>
+        <item name="actionModeStyle">@style/ObsidianActionMode</item>
         <item name="android:windowBackground">@color/obsidian_light_bg</item>
         <item name="android:statusBarColor">@color/obsidian_light_header_grad_start</item>
         <item name="android:windowLightStatusBar">true</item>
@@ -34,6 +37,9 @@
         <item name="matDisabledCountColor">@color/obsidian_light_disabled</item>
         <item name="matAccentColor">@color/obsidian_light_accent</item>
         <item name="matOnAccentColor">@android:color/white</item>
+        <item name="switchStyle">@style/ObsidianSwitch.Light</item>
+        <item name="alertDialogTheme">@style/ObsidianAlertDialog.Light</item>
+        <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Light</item>
     </style>
 
     <style name="AppTheme" parent="AppBaseTheme" />
@@ -54,9 +60,12 @@
 
     <style name="AppBaseThemeDark" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">@color/obsidian_dark_accent</item>
-        <item name="colorPrimaryDark">@color/obsidian_dark_surface</item>
+        <item name="colorPrimaryDark">@color/obsidian_dark_header_grad_start</item>
+        <item name="android:colorPrimaryDark">@color/obsidian_dark_header_grad_start</item>
+        <item name="actionButtonStyle">@style/ObsidianActionButton</item>
         <item name="colorAccent">@color/obsidian_dark_accent</item>
-        <item name="actionModeBackground">@color/obsidian_dark_surface</item>
+        <item name="actionModeBackground">@drawable/bg_header_aurora_vertical</item>
+        <item name="actionModeStyle">@style/ObsidianActionMode</item>
         <item name="colorControlActivated">@color/obsidian_dark_accent</item>
         <item name="windowActionModeOverlay">true</item>
         <item name="android:windowDisablePreview">true</item>
@@ -87,6 +96,9 @@
         <item name="matDisabledCountColor">@color/obsidian_dark_disabled</item>
         <item name="matAccentColor">@color/obsidian_dark_accent</item>
         <item name="matOnAccentColor">#042F2E</item>
+        <item name="switchStyle">@style/ObsidianSwitch.Dark</item>
+        <item name="alertDialogTheme">@style/ObsidianAlertDialog.Dark</item>
+        <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Dark</item>
     </style>
 
     <style name="ListFragmentProgressBar">
@@ -114,5 +126,84 @@
         <item name="android:windowBackground">@drawable/splash_dark</item>
         <item name="android:windowDisablePreview">false</item>
         <item name="android:windowDrawsSystemBarBackgrounds" tools:targetApi="lollipop">true</item>
+    </style>
+
+    <style name="ObsidianSwitch" parent="Widget.AppCompat.CompoundButton.Switch">
+        <item name="track">@drawable/switch_track_shape</item>
+        <item name="thumbTint">@null</item>
+        <item name="switchMinWidth">36dp</item>
+        <item name="showText">false</item>
+    </style>
+
+    <style name="ObsidianSwitch.Light">
+        <item name="android:thumb">@drawable/switch_thumb_light</item>
+        <item name="trackTint">@color/switch_track_tint_light</item>
+    </style>
+
+    <style name="ObsidianSwitch.Dark">
+        <item name="android:thumb">@drawable/switch_thumb_dark</item>
+        <item name="trackTint">@color/switch_track_tint_dark</item>
+    </style>
+
+    <style name="ObsidianActionButton" parent="Widget.AppCompat.ActionButton">
+        <item name="android:minWidth">40dp</item>
+        <item name="android:paddingStart">8dp</item>
+        <item name="android:paddingEnd">8dp</item>
+    </style>
+
+    <style name="ToolbarTitleCompact" parent="TextAppearance.Widget.AppCompat.Toolbar.Title">
+        <item name="android:textSize">18sp</item>
+    </style>
+
+    <style name="ObsidianActionModeTitle" parent="ToolbarTitleCompact">
+        <item name="android:textColor">?attr/matTextPrimaryColor</item>
+    </style>
+
+    <style name="ObsidianActionMode" parent="Widget.AppCompat.ActionMode">
+        <item name="background">@drawable/bg_header_aurora_vertical</item>
+        <item name="height">?attr/actionBarSize</item>
+        <item name="titleTextStyle">@style/ObsidianActionModeTitle</item>
+    </style>
+
+    <style name="ObsidianDialogButton.Light" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/obsidian_light_accent</item>
+    </style>
+
+    <style name="ObsidianDialogButton.Dark" parent="Widget.AppCompat.Button.ButtonBar.AlertDialog">
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/obsidian_dark_accent</item>
+    </style>
+
+    <style name="ObsidianAlertDialog.Light" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_obsidian_light</item>
+        <item name="android:backgroundDimAmount">0.5</item>
+        <item name="colorAccent">@color/obsidian_light_accent</item>
+        <item name="colorControlActivated">@color/obsidian_light_accent</item>
+        <item name="colorControlNormal">@color/obsidian_light_subtext</item>
+        <item name="android:textColorPrimary">@color/obsidian_light_text</item>
+        <item name="android:textColorSecondary">@color/obsidian_light_subtext</item>
+        <item name="textColorAlertDialogListItem">@color/obsidian_light_text</item>
+        <item name="buttonBarPositiveButtonStyle">@style/ObsidianDialogButton.Light</item>
+        <item name="buttonBarNegativeButtonStyle">@style/ObsidianDialogButton.Light</item>
+        <item name="buttonBarNeutralButtonStyle">@style/ObsidianDialogButton.Light</item>
+    </style>
+
+    <style name="ObsidianAlertDialog.Dark" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog_obsidian_dark</item>
+        <item name="android:backgroundDimAmount">0.55</item>
+        <item name="colorAccent">@color/obsidian_dark_accent</item>
+        <item name="colorControlActivated">@color/obsidian_dark_accent</item>
+        <item name="colorControlNormal">@color/obsidian_dark_subtext</item>
+        <item name="android:textColorPrimary">@color/obsidian_dark_text</item>
+        <item name="android:textColorSecondary">@color/obsidian_dark_subtext</item>
+        <item name="textColorAlertDialogListItem">@color/obsidian_dark_text</item>
+        <item name="buttonBarPositiveButtonStyle">@style/ObsidianDialogButton.Dark</item>
+        <item name="buttonBarNegativeButtonStyle">@style/ObsidianDialogButton.Dark</item>
+        <item name="buttonBarNeutralButtonStyle">@style/ObsidianDialogButton.Dark</item>
     </style>
 </resources>

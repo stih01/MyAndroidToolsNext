@@ -17,8 +17,6 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Filter
-import android.widget.Filterable
 import android.widget.TextView
 import androidx.core.database.sqlite.transaction
 import androidx.fragment.app.FragmentTransaction
@@ -32,7 +30,7 @@ import cn.wq.myandroidtoolspro.helper.DBHelper.Companion.getInstance
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.model.ActionEntry
 import cn.wq.myandroidtoolspro.model.ReceiverEntry
-import cn.wq.myandroidtoolspro.recyclerview.base.SearchRecyclerListFragment
+import cn.wq.myandroidtoolspro.recyclerview.base.RecyclerListFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -40,9 +38,8 @@ import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
-import java.util.Locale
 
-class ActionRecyclerListFragment : SearchRecyclerListFragment() {
+class ActionRecyclerListFragment : RecyclerListFragment() {
     private val allActions = arrayOf<String?>(
         Intent.ACTION_BOOT_COMPLETED,
         "android.net.conn.CONNECTIVITY_CHANGE", // ConnectivityManager.CONNECTIVITY_ACTION (deprecated)
@@ -88,6 +85,7 @@ class ActionRecyclerListFragment : SearchRecyclerListFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        setEmptyText(getString(R.string.empty))
         if (actionAdapter == null) {
             actionAdapter = ActionAdapter(mContext!!)
             setAdapter(actionAdapter)
@@ -310,29 +308,16 @@ class ActionRecyclerListFragment : SearchRecyclerListFragment() {
         }
     }
 
-    private inner class ActionAdapter(context: Context) : RecyclerView.Adapter<VHolder?>(),
-        Filterable {
+    private inner class ActionAdapter(context: Context) : RecyclerView.Adapter<VHolder?>() {
         private val actions: Array<String?> =
             context.resources.getStringArray(R.array.ALL_ACTIONS_SUMMARY)
-        private val originalData: MutableList<ActionEntry> = ArrayList()
-        private val mLock = Any()
         private var list: MutableList<ActionEntry> = ArrayList()
         private var isAllShown = false
-        private var mFilter: ActionFilter? = null
-
-        override fun getFilter(): Filter {
-            if (mFilter == null) mFilter = ActionFilter()
-            return mFilter!!
-        }
 
         fun setList(newList: MutableList<ActionEntry?>?, allShown: Boolean) {
             this.isAllShown = allShown
             val entries: MutableList<ActionEntry> =
                 newList?.filterNotNull()?.toMutableList() ?: ArrayList()
-            synchronized(mLock) {
-                originalData.clear()
-                originalData.addAll(entries)
-            }
             val diffResult = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
                 override fun getOldListSize(): Int = list.size
 
@@ -363,14 +348,6 @@ class ActionRecyclerListFragment : SearchRecyclerListFragment() {
         fun updateLine(pos: Int, entry: ActionEntry) {
             if (pos < 0 || pos >= list.size) return
             list[pos] = entry
-            synchronized(mLock) {
-                for (e in originalData) {
-                    if (TextUtils.equals(entry.actionName, e.actionName)) {
-                        e.disabledNum = entry.disabledNum
-                        break
-                    }
-                }
-            }
             notifyItemChanged(pos)
         }
 
@@ -400,63 +377,6 @@ class ActionRecyclerListFragment : SearchRecyclerListFragment() {
 
         override fun getItemCount(): Int {
             return list.size
-        }
-
-        private inner class ActionFilter : Filter() {
-            override fun performFiltering(constraint: CharSequence?): FilterResults {
-                val results = FilterResults()
-                val source: MutableList<ActionEntry>?
-                synchronized(mLock) {
-                    source = ArrayList(originalData)
-                }
-                if (TextUtils.isEmpty(constraint)) {
-                    results.values = source
-                    results.count = source!!.size
-                } else {
-                    val filtered: MutableList<ActionEntry> = ArrayList()
-                    val q = constraint.toString().lowercase(Locale.getDefault())
-                    for (e in source!!) {
-                        if (e.actionName!!.lowercase(Locale.getDefault()).contains(q)) filtered.add(
-                            e
-                        )
-                    }
-                    results.values = filtered
-                    results.count = filtered.size
-                }
-                return results
-            }
-
-            override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                val newList = (results.values as List<*>).filterIsInstance<ActionEntry>()
-                val diffResult = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-                    override fun getOldListSize(): Int = list.size
-
-                    override fun getNewListSize(): Int = newList.size
-
-                    override fun areItemsTheSame(
-                        oldItemPosition: Int,
-                        newItemPosition: Int
-                    ): Boolean {
-                        return TextUtils.equals(
-                            list[oldItemPosition].actionName,
-                            newList[newItemPosition].actionName
-                        )
-                    }
-
-                    override fun areContentsTheSame(
-                        oldItemPosition: Int,
-                        newItemPosition: Int
-                    ): Boolean {
-                        val old = list[oldItemPosition]
-                        val new = newList[newItemPosition]
-                        return TextUtils.equals(old.actionName, new.actionName) &&
-                                old.totalNum == new.totalNum &&
-                                old.disabledNum == new.disabledNum
-                    }
-                })
-                list = newList.toMutableList()
-                diffResult.dispatchUpdatesTo(this@ActionAdapter)
-            }
         }
     }
 

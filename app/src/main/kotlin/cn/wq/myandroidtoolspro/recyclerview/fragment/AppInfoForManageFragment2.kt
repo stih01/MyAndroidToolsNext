@@ -275,23 +275,16 @@ class AppInfoForManageFragment2 : BaseFragment() {
             this@AppInfoForManageFragment2.getString(R.string.activity),
             this@AppInfoForManageFragment2.getString(R.string.content_provider)
         )
-        private val actionModeBackground: Int =
-            Utils.getColorFromAttr(mContext!!, androidx.appcompat.R.attr.actionModeBackground)
-        private val defaultTabBackground: Int =
-            Utils.getColorFromAttr(mContext!!, android.R.attr.windowBackground)
         private val mActionModeLefecycleCallback
                 : ActionModeLefecycleCallback = object : ActionModeLefecycleCallback {
             override fun onModeCreated() {
-                mTabLayout!!.setBackgroundColor(actionModeBackground)
             }
 
             override fun onModeDestroyed() {
-                mTabLayout!!.setBackgroundColor(defaultTabBackground)
-
                 if (activity != null && activity is AppInfoActivity) {
                     requireActivity().window.statusBarColor = Utils.getColorFromAttr(
                         requireContext(),
-                        R.attr.matSurfaceColor
+                        R.attr.matHeaderGradStartColor
                     )
                 }
             }

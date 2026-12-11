@@ -8,6 +8,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.RecyclerView
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.Utils
 
 abstract class MultiSelectableViewHolder
     (itemView: View) : RecyclerView.ViewHolder(itemView), OnLongClickListener,
@@ -27,7 +28,8 @@ abstract class MultiSelectableViewHolder
         itemView.setOnLongClickListener(this)
 
         mDefaultBackground = itemView.background
-        setSelectionnModeDrawable(R.color.actionbar_color_light)
+        mSelectedBackground =
+            Utils.getColorFromAttr(itemView.context, R.attr.matTintBgColor).toDrawable()
     }
 
     abstract fun loadMultiController(): MultiSelectionUtils.Controller?

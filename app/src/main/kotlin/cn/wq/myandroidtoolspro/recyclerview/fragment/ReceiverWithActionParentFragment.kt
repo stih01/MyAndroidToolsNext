@@ -11,7 +11,6 @@ import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
 import cn.wq.myandroidtoolspro.R
 import cn.wq.myandroidtoolspro.helper.TabStyleHelper
-import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.fragment.ReceiverWithActionListFragment.Companion.newInstance
 import cn.wq.myandroidtoolspro.recyclerview.multi.MultiSelectionRecyclerListFragment
 import cn.wq.myandroidtoolspro.recyclerview.multi.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
@@ -85,21 +84,9 @@ class ReceiverWithActionParentFragment : BaseFragment() {
         private val mActionModeLefecycleCallback: ActionModeLefecycleCallback =
             object : ActionModeLefecycleCallback {
                 override fun onModeCreated() {
-                    mTabLayout!!.setBackgroundColor(
-                        Utils.getColorFromAttr(
-                            requireContext(),
-                            androidx.appcompat.R.attr.actionModeBackground
-                        )
-                    )
                 }
 
                 override fun onModeDestroyed() {
-                    mTabLayout!!.setBackgroundColor(
-                        Utils.getColorFromAttr(
-                            requireContext(),
-                            android.R.attr.windowBackground
-                        )
-                    )
                 }
             }
 

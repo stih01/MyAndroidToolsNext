@@ -253,6 +253,7 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
             if (Utils.isPmByIfw(mContext!!)) {
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.setVisibility(if (entry.isIfwed) View.VISIBLE else View.INVISIBLE)
+                vHolder.name.setTextColor(primaryTextColor)
             } else {
                 vHolder.checkBox.visibility = View.VISIBLE
                 vHolder.wall.setVisibility(View.GONE)

@@ -1,6 +1,6 @@
 package cn.wq.myandroidtoolspro.recyclerview.fragment
 
-import android.app.AlertDialog
+import androidx.appcompat.app.AlertDialog
 import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.Context

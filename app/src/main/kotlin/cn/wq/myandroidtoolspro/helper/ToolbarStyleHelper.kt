@@ -1,9 +1,17 @@
 package cn.wq.myandroidtoolspro.helper
 
+import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.ColorDrawable
+import android.text.TextUtils
+import android.util.Log
 import android.view.Menu
+import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -75,12 +83,48 @@ object ToolbarStyleHelper {
         if (menu == null) return
         val iconColor = Utils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
         for (i in 0 until menu.size()) {
-            val item = menu.getItem(i)
-            item.icon?.let { icon ->
-                val wrapped = DrawableCompat.wrap(icon.mutate())
-                DrawableCompat.setTint(wrapped, iconColor)
-                item.icon = wrapped
+            tintMenuItem(menu.getItem(i), iconColor)
+        }
+    }
+
+    fun tintMenuItem(item: MenuItem?, context: Context) {
+        if (item == null) return
+        tintMenuItem(item, Utils.getColorFromAttr(context, R.attr.matTextPrimaryColor))
+    }
+
+    private fun tintMenuItem(item: MenuItem, iconColor: Int) {
+        item.icon?.let { icon ->
+            val wrapped = DrawableCompat.wrap(icon.mutate())
+            DrawableCompat.setTint(wrapped, iconColor)
+            item.icon = wrapped
+        }
+    }
+
+    fun setToolbarLogo(toolbar: Toolbar?, packageName: String?) {
+        if (toolbar == null || TextUtils.isEmpty(packageName)) return
+        val context = toolbar.context
+        try {
+            val density = context.resources.displayMetrics.density
+            val length = (density * 24).toInt()
+            val gap = (density * 8).toInt()
+            val icon = context.packageManager.getApplicationIcon(packageName!!)
+            toolbar.setLogo(icon)
+            toolbar.setTitleTextAppearance(context, R.style.ToolbarTitleCompact)
+            toolbar.setTitleTextColor(Utils.getColorFromAttr(context, R.attr.matTextPrimaryColor))
+            for (i in 0 until toolbar.childCount) {
+                val child = toolbar.getChildAt(i)
+                if (child is ImageView && child.drawable === icon) {
+                    val params = child.layoutParams
+                    params.height = length
+                    params.width = length
+                    if (params is ViewGroup.MarginLayoutParams) {
+                        params.marginEnd = gap
+                    }
+                    child.layoutParams = params
+                }
             }
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.e("ToolbarStyleHelper", "Package not found: $packageName", e)
         }
     }
 
@@ -256,6 +300,42 @@ object ToolbarStyleHelper {
                     throw e
                 } catch (_: Exception) {
                 }
+            }
+        }
+    }
+
+    /**
+     * Перекрашивает AppCompat statusGuard (по умолчанию чёрный/серый) в цвет начала градиента шапки,
+     * чтобы при активном ActionMode статус-бар в MainActivity (DrawerLayout с fitsSystemWindows) не чернел.
+     */
+    fun attachActionModeStatusGuardSync(activity: Activity): (() -> Unit)? {
+        val actionModeBar = activity.findViewById<View?>(androidx.appcompat.R.id.action_mode_bar)
+        val subDecor = (actionModeBar?.parent as? ViewGroup)
+            ?: (activity.findViewById<View?>(android.R.id.content)?.parent as? ViewGroup)
+            ?: return null
+        val headerStartColor = Utils.getColorFromAttr(activity, R.attr.matHeaderGradStartColor)
+
+        fun sync() {
+            for (i in 0 until subDecor.childCount) {
+                val child = subDecor.getChildAt(i)
+                if (child.id == View.NO_ID && child !is ViewGroup && child.visibility == View.VISIBLE) {
+                    if ((child.background as? ColorDrawable)?.color != headerStartColor) {
+                        child.setBackgroundColor(headerStartColor)
+                    }
+                }
+            }
+        }
+
+        val listener = ViewTreeObserver.OnPreDrawListener {
+            sync()
+            true
+        }
+        subDecor.viewTreeObserver.addOnPreDrawListener(listener)
+        sync()
+        return {
+            val vto = subDecor.viewTreeObserver
+            if (vto.isAlive) {
+                vto.removeOnPreDrawListener(listener)
             }
         }
     }
