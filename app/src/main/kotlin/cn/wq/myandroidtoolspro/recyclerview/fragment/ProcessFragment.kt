@@ -13,7 +13,6 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Button
 import android.widget.Filter
 import android.widget.Filterable
 import android.widget.ImageView
@@ -332,11 +331,9 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
 
     private class VHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val processName: TextView = itemView.findViewById(R.id.processName)
-        val pid: TextView = itemView.findViewById(R.id.pid)
-        val uid: TextView = itemView.findViewById(R.id.uid)
-        val memory: TextView = itemView.findViewById(R.id.memory)
+        val meta: TextView = itemView.findViewById(R.id.meta)
         val icon: ImageView = itemView.findViewById(R.id.icon)
-        val stop: Button = itemView.findViewById(R.id.stop)
+        val stop: View = itemView.findViewById(R.id.stop)
     }
 
     private inner class ProcessAdapter(private val context: Context) :
@@ -368,24 +365,19 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
 
         override fun onBindViewHolder(holder: VHolder, position: Int) {
             val entry = data[position]
-            holder.pid.text = context.getString(R.string.pre_pid, entry.pid)
-            if (entry.uid < 0) holder.uid.visibility = View.GONE
-            else {
-                holder.uid.visibility = View.VISIBLE
-                holder.uid.text = context.getString(R.string.pre_uid, entry.uid)
-            }
-
             holder.icon.setImageDrawable(entry.icon)
             holder.processName.text = entry.processName
 
-            if (entry.memory < 0) holder.memory.visibility = View.GONE
-            else {
-                holder.memory.text = context.getString(
-                    R.string.pre_rss_memory,
-                    entry.memory.toFloat() / 1024
-                )
-                holder.memory.visibility = View.VISIBLE
+            val metaParts = buildList {
+                add(context.getString(R.string.pre_pid, entry.pid))
+                if (entry.uid >= 0) {
+                    add(context.getString(R.string.pre_uid, entry.uid))
+                }
+                if (entry.memory >= 0) {
+                    add(context.getString(R.string.pre_rss_memory, entry.memory.toFloat() / 1024f))
+                }
             }
+            holder.meta.text = metaParts.joinToString(" · ")
 
             holder.stop.setOnClickListener { _: View? ->
                 onKillClickListener?.invoke(entry)

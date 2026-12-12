@@ -101,9 +101,9 @@
 
 
     <!-- logcat -->
-    <string name="pre_pid">Pid: %d</string>
-    <string name="pre_rss_memory">RSS Memory Usage: %.2f MB</string>
-    <string name="pre_uid">Uid: %d</string>
+    <string name="pre_pid">PID %d</string>
+    <string name="pre_rss_memory">RSS %.1f MB</string>
+    <string name="pre_uid">UID %d</string>
     <string name="pre_tag">Tag:</string>
     <string name="pre_level">Level:</string>
     <string name="pre_application">Application:</string>
@@ -125,10 +125,10 @@
     <string name="create_table_statement">create table statement</string>
     <string name="view_manifest">View manifest</string>
     <string name="search_component_in_all_apps">Search component in all apps</string>
-    <string name="search_in_all_services">Search in all services</string>
-    <string name="search_in_all_receiver">Search in all receivers</string>
-    <string name="search_in_all_activity">Search in all activities</string>
-    <string name="search_in_all_provider">Search in all providers</string>
+    <string name="search_in_all_services">All services</string>
+    <string name="search_in_all_receiver">All receivers</string>
+    <string name="search_in_all_activity">All activities</string>
+    <string name="search_in_all_provider">All providers</string>
 
     <string name="restore_mode_hint">Components will be restored to the selected state (disabled/enabled)</string>
     <string name="restore_empty">No backups found</string>

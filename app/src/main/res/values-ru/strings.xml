@@ -102,10 +102,10 @@
     <string name="name">Имя</string>
     <string name="open_database_in_sdcard">Открытие базы данных на карте SD</string>
     <string name="search_component_in_all_apps">Поиск компонентов во всех приложениях</string>
-    <string name="search_in_all_activity">Поиск во всех активностях</string>
-    <string name="search_in_all_provider">Поиск во всех провайдерах</string>
-    <string name="search_in_all_receiver">Поиск во всех ресиверах</string>
-    <string name="search_in_all_services">Поиск во всех сервисах</string>
+    <string name="search_in_all_activity">Все активности</string>
+    <string name="search_in_all_provider">Все провайдеры</string>
+    <string name="search_in_all_receiver">Все ресиверы</string>
+    <string name="search_in_all_services">Все сервисы</string>
     <string name="type">Тип</string>
     <string name="uninstall_restore_soft_success_toast">Приложение восстановлено.</string>
     <string name="value">Значение</string>
@@ -120,9 +120,9 @@
     <string name="level_error">Ошибки</string>
     <string name="level_info">Информация</string>
     <string name="level_warn">Предупреждения</string>
-    <string name="pre_pid">PID: %d</string>
-    <string name="pre_rss_memory">Использование памяти RSS: %.2f МБ</string>
-    <string name="pre_uid">UID: %d</string>
+    <string name="pre_pid">PID %d</string>
+    <string name="pre_rss_memory">RSS %.1f МБ</string>
+    <string name="pre_uid">UID %d</string>
     <string name="uid">UID</string>
 
     <string name="warning">Внимание!!!</string>
