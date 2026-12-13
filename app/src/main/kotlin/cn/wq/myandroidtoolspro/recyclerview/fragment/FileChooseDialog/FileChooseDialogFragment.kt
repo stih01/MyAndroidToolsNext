@@ -1,14 +1,11 @@
 package cn.wq.myandroidtoolspro.recyclerview.fragment.FileChooseDialog
 
-import android.app.Activity
 import android.app.Dialog
 import android.content.DialogInterface
-import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
-import android.text.TextUtils
+import android.text.format.Formatter
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -17,35 +14,40 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.Fragment
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import cn.wq.myandroidtoolspro.R
+import cn.wq.myandroidtoolspro.helper.Utils
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Arrays
-import java.util.Objects
 import java.util.Stack
-import kotlin.concurrent.thread
-
 
 class FileChooseDialogFragment : DialogFragment() {
-    private var rootPath: String? = null
-    private var currentPath: String? = null
+    private var rootPath: String = ""
+    private var currentPath: String = ""
     private var mFileAdapter: FileAdapter? = null
     private var mRecyclerView: RecyclerView? = null
     private var mLayoutManager: LinearLayoutManager? = null
+    private var pathText: TextView? = null
+    private var emptyView: TextView? = null
+    private var loadJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         rootPath = Environment.getExternalStorageDirectory().absolutePath
 
-        val initialPath = requireArguments().getString(PATH_COME_IN)
-        // Валидность пути проверяем без обращения к диску (только по префиксу);
-        // существование каталога проверяется далее в loadFiles на фоне.
-        currentPath = if (initialPath != null
-            && (initialPath == rootPath || initialPath.startsWith("$rootPath/"))
+        val initialPath = arguments?.getString(PATH_COME_IN)
+        currentPath = if (initialPath != null &&
+            (initialPath == rootPath || initialPath.startsWith("$rootPath/"))
         ) {
             initialPath
         } else {
@@ -58,81 +60,95 @@ class FileChooseDialogFragment : DialogFragment() {
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        //手动设置 scrollbar 无效
-
-        val view = LayoutInflater.from(context).inflate(R.layout.fragment_recyclerview, null)
+        val ctx = requireContext()
+        val view = LayoutInflater.from(ctx).inflate(R.layout.fragment_recyclerview, null, false)
+        pathText = view.findViewById(R.id.path_text)
+        emptyView = view.findViewById(R.id.empty_view)
         mRecyclerView = view.findViewById(R.id.recycler_view)
-        mLayoutManager = LinearLayoutManager(context)
-        mRecyclerView!!.setLayoutManager(mLayoutManager)
+        mLayoutManager = LinearLayoutManager(ctx)
+        mRecyclerView?.layoutManager = mLayoutManager
+        mRecyclerView?.addItemDecoration(
+            DividerItemDecoration(ctx, DividerItemDecoration.VERTICAL)
+        )
 
         mFileAdapter = FileAdapter()
-        mRecyclerView!!.setAdapter(mFileAdapter)
+        mRecyclerView?.adapter = mFileAdapter
 
-        val dialog = AlertDialog.Builder(requireActivity())
+        val dialog = AlertDialog.Builder(ctx)
             .setTitle(R.string.choose_db_from_sdcard)
             .setView(view)
-            .setNegativeButton(
-                R.string.cancel
-            ) { dialog2: DialogInterface?, which: Int ->
-                val intent = Intent() //取消的时候也保存当前目录
-                intent.putExtra(PATH_SEND_BACK, currentPath)
-                Objects.requireNonNull<Fragment?>(targetFragment)
-                    .onActivityResult(getTargetRequestCode(), Activity.RESULT_CANCELED, intent)
-                dismiss()
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                sendCancelResult()
             }
             .setPositiveButton(R.string.parent_directory, null)
             .create()
-        dialog.setOnShowListener { dialog1: DialogInterface? ->
-            val positive = (dialog1 as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
-            if (positive != null) {
-                positive.setOnClickListener { v: View? ->
-                    val curPath = currentPath
-                    if (curPath != null && !TextUtils.equals(curPath, rootPath)) {
-                        val curFile = File(curPath)
-                        currentPath = curFile.getParent()
-                        if (checkCurrentPath()) {
-                            Toast.makeText(
-                                context,
-                                "The file '" + (if (currentPath == null) "" else currentPath) + "' not exists!",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            currentPath =
-                                Environment.getExternalStorageDirectory().absolutePath
-                        }
-                        mFileAdapter!!.changeCurrentPath()
-                        mFileAdapter!!.toUpperPath()
 
-                        val enable = currentPath != rootPath
-                        if (positive.isEnabled != enable) {
-                            positive.setEnabled(enable)
-                        }
+        dialog.setOnShowListener {
+            val positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            positive?.setOnClickListener {
+                val curPath = currentPath
+                if (curPath != rootPath) {
+                    val parent = File(curPath).parent
+                    val nextPath = if (parent != null &&
+                        (parent == rootPath || parent.startsWith("$rootPath/"))
+                    ) {
+                        parent
+                    } else {
+                        rootPath
                     }
+                    mFileAdapter?.navigateTo(nextPath, isGoingUp = true)
                 }
             }
-            mFileAdapter!!.changeCurrentPath()
+            mFileAdapter?.loadFiles(restoreScroll = false)
         }
         return dialog
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-
-        mFileAdapter!!.changeCurrentPath()
+    override fun onCancel(dialog: DialogInterface) {
+        super.onCancel(dialog)
+        sendCancelResult()
     }
 
-    private fun checkCurrentPath(): Boolean {
-        val path = currentPath
-        val invalid = path == null || TextUtils.isEmpty(path) || !File(path).exists()
-        return invalid
+    override fun onDestroyView() {
+        loadJob?.cancel()
+        loadJob = null
+        mRecyclerView = null
+        mLayoutManager = null
+        pathText = null
+        emptyView = null
+        mFileAdapter = null
+        super.onDestroyView()
+    }
+
+    private fun sendCancelResult() {
+        if (!isAdded) return
+        val result = Bundle().apply {
+            putBoolean(KEY_CONFIRMED, false)
+            putString(PATH_SEND_BACK, currentPath)
+        }
+        parentFragmentManager.setFragmentResult(REQUEST_KEY, result)
+    }
+
+    private fun sendFileSelectedResult(filePath: String) {
+        if (!isAdded) return
+        val result = Bundle().apply {
+            putBoolean(KEY_CONFIRMED, true)
+            putString(PATH_SEND_BACK, filePath)
+        }
+        parentFragmentManager.setFragmentResult(REQUEST_KEY, result)
     }
 
     private class FileHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val icon: ImageView = itemView.findViewById(R.id.icon)
         val name: TextView = itemView.findViewById(R.id.name)
+        val size: TextView = itemView.findViewById(R.id.size)
     }
 
-    @JvmRecord
-    private data class FileEntry(val path: String?, val type: Int) {
+    private data class FileEntry(
+        val path: String?,
+        val type: Int,
+        val fileSize: Long = 0L
+    ) {
         companion object {
             const val TYPE_FILE: Int = 0
             const val TYPE_DIRECTORY: Int = 1
@@ -141,81 +157,92 @@ class FileChooseDialogFragment : DialogFragment() {
     }
 
     private inner class FileAdapter : RecyclerView.Adapter<FileHolder>() {
-        private val data: MutableList<FileEntry> = ArrayList()
-        private val lastTopIndexStack: Stack<Int?> = Stack<Int?>()
-        private val lastTopPosStack: Stack<Int?> = Stack<Int?>()
-        private val mFileComparator = Comparator { lhs: File?, rhs: File? ->
-            if (lhs!!.isDirectory() xor rhs!!.isDirectory()) {
-                return@Comparator if (lhs.isDirectory()) -1 else 1
-            } else {
-                if (lhs.getName().startsWith(".") && !rhs.getName().startsWith(".")) {
-                    return@Comparator 1
-                } else if (!lhs.getName().startsWith(".") && rhs.getName().startsWith(".")) {
-                    return@Comparator -1
+        private val data = ArrayList<FileEntry>()
+        private val lastTopIndexStack = Stack<Int>()
+        private val lastTopPosStack = Stack<Int>()
+
+        private val mFileComparator = Comparator<File> { lhs, rhs ->
+            if (lhs.isDirectory xor rhs.isDirectory) {
+                return@Comparator if (lhs.isDirectory) -1 else 1
+            }
+            val lhsHidden = lhs.name.startsWith(".")
+            val rhsHidden = rhs.name.startsWith(".")
+            if (lhsHidden && !rhsHidden) return@Comparator 1
+            if (!lhsHidden && rhsHidden) return@Comparator -1
+            lhs.name.compareTo(rhs.name, ignoreCase = true)
+        }
+
+        fun navigateTo(targetPath: String, isGoingUp: Boolean) {
+            if (!isGoingUp) {
+                val lm = mLayoutManager
+                val rv = mRecyclerView
+                val firstIdx = lm?.findFirstVisibleItemPosition() ?: 0
+                val topOffset = if (lm != null && lm.childCount > 0 && rv != null) {
+                    (lm.getChildAt(0)?.top ?: 0) - rv.paddingTop
                 } else {
-                    return@Comparator lhs.getName().compareTo(rhs.getName(), ignoreCase = true)
+                    0
                 }
+                lastTopIndexStack.push(firstIdx.coerceAtLeast(0))
+                lastTopPosStack.push(topOffset)
             }
+            currentPath = targetPath
+            loadFiles(restoreScroll = isGoingUp)
         }
 
-        fun changeCurrentPath() {
-            loadFiles()
-        }
-
-        fun loadFiles() {
+        fun loadFiles(restoreScroll: Boolean) {
             val requestPath = currentPath
-            if (requestPath == null || TextUtils.isEmpty(requestPath)) {
-                // Нет пути — нечего показывать; существующий код здесь не сбрасывал
-                // на null, так что просто выходим.
-                return
-            }
-            // Все обращения к файловой системе (exists/listFiles/isDirectory)
-            // выполняем на фоне, чтобы не ловить StrictMode DiskReadViolation.
-            thread(start = true) {
-                var fileEntries: ArrayList<FileEntry>? = null
-                var requestParent: String? = null
-                var valid = false
+            if (requestPath.isEmpty()) return
+
+            loadJob?.cancel()
+            loadJob = lifecycleScope.launch {
                 try {
-                    val file = File(requestPath)
-                    if (file.exists() && file.isDirectory()) {
+                    val outcome = withContext(Dispatchers.IO) {
+                        val file = File(requestPath)
+                        if (!file.exists() || !file.isDirectory) {
+                            return@withContext null
+                        }
                         val local = ArrayList<FileEntry>()
                         val list = file.listFiles()
                         if (list != null) {
                             Arrays.sort(list, mFileComparator)
                             for (f in list) {
+                                val isDir = f.isDirectory
                                 local.add(
                                     FileEntry(
-                                        f.absolutePath,
-                                        if (f.isDirectory()) FileEntry.TYPE_DIRECTORY
-                                        else FileEntry.TYPE_FILE
+                                        path = f.absolutePath,
+                                        type = if (isDir) FileEntry.TYPE_DIRECTORY else FileEntry.TYPE_FILE,
+                                        fileSize = if (isDir) 0L else f.length()
                                     )
                                 )
                             }
                         }
-                        requestParent = file.getParent()
-                        fileEntries = local
-                        valid = true
+                        Pair(file.parent, local)
                     }
-                } catch (_: Throwable) {
-                    valid = false
-                }
 
-                Handler(Looper.getMainLooper()).post {
-                    if (currentPath != requestPath) {
-                        // Путь изменился, пока читали файлы — результат устарел.
-                        return@post
-                    }
-                    if (!valid) {
+                    if (!isAdded || currentPath != requestPath) return@launch
+
+                    if (outcome == null) {
                         Toast.makeText(
-                            context,
-                            "The file '$requestPath' not exists!",
+                            requireContext(),
+                            getString(R.string.db_file_not_exists, requestPath),
                             Toast.LENGTH_SHORT
                         ).show()
-                        currentPath = Environment.getExternalStorageDirectory().absolutePath
-                        loadFiles()
-                        return@post
+                        if (requestPath != rootPath) {
+                            currentPath = rootPath
+                            lastTopIndexStack.clear()
+                            lastTopPosStack.clear()
+                            loadFiles(restoreScroll = false)
+                        } else {
+                            applyFiles(requestPath, null, emptyList(), restoreScroll = false)
+                        }
+                        return@launch
                     }
-                    applyFiles(requestPath, requestParent, fileEntries)
+
+                    applyFiles(requestPath, outcome.first, outcome.second, restoreScroll)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "loadFiles failed for $requestPath", e)
                 }
             }
         }
@@ -223,116 +250,124 @@ class FileChooseDialogFragment : DialogFragment() {
         private fun applyFiles(
             requestPath: String,
             parentPath: String?,
-            fileEntries: ArrayList<FileEntry>?
+            fileEntries: List<FileEntry>,
+            restoreScroll: Boolean
         ) {
             data.clear()
+            pathText?.text = requestPath
 
-            val positive = (Objects.requireNonNull<Dialog?>(dialog) as AlertDialog).getButton(
-                AlertDialog.BUTTON_POSITIVE
-            )
-            val enable = requestPath != rootPath
-            if (positive != null && positive.isEnabled != enable) {
-                positive.setEnabled(enable)
+            val alertDialog = dialog as? AlertDialog
+            val canGoUp = requestPath != rootPath
+            val positive = alertDialog?.getButton(AlertDialog.BUTTON_POSITIVE)
+            if (positive != null && positive.isEnabled != canGoUp) {
+                positive.isEnabled = canGoUp
             }
-            if (enable) {
+            if (canGoUp) {
                 data.add(FileEntry(parentPath, FileEntry.TYPE_PARENT))
-
-                val title = requestPath.substring(requestPath.lastIndexOf("/") + 1)
-                dialog!!.setTitle(title)
-            } else {
-                dialog!!.setTitle(getString(R.string.choose_db_from_sdcard))
             }
-
-            if (fileEntries != null) {
-                data.addAll(fileEntries)
-            }
+            data.addAll(fileEntries)
             notifyDataSetChanged()
+
+            val showEmpty = fileEntries.isEmpty() && !canGoUp
+            emptyView?.visibility = if (showEmpty) View.VISIBLE else View.GONE
+
+            if (restoreScroll) {
+                restoreUpperScrollPosition()
+            } else {
+                mLayoutManager?.scrollToPositionWithOffset(0, 0)
+            }
+        }
+
+        private fun restoreUpperScrollPosition() {
+            val lm = mLayoutManager ?: return
+            if (lastTopIndexStack.isNotEmpty() && lastTopPosStack.isNotEmpty()) {
+                val idx = lastTopIndexStack.pop()
+                val top = lastTopPosStack.pop()
+                if (idx in 0 until itemCount) {
+                    lm.scrollToPositionWithOffset(idx, top)
+                    return
+                }
+                lastTopIndexStack.clear()
+                lastTopPosStack.clear()
+            }
+            lm.scrollToPositionWithOffset(0, 0)
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): FileHolder {
-            return FileHolder(
-                LayoutInflater.from(activity).inflate(R.layout.item_file_choose, parent, false)
-            )
+            val view = LayoutInflater.from(parent.context)
+                .inflate(R.layout.item_file_choose, parent, false)
+            return FileHolder(view)
         }
 
         override fun onBindViewHolder(holder: FileHolder, position: Int) {
+            val ctx = holder.itemView.context
             val entry = data[position]
-            if (entry.type == FileEntry.TYPE_FILE) {
-                holder.icon.setImageResource(R.drawable.ic_description_white_24dp)
-            } else {
-                holder.icon.setImageResource(R.drawable.ic_folder_open_white_24dp)
-            }
-
-            if (entry.type == FileEntry.TYPE_PARENT) {
-                holder.name.text = " ·· "
-            } else {
-                val fileName = entry.path!!.substring(entry.path.lastIndexOf("/") + 1)
-                holder.name.text = fileName
-            }
-
-            holder.itemView.setOnClickListener(object : View.OnClickListener {
-                override fun onClick(v: View?) {
-                    if (entry.type == FileEntry.TYPE_FILE) {
-                        val intent = Intent()
-                        intent.putExtra(PATH_SEND_BACK, entry.path)
-                        Objects.requireNonNull<Fragment?>(targetFragment)
-                            .onActivityResult(getTargetRequestCode(), Activity.RESULT_OK, intent)
-                        dismiss()
-
-                        lastTopPosStack.clear()
-                        lastTopIndexStack.clear()
-                        return
-                    }
-                    currentPath = entry.path
-
-                    val index = mLayoutManager!!.findFirstVisibleItemPosition()
-                    var top = 0
-                    if (mLayoutManager!!.getItemCount() > 0) {
-                        top = Objects.requireNonNull<View?>(mLayoutManager!!.getChildAt(0))
-                            .top - mRecyclerView!!.paddingTop
-                    }
-
-                    changeCurrentPath()
-                    if (entry.type == FileEntry.TYPE_PARENT) {
-                        toUpperPath()
+            when (entry.type) {
+                FileEntry.TYPE_PARENT -> {
+                    holder.icon.setImageResource(R.drawable.ic_arrow_back_white_24dp)
+                    ImageViewCompat.setImageTintList(
+                        holder.icon,
+                        ColorStateList.valueOf(Utils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor))
+                    )
+                    holder.name.setText(R.string.db_parent_dir_label)
+                    holder.name.setTextColor(Utils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor))
+                    holder.size.visibility = View.GONE
+                }
+                FileEntry.TYPE_DIRECTORY -> {
+                    holder.icon.setImageResource(R.drawable.ic_folder_open_white_24dp)
+                    ImageViewCompat.setImageTintList(
+                        holder.icon,
+                        ColorStateList.valueOf(Utils.getColorFromAttr(ctx, R.attr.matTintTextColor))
+                    )
+                    val dirName = entry.path.orEmpty().substringAfterLast('/')
+                    holder.name.text = dirName
+                    holder.name.setTextColor(Utils.getColorFromAttr(ctx, R.attr.matTextPrimaryColor))
+                    holder.size.visibility = View.GONE
+                }
+                else -> {
+                    val fileName = entry.path.orEmpty().substringAfterLast('/')
+                    val lowerName = fileName.lowercase()
+                    val isDbLike = lowerName.endsWith(".db") ||
+                        lowerName.endsWith(".sqlite") ||
+                        lowerName.endsWith(".sqlite3") ||
+                        lowerName.endsWith(".db3")
+                    if (isDbLike) {
+                        holder.icon.setImageResource(R.drawable.ic_sqlite)
+                        ImageViewCompat.setImageTintList(holder.icon, null)
                     } else {
-                        //TYPE_DIRECTORY
-                        lastTopPosStack.push(top)
-                        lastTopIndexStack.push(index)
-                        mLayoutManager!!.scrollToPositionWithOffset(0, 0)
-                    }
-                }
-            })
-        }
-
-        fun toUpperPath() {
-            if (!lastTopIndexStack.isEmpty()) {
-                val lastTopIndex = lastTopIndexStack.pop()!!
-                if (lastTopIndex in 0..<itemCount) {
-                    if (!lastTopPosStack.isEmpty()) {
-                        mLayoutManager!!.scrollToPositionWithOffset(
-                            lastTopIndex,
-                            lastTopPosStack.pop()!!
+                        holder.icon.setImageResource(R.drawable.ic_description_white_24dp)
+                        ImageViewCompat.setImageTintList(
+                            holder.icon,
+                            ColorStateList.valueOf(Utils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor))
                         )
-                        return
                     }
-                } else {
-                    //未知原因
-                    lastTopIndexStack.clear()
-                    lastTopPosStack.clear()
+                    holder.name.text = fileName
+                    holder.name.setTextColor(Utils.getColorFromAttr(ctx, R.attr.matTextPrimaryColor))
+                    holder.size.visibility = View.VISIBLE
+                    holder.size.text = Formatter.formatShortFileSize(ctx, entry.fileSize)
                 }
             }
-            mLayoutManager!!.scrollToPositionWithOffset(0, 0)
+
+            holder.itemView.setOnClickListener {
+                val path = entry.path ?: return@setOnClickListener
+                if (entry.type == FileEntry.TYPE_FILE) {
+                    lastTopPosStack.clear()
+                    lastTopIndexStack.clear()
+                    sendFileSelectedResult(path)
+                    dismiss()
+                    return@setOnClickListener
+                }
+                navigateTo(path, isGoingUp = entry.type == FileEntry.TYPE_PARENT)
+            }
         }
 
-        override fun getItemCount(): Int {
-            return data.size
-        }
+        override fun getItemCount(): Int = data.size
     }
 
     companion object {
         const val TAG = "FileChooseDialog"
-
+        const val REQUEST_KEY = "req_file_choose"
+        const val KEY_CONFIRMED = "confirmed"
         const val PATH_COME_IN: String = "PATH_COME_IN"
         const val PATH_SEND_BACK: String = "PATH_SEND_BACK"
     }

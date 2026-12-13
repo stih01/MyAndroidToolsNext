@@ -1,66 +1,75 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="?attr/selectableItemBackground"
-    android:paddingTop="2dp"
-    android:paddingBottom="2dp">
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
 
-    <TextView
-        android:id="@+id/tag"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="5dp"
-        android:layout_marginLeft="5dp"
-        android:textSize="12sp"
-        android:typeface="monospace" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
 
-    <TextView
-        android:id="@+id/time"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentEnd="true"
-        android:layout_alignParentRight="true"
-        android:layout_marginEnd="5dp"
-        android:layout_marginRight="5dp"
-        android:textColor="@color/actionbar_color"
-        android:textSize="12sp"
-        android:typeface="monospace" />
+        <TextView
+            android:id="@+id/level"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:textSize="11sp"
+            tools:text="I" />
 
-    <TextView
-        android:id="@+id/level"
-        android:layout_width="20dp"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/tag"
-        android:layout_marginStart="5dp"
-        android:layout_marginLeft="5dp"
-        android:layout_marginTop="2dp"
-        android:gravity="center"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="12sp"
-        android:typeface="monospace" />
+        <TextView
+            android:id="@+id/tag"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:maxLines="1"
+            android:textColor="?attr/matTextPrimaryColor"
+            android:textSize="13sp"
+            tools:text="WindowManager" />
 
-    <TextView
-        android:id="@+id/pid"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/level"
-        android:layout_marginStart="5dp"
-        android:layout_marginLeft="5dp"
-        android:textColor="?android:attr/textColorPrimary"
-        android:textSize="12sp"
-        android:typeface="monospace" />
+        <TextView
+            android:id="@+id/pid"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="?attr/matTextSecondaryColor"
+            android:textSize="11.5sp"
+            tools:text="· 2582" />
+
+        <TextView
+            android:id="@+id/time"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:fontFeatureSettings="tnum"
+            android:maxLines="1"
+            android:textColor="?attr/matTextSecondaryColor"
+            android:textSize="11.5sp"
+            tools:text="21:19:54.055" />
+    </LinearLayout>
 
     <TextView
         android:id="@+id/log"
-        android:layout_width="wrap_content"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_alignTop="@id/level"
-        android:layout_marginStart="10dp"
-        android:layout_marginLeft="10dp"
-        android:layout_toEndOf="@id/pid"
-        android:layout_toRightOf="@id/pid"
+        android:layout_marginTop="4dp"
+        android:ellipsize="end"
+        android:lineSpacingExtra="1.5dp"
+        android:maxLines="4"
+        android:textColor="?attr/matTextPrimaryColor"
         android:textSize="12sp"
-        android:typeface="monospace" />
+        android:typeface="monospace"
+        tools:text="wms.Input focus has changed to Window{6005c41 u0 cn.wq.myandroidtoolspro/cn.wq.myandroidtoolspro.MainActivity}" />
 
-</RelativeLayout>
+</LinearLayout>

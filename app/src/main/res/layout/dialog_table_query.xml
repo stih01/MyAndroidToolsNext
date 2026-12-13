@@ -1,61 +1,128 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/scrollview"
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <RelativeLayout
-        android:id="@+id/value_area"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp">
 
-        <Spinner
-            android:id="@+id/operation"
-            style="@style/Base.Widget.AppCompat.Spinner.Underlined"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_alignParentEnd="true"
-            android:layout_alignParentRight="true" />
-
-        <Spinner
-            android:id="@+id/fields"
-            style="@style/Base.Widget.AppCompat.Spinner.Underlined"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
-            android:layout_alignParentStart="true"
-            android:layout_alignParentLeft="true"
-            android:layout_toStartOf="@id/operation"
-            android:layout_toLeftOf="@id/operation"
-            android:gravity="end" />
-
-        <EditText
-            android:id="@+id/value"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_below="@id/fields" />
-
-
+        <!-- Столбец и условие -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_below="@id/value"
-            android:orientation="horizontal">
+            android:background="@drawable/bg_subcard_obsidian"
+            android:orientation="vertical"
+            android:padding="12dp">
 
-            <Button
-                android:id="@+id/cancel"
-                style="@style/Base.Widget.AppCompat.Button.Colored"
-                android:layout_width="0dp"
+            <TextView
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/cancel" />
+                android:text="@string/db_query_column"
+                android:textColor="?attr/matTextSecondaryColor"
+                android:textSize="12sp" />
 
-            <Button
-                android:id="@+id/ok"
-                style="@style/Base.Widget.AppCompat.Button.Colored"
-                android:layout_width="0dp"
+            <FrameLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="@string/ok" />
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_chip_obsidian_idle"
+                android:minHeight="42dp">
+
+                <Spinner
+                    android:id="@+id/fields"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:background="@null"
+                    android:paddingEnd="32dp" />
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="10dp"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/ic_keyboard_arrow_down_white_24dp"
+                    app:tint="?attr/matTextSecondaryColor" />
+            </FrameLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/db_query_condition"
+                android:textColor="?attr/matTextSecondaryColor"
+                android:textSize="12sp" />
+
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_chip_obsidian_idle"
+                android:minHeight="42dp">
+
+                <Spinner
+                    android:id="@+id/operation"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:background="@null"
+                    android:paddingEnd="32dp" />
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:layout_marginEnd="10dp"
+                    android:importantForAccessibility="no"
+                    app:srcCompat="@drawable/ic_keyboard_arrow_down_white_24dp"
+                    app:tint="?attr/matTextSecondaryColor" />
+            </FrameLayout>
         </LinearLayout>
-    </RelativeLayout>
+
+        <!-- Значение фильтра -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_subcard_obsidian"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/spref_value_label"
+                android:textColor="?attr/matTextSecondaryColor"
+                android:textSize="12sp" />
+
+            <EditText
+                android:id="@+id/value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:background="@drawable/bg_chip_obsidian_idle"
+                android:fontFamily="monospace"
+                android:fontFeatureSettings="tnum"
+                android:gravity="center_vertical|start"
+                android:hint="@string/db_query_value_hint"
+                android:importantForAutofill="no"
+                android:inputType="text"
+                android:maxLines="3"
+                android:minHeight="42dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="8dp"
+                android:textColor="?attr/matTextPrimaryColor"
+                android:textColorHint="?attr/matTextSecondaryColor"
+                android:textSize="13.5sp" />
+        </LinearLayout>
+
+    </LinearLayout>
 </ScrollView>

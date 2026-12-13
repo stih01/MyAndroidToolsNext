@@ -95,27 +95,80 @@ object Utils {
     }
 
     /**
-     * Копирует временный файл БД (и -wal при наличии) обратно в источник через root
-     * (`cat cache > target`, с su-префиксом при необходимости). Общая для
-     * TableListFragment и TableSingleFragment: тела их saveToSourceDataInternal были
-     * идентичны, отличается только целевой путь. prefix — su-префикс (может быть пустым).
+     * Копирует исходный файл БД (и `-wal`, если `hasWal == true`) во временный кэш приложения.
+     * Перед копированием очищает старые `temp2.db`, `-wal` и `-shm`.
+     * Если `directFileAccess == true`, копирует напрямую через java.io.File (для файлов с накопителя).
+     */
+    fun copyDbToTemp(
+        context: Context,
+        fullPath: String,
+        hasWal: Boolean,
+        directFileAccess: Boolean = false
+    ): Boolean {
+        val tempPath = getTempDBPath(context)
+        val tempWalPath = getTempDBWalPath(context)
+        deleteFile(File(tempPath))
+        deleteFile(File(tempWalPath))
+        deleteFile(File("$tempPath-shm"))
+
+        if (directFileAccess) {
+            return try {
+                val srcFile = File(fullPath)
+                if (!srcFile.exists() || !srcFile.canRead()) {
+                    return false
+                }
+                srcFile.copyTo(File(tempPath), overwrite = true)
+                if (hasWal) {
+                    val srcWal = File("$fullPath-wal")
+                    if (srcWal.exists() && srcWal.canRead()) {
+                        srcWal.copyTo(File(tempWalPath), overwrite = true)
+                    }
+                }
+                true
+            } catch (e: Exception) {
+                Log.e(TAG, "copyDbToTemp direct failed: $fullPath", e)
+                false
+            }
+        }
+
+        val cmd = wrapRootFsCommand("cat ${quoteSh(fullPath)} > ${quoteSh(tempPath)}")
+        if (!hasWal) return runRootCommand(cmd)
+        val cmdWal = wrapRootFsCommand("cat ${quoteSh("$fullPath-wal")} > ${quoteSh(tempWalPath)}")
+        return runRootCommand(cmd, cmdWal)
+    }
+
+    /**
+     * Копирует временный файл БД (и -wal при наличии) обратно в источник.
+     * Для root-путей использует `wrapRootFsCommand` и экранирование аргументов через `quoteSh`.
      */
     @Throws(Exception::class)
-    fun saveTempDbToSource(context: Context, prefix: String, fullPath: String?, hasWal: Boolean) {
+    fun saveTempDbToSource(
+        context: Context,
+        fullPath: String?,
+        hasWal: Boolean,
+        directFileAccess: Boolean = false
+    ) {
+        if (fullPath.isNullOrEmpty()) throw IllegalArgumentException("Empty target DB path")
         val cachePath = getTempDBPath(context)
-        val cmd1 =
-            (if (TextUtils.isEmpty(prefix)) "" else "$prefix'") + "cat " + cachePath + " > " + fullPath + (if (TextUtils.isEmpty(
-                    prefix
-                )
-            ) "" else "'")
-        val result: Boolean
-        if (!hasWal) result = runRootCommand(cmd1)
-        else {
-            val cmd2 =
-                (if (TextUtils.isEmpty(prefix)) "" else "$prefix'") + "cat " + getTempDBWalPath(
-                    context
-                ) + " > " + fullPath + "-wal" + (if (TextUtils.isEmpty(prefix)) "" else "'")
-            result = runRootCommand(cmd1, cmd2)
+        val cacheWalPath = getTempDBWalPath(context)
+
+        if (directFileAccess) {
+            File(cachePath).copyTo(File(fullPath), overwrite = true)
+            if (hasWal) {
+                val walFile = File(cacheWalPath)
+                if (walFile.exists()) {
+                    walFile.copyTo(File("$fullPath-wal"), overwrite = true)
+                }
+            }
+            return
+        }
+
+        val cmd1 = wrapRootFsCommand("cat ${quoteSh(cachePath)} > ${quoteSh(fullPath)}")
+        val result: Boolean = if (!hasWal) {
+            runRootCommand(cmd1)
+        } else {
+            val cmd2 = wrapRootFsCommand("cat ${quoteSh(cacheWalPath)} > ${quoteSh("$fullPath-wal")}")
+            runRootCommand(cmd1, cmd2)
         }
         if (!result) throw Exception("Save Failed")
     }
@@ -755,6 +808,37 @@ object Utils {
     fun runMultiPmDisableCommand(command: String): Int =
         analyzePmDisableResult(Shell.cmd(command).exec().err)
 
+
+    @Volatile
+    private var cachedRootFsPrefix: String? = null
+
+    /**
+     * Определяет, требуется ли `su -mm -c` для доступа к приватным каталогам `/data/data`
+     * (mount namespace). Результат кэшируется на время жизни процесса.
+     */
+    @JvmStatic
+    fun getRootFsPrefix(): String {
+        cachedRootFsPrefix?.let { return it }
+        val mmDiag = runRootCommandForResult("su -mm -c 'ls -1 /data/data 2>/dev/null'")
+        val prefix = if (mmDiag != null && mmDiag.size > 5) "su -mm -c " else ""
+        cachedRootFsPrefix = prefix
+        return prefix
+    }
+
+    /** Безопасное экранирование аргумента для sh в одинарных кавычках. */
+    @JvmStatic
+    fun quoteSh(arg: String): String = "'" + arg.replace("'", "'\\''") + "'"
+
+    /** Безопасное экранирование SQL-идентификатора (таблицы/столбца) для SQLite. */
+    @JvmStatic
+    fun quoteSqlId(identifier: String): String = "`" + identifier.replace("`", "``") + "`"
+
+    /** Оборачивает shell-команду в `su -mm -c '...'`, если mount namespace требует `-mm`. */
+    @JvmStatic
+    fun wrapRootFsCommand(rawCommand: String): String {
+        val prefix = getRootFsPrefix()
+        return if (prefix.isEmpty()) rawCommand else "$prefix${quoteSh(rawCommand)}"
+    }
 
     fun debug(tag: String?, msg: String?) {
         if (isDebugForUser && !msg.isNullOrEmpty()) {

@@ -10,7 +10,7 @@ import androidx.fragment.app.Fragment
 import cn.wq.myandroidtoolspro.R
 
 /**
- * Общий для AppListForDataFragment, AboutFragment и LogFragment доступ к системному экрану
+ * Общий для AppListForDataFragment и AboutFragment доступ к системному экрану
  * «Доступ ко всем файлам» (MANAGE_EXTERNAL_STORAGE): раньше одинаковые блоки
  * storagePermissionLauncher + launchStoragePermissionRequest были скопированы
  * в три фрагмента.

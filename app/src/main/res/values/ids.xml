@@ -8,4 +8,8 @@
     <item name="open_database" type="id" />
     <item name="process_root_default" type="id" />
     <item name="process_refresh" type="id" />
+    <item name="data_refresh" type="id" />
+    <item name="spref_add" type="id" />
+    <item name="spref_refresh" type="id" />
+    <item name="db_refresh" type="id" />
 </resources>

@@ -14,7 +14,7 @@ import android.view.GestureDetector.SimpleOnGestureListener
 import android.view.MotionEvent
 import android.view.View
 import android.widget.Scroller
-import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import androidx.core.util.size
 import cn.wq.myandroidtoolspro.R
@@ -32,21 +32,29 @@ class DataGrid @JvmOverloads constructor(
     private val dataRect = Rect()
     private val headerPaint: Paint
     private val textPaint: Paint
+    private val headerTextPaint: Paint
+    private val indexTextPaint: Paint
+    private val nullTextPaint: Paint
     private val borderPaint: Paint
     private val seperatorPaint: Paint
     private val selectedPaint: Paint
+    private val accentPaint: Paint
+    private val scrollbarPaint: Paint
     private val mGestureDetector: GestureDetector
     private val mScroller: Scroller
-    private var INDEX_WIDTH = 25
-    private var CELL_HEIGHT = 22
-    private var column_num = 0
-    private var row_num = 0
+    private val minIndexWidth: Int
+    private var indexWidth: Int
+    private val cellHeight: Int
+    private val textPadding: Int
+    private val scrollbarSize: Int
+    private val selectionIndicatorWidth: Float
+
+    private var columnCount = 0
+    private var rowCount = 0
     private var offsetX = 0f
     private var offsetY = 0f
     private var maxOffsetX = 0f
     private var maxOffsetY = 0f
-    private var textPadding = 6
-    private var scrollbarSize = 4
 
     var data: SparseArray<ArrayList<String?>?>? = null
         private set
@@ -66,147 +74,161 @@ class DataGrid @JvmOverloads constructor(
     init {
         setWillNotDraw(false)
 
-        val displayMetrics = resources.displayMetrics
-        CELL_HEIGHT = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, CELL_HEIGHT.toFloat(), displayMetrics
-        ).toInt()
-        INDEX_WIDTH = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, INDEX_WIDTH.toFloat(), displayMetrics
-        ).toInt()
-        var textSize = 14
-        textSize = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_SP,
-            textSize.toFloat(), displayMetrics
-        ).toInt()
-        textPadding = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, textPadding.toFloat(), displayMetrics
-        ).toInt()
-        scrollbarSize = TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, scrollbarSize.toFloat(), displayMetrics
-        ).toInt()
+        val dm = resources.displayMetrics
+        cellHeight = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 32f, dm).toInt()
+        minIndexWidth = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 36f, dm).toInt()
+        indexWidth = minIndexWidth
+        val textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13.5f, dm)
+        val indexTextSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 12f, dm)
+        textPadding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 10f, dm).toInt()
+        scrollbarSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 4f, dm).toInt()
+        selectionIndicatorWidth = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 3f, dm)
+        val dividerStroke = max(1f, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 0.75f, dm))
 
-        headerPaint = Paint()
-        headerPaint.setColor(
-            ContextCompat.getColor(
-                context,
-                R.color.actionbar_color_light
-            )
-        )
+        val textPrimary = getColorFromAttr(context, R.attr.matTextPrimaryColor)
+        val textSecondary = getColorFromAttr(context, R.attr.matTextSecondaryColor)
+        val dividerColor = getColorFromAttr(context, R.attr.matDividerColor)
+        val headerBgColor = getColorFromAttr(context, R.attr.matSegSurfaceColor)
+        val selectedBgColor = getColorFromAttr(context, R.attr.matTintBgColor)
+        val accentColor = getColorFromAttr(context, R.attr.matAccentColor)
 
-        val textColorPrimary = getColorFromAttr(context, android.R.attr.textColorPrimary)
+        headerPaint = Paint().apply {
+            color = headerBgColor
+            style = Paint.Style.FILL
+        }
 
-        textPaint = Paint()
-        textPaint.setColor(textColorPrimary)
-        textPaint.textSize = textSize.toFloat()
+        textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textPrimary
+            this.textSize = textSize
+            fontFeatureSettings = "tnum"
+        }
 
-        borderPaint = Paint()
-        borderPaint.setColor(Color.GRAY)
-        borderPaint.style = Paint.Style.STROKE
+        headerTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textPrimary
+            this.textSize = textSize
+            isFakeBoldText = true
+            fontFeatureSettings = "tnum"
+        }
 
-        seperatorPaint = Paint()
-        seperatorPaint.setColor(Color.GRAY)
-        seperatorPaint.style = Paint.Style.FILL
+        indexTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = textSecondary
+            this.textSize = indexTextSize
+            fontFeatureSettings = "tnum"
+        }
 
-        selectedPaint = Paint()
-        val actionBarColor = getColorFromAttr(context, androidx.appcompat.R.attr.colorPrimary)
-        selectedPaint.setColor(actionBarColor)
+        nullTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ColorUtils.setAlphaComponent(textSecondary, 165)
+            this.textSize = indexTextSize
+            textSkewX = -0.15f
+        }
 
-        val mGestureListener: SimpleOnGestureListener = object : SimpleOnGestureListener() {
+        borderPaint = Paint().apply {
+            color = dividerColor
+            style = Paint.Style.STROKE
+            strokeWidth = dividerStroke
+        }
+
+        seperatorPaint = Paint().apply {
+            color = dividerColor
+            style = Paint.Style.STROKE
+            strokeWidth = dividerStroke
+        }
+
+        selectedPaint = Paint().apply {
+            color = selectedBgColor
+            style = Paint.Style.FILL
+        }
+
+        accentPaint = Paint().apply {
+            color = accentColor
+            style = Paint.Style.FILL
+        }
+
+        scrollbarPaint = Paint().apply {
+            color = ColorUtils.setAlphaComponent(accentColor, 140)
+            style = Paint.Style.FILL
+        }
+
+        val gestureListener = object : SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean {
                 mScroller.forceFinished(true)
-                this@DataGrid.postInvalidateOnAnimation()
+                postInvalidateOnAnimation()
                 return true
             }
 
             override fun onScroll(
-                e1: MotionEvent?, e2: MotionEvent, distanceX: Float,
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
                 distanceY: Float
             ): Boolean {
-                offsetX -= distanceX
-                offsetY -= distanceY
-
-                if (offsetX > 0) {
-                    offsetX = 0f
-                } else if (offsetX < -maxOffsetX) {
-                    offsetX = -maxOffsetX
-                }
-
-                if (offsetY > 0) {
-                    offsetY = 0f
-                } else if (offsetY < -maxOffsetY) {
-                    offsetY = -maxOffsetY
-                }
-
-                this@DataGrid.postInvalidateOnAnimation()
+                offsetX = (offsetX - distanceX).coerceIn(-maxOffsetX, 0f)
+                offsetY = (offsetY - distanceY).coerceIn(-maxOffsetY, 0f)
+                postInvalidateOnAnimation()
                 return true
             }
 
             override fun onSingleTapUp(e: MotionEvent): Boolean {
                 selectedRowInvalidate(e.y)
-                this@DataGrid.postInvalidateOnAnimation()
-                this@DataGrid.performClick()
+                performClick()
                 return true
             }
 
             override fun onLongPress(e: MotionEvent) {
                 val inArea = selectedRowInvalidate(e.y)
-                if (inArea && onLongPressListener != null && selectedRow != -1) {
-                    onLongPressListener!!.onLongPress(
-                        selectedRow + 1,
-                        data!!.valueAt(selectedRow + 1)
-                    )
+                val gridData = data ?: return
+                if (inArea && selectedRow >= 0 && selectedRow + 1 < gridData.size) {
+                    onLongPressListener?.onLongPress(selectedRow + 1, gridData.get(selectedRow + 1))
                 }
             }
 
             override fun onFling(
-                e1: MotionEvent?, e2: MotionEvent, velocityX: Float,
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                velocityX: Float,
                 velocityY: Float
             ): Boolean {
                 mScroller.forceFinished(true)
                 mScroller.fling(
-                    offsetX.toInt(), offsetY.toInt(), velocityX.toInt(),
-                    velocityY.toInt(), -maxOffsetX.toInt(), 0, -maxOffsetY.toInt(), 0
+                    offsetX.toInt(),
+                    offsetY.toInt(),
+                    velocityX.toInt(),
+                    velocityY.toInt(),
+                    -maxOffsetX.toInt(),
+                    0,
+                    -maxOffsetY.toInt(),
+                    0
                 )
-
-                this@DataGrid.postInvalidateOnAnimation()
+                postInvalidateOnAnimation()
                 return true
             }
 
-
             private fun selectedRowInvalidate(y: Float): Boolean {
-                if (y < CELL_HEIGHT) {
+                val gridData = data
+                if (y < cellHeight || gridData == null || rowCount <= 1) {
                     if (selectedRow >= 0) {
-                        onSelectChangedListener!!.onSelectChanged(0, null)
                         selectedRow = -1
-                        this@DataGrid.postInvalidateOnAnimation()
+                        onSelectChangedListener?.onSelectChanged(0, null)
+                        postInvalidateOnAnimation()
                     }
                     return false
                 }
 
-                val isValid: Boolean
-                if (y > CELL_HEIGHT * row_num) {
-                    selectedRow = -1
-                    isValid = false
-                } else {
-                    selectedRow = ((y - CELL_HEIGHT - offsetY) / CELL_HEIGHT).toInt()
-                    isValid = true
-                }
+                val contentY = y - cellHeight - offsetY
+                val candidate = if (contentY >= 0f) (contentY / cellHeight).toInt() else -1
+                val isValid = candidate in 0 until (rowCount - 1) && (candidate + 1) < gridData.size
 
-                if (onSelectChangedListener != null) {
-                    if (isValid) {
-                        onSelectChangedListener!!.onSelectChanged(
-                            selectedRow + 1,
-                            data!!.valueAt(selectedRow + 1)
-                        )
-                    } else {
-                        onSelectChangedListener!!.onSelectChanged(0, null)
-                    }
+                selectedRow = if (isValid) candidate else -1
+                if (isValid) {
+                    onSelectChangedListener?.onSelectChanged(selectedRow + 1, gridData.get(selectedRow + 1))
+                } else {
+                    onSelectChangedListener?.onSelectChanged(0, null)
                 }
-                this@DataGrid.postInvalidateOnAnimation()
+                postInvalidateOnAnimation()
                 return isValid
             }
         }
-        mGestureDetector = GestureDetector(context, mGestureListener)
+        mGestureDetector = GestureDetector(context, gestureListener)
         mScroller = Scroller(context)
     }
 
@@ -216,81 +238,103 @@ class DataGrid @JvmOverloads constructor(
     ) {
         this.data = data
         this.widthList = widthList
-        column_num = widthList.size
-        row_num = data.size
+        columnCount = widthList.size
+        rowCount = data.size
 
-        if (row_num > 1) {
-            val measuredMaxWidth = (textPaint.measureText(
-                row_num
-                    .toString() + ""
-            ) + textPadding).toInt()
-            if (measuredMaxWidth > INDEX_WIDTH) {
-                INDEX_WIDTH = measuredMaxWidth
-            }
-        } else if (row_num == 1) {
-            INDEX_WIDTH = 0
+        indexWidth = if (rowCount > 1) {
+            val measured = (indexTextPaint.measureText(rowCount.toString()) + textPadding * 2).toInt()
+            max(minIndexWidth, measured)
+        } else {
+            0
         }
 
         offsetX = 0f
         offsetY = 0f
         selectedRow = -1
-        if (onSelectChangedListener != null) {
-            onSelectChangedListener!!.onSelectChanged(0, null)
-        }
+        onSelectChangedListener?.onSelectChanged(0, null)
 
         resize()
     }
 
     fun updateLine(row: Int, values: ArrayList<String?>?) {
-        if (row > 0) {
-            data!!.put(row, values)
-            this.postInvalidateOnAnimation()
+        val gridData = data ?: return
+        if (row > 0 && row < gridData.size) {
+            gridData.put(row, values)
+            postInvalidateOnAnimation()
         }
     }
 
     fun deleteLine(row: Int) {
-        if (row > 0) {
-            data!!.delete(data!!.keyAt(row))
+        val gridData = data ?: return
+        if (row <= 0 || row >= gridData.size) return
 
-            row_num = data!!.size
-            if (row_num == 1) {
-                INDEX_WIDTH = 0
-            }
-            selectedRow = -1
-            resize()
+        // Сдвигаем ключи после удалённой строки, чтобы ключи оставались 0..rowCount-1.
+        val lastIdx = gridData.size - 1
+        for (i in row until lastIdx) {
+            gridData.put(i, gridData.get(i + 1))
         }
+        gridData.remove(lastIdx)
+
+        rowCount = gridData.size
+        if (rowCount <= 1) {
+            indexWidth = 0
+        }
+        selectedRow = -1
+        resize()
+        offsetX = offsetX.coerceIn(-maxOffsetX, 0f)
+        offsetY = offsetY.coerceIn(-maxOffsetY, 0f)
+        postInvalidateOnAnimation()
     }
 
     private fun resize() {
-        headerRect.set(INDEX_WIDTH, 0, screenWidth, CELL_HEIGHT)
-        leftRect.set(0, CELL_HEIGHT, INDEX_WIDTH, screenHeight)
-        dataRect.set(INDEX_WIDTH, CELL_HEIGHT, screenWidth, screenHeight)
+        if (columnCount <= 0 || widthList.isNullOrEmpty()) {
+            maxOffsetX = 0f
+            maxOffsetY = 0f
+            hRate = 1f
+            vRate = 1f
+            allDataHeight = 0
+            postInvalidateOnAnimation()
+            return
+        }
 
-        maxOffsetX = if (widthList!![column_num - 1]!! <= screenWidth - INDEX_WIDTH) {
+        val widths = widthList!!
+        val availableWidth = max(1, screenWidth - indexWidth)
+        val lastWidth = widths[columnCount - 1] ?: 0
+        if (lastWidth < availableWidth) {
+            widths[columnCount - 1] = availableWidth
+        }
+        val totalColWidth = widths[columnCount - 1] ?: availableWidth
+
+        headerRect.set(indexWidth, 0, screenWidth, cellHeight)
+        leftRect.set(0, cellHeight, indexWidth, screenHeight)
+        dataRect.set(indexWidth, cellHeight, screenWidth, screenHeight)
+
+        maxOffsetX = if (totalColWidth <= availableWidth) {
             0f
         } else {
-            (widthList!![column_num - 1]!! + INDEX_WIDTH
-                    - screenWidth).toFloat()
+            (totalColWidth + indexWidth - screenWidth).toFloat()
         }
 
-        maxOffsetY = if (row_num * CELL_HEIGHT <= screenHeight) {
+        allDataHeight = rowCount * cellHeight
+        maxOffsetY = if (allDataHeight <= screenHeight) {
             0f
         } else {
-            (row_num * CELL_HEIGHT - screenHeight).toFloat()
+            (allDataHeight - screenHeight).toFloat()
         }
 
-        hRate = (screenWidth - INDEX_WIDTH).toFloat() / widthList!![column_num - 1]!!
-        vRate = (screenHeight - CELL_HEIGHT).toFloat() / ((row_num - 1) * CELL_HEIGHT)
-
-        hScrollbarLength = hRate * (screenWidth - INDEX_WIDTH)
-        vScrollbarLength = vRate * (screenHeight - CELL_HEIGHT)
-
-        allDataHeight = row_num * CELL_HEIGHT
-
-        if (widthList!![column_num - 1]!! < screenWidth - INDEX_WIDTH) {
-            widthList!![column_num - 1] = screenWidth - INDEX_WIDTH
+        hRate = if (totalColWidth > 0) availableWidth.toFloat() / totalColWidth else 1f
+        val bodyHeight = (rowCount - 1) * cellHeight
+        val visibleBodyHeight = max(0, screenHeight - cellHeight)
+        vRate = if (bodyHeight > 0 && visibleBodyHeight > 0) {
+            visibleBodyHeight.toFloat() / bodyHeight
+        } else {
+            1f
         }
-        this.postInvalidateOnAnimation()
+
+        hScrollbarLength = hRate * availableWidth
+        vScrollbarLength = vRate * visibleBodyHeight
+
+        postInvalidateOnAnimation()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -304,173 +348,195 @@ class DataGrid @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        if (column_num == 0) {
-            return
-        }
-
-        drawScrollBar(canvas)
+        val gridData = data ?: return
+        val widths = widthList ?: return
+        if (columnCount == 0 || widths.isEmpty() || gridData.size == 0) return
 
         var minColumn = 0
-        for (i in 0..<column_num) {
-            if (-offsetX < widthList!![i]!!) {
+        for (i in 0 until columnCount) {
+            if (-offsetX < (widths[i] ?: 0)) {
                 minColumn = i
                 break
             }
         }
 
-        var maxColumn = column_num
-        for (i in 0..<column_num) {
-            if (-offsetX - INDEX_WIDTH + screenWidth <= widthList!![i]!!) {
+        var maxColumn = columnCount
+        for (i in 0 until columnCount) {
+            if (-offsetX - indexWidth + screenWidth <= (widths[i] ?: 0)) {
                 maxColumn = i + 1
                 break
             }
         }
 
-        var minRow = (-offsetY / CELL_HEIGHT).toInt()
-        var maxRow = ceil(
-            ((-offsetY + screenHeight - CELL_HEIGHT)
-                    / CELL_HEIGHT).toDouble()
-        ).toInt()
-        if (minRow > row_num - 1) {
-            minRow = row_num - 1
-        }
-        if (maxRow > row_num - 1) {
-            maxRow = row_num - 1
-        }
+        var minRow = max(0, (-offsetY / cellHeight).toInt())
+        var maxRow = ceil(((-offsetY + screenHeight - cellHeight) / cellHeight).toDouble()).toInt()
+        val maxDataRows = rowCount - 1
+        if (minRow > maxDataRows) minRow = maxDataRows
+        if (maxRow > maxDataRows) maxRow = maxDataRows
+        if (maxRow < minRow) maxRow = minRow
 
         drawSelected(canvas)
 
-        canvas.save()
-
-        canvas.clipRect(headerRect)
-        for (i in minColumn..<maxColumn) {
-            val left = (INDEX_WIDTH
-                    + ((if (i == 0) 0 else widthList!![i - 1])!!) + offsetX)
-            val cellWidth = (widthList!![i]!!
-                    - ((if (i == 0) 0 else widthList!![i - 1])!!))
-            canvas.drawRect(left, 0f, left + cellWidth, CELL_HEIGHT.toFloat(), headerPaint)
-            canvas.drawRect(
-                left, 0f, left + cellWidth, (CELL_HEIGHT - 1).toFloat(),
-                borderPaint
+        // Левый верхний угол шапки ("#")
+        if (indexWidth > 0) {
+            canvas.drawRect(0f, 0f, indexWidth.toFloat(), cellHeight.toFloat(), headerPaint)
+            canvas.drawLine(0f, cellHeight.toFloat(), indexWidth.toFloat(), cellHeight.toFloat(), borderPaint)
+            canvas.drawLine(indexWidth.toFloat(), 0f, indexWidth.toFloat(), cellHeight.toFloat(), borderPaint)
+            val cornerText = "#"
+            val cornerTextY = cellHeight / 2f - (indexTextPaint.descent() + indexTextPaint.ascent()) / 2f
+            canvas.drawText(
+                cornerText,
+                (indexWidth - indexTextPaint.measureText(cornerText)) / 2f,
+                cornerTextY,
+                indexTextPaint
             )
+        }
 
-            val title = data!!.valueAt(0)!![i]
-            if (title != null) {
-                canvas.drawText(
+        // Верхняя шапка (названия столбцов)
+        canvas.save()
+        canvas.clipRect(headerRect)
+        val headerTitles = gridData.get(0)
+        val headerBaseline = cellHeight / 2f - (headerTextPaint.descent() + headerTextPaint.ascent()) / 2f
+        for (i in minColumn until maxColumn) {
+            val prevWidth = if (i == 0) 0 else (widths[i - 1] ?: 0)
+            val currWidth = widths[i] ?: prevWidth
+            val left = indexWidth + prevWidth + offsetX
+            val cellWidth = (currWidth - prevWidth).toFloat()
+
+            canvas.drawRect(left, 0f, left + cellWidth, cellHeight.toFloat(), headerPaint)
+            canvas.drawLine(left + cellWidth, 0f, left + cellWidth, cellHeight.toFloat(), borderPaint)
+            canvas.drawLine(left, cellHeight.toFloat(), left + cellWidth, cellHeight.toFloat(), borderPaint)
+
+            val title = headerTitles?.getOrNull(i)
+            if (!title.isNullOrEmpty()) {
+                val count = headerTextPaint.breakText(
                     title,
-                    left + textPadding,
-                    CELL_HEIGHT.toFloat() / 2 - ((textPaint.descent() + textPaint.ascent()) / 2),
-                    textPaint
+                    true,
+                    max(0f, cellWidth - textPadding * 2),
+                    null
                 )
+                canvas.drawText(title, 0, count, left + textPadding, headerBaseline, headerTextPaint)
             }
         }
         canvas.restore()
 
-        canvas.save()
-        canvas.clipRect(leftRect)
-        for (i in minRow..<maxRow) {
-            val top = CELL_HEIGHT + CELL_HEIGHT * i + offsetY
-            canvas.drawRect(0f, top, INDEX_WIDTH.toFloat(), top + CELL_HEIGHT, headerPaint)
-            canvas.drawRect(
-                0f, top, (INDEX_WIDTH - 1).toFloat(), top + CELL_HEIGHT,
-                borderPaint
-            )
+        // Левый индексный столбец (номера строк)
+        if (indexWidth > 0) {
+            canvas.save()
+            canvas.clipRect(leftRect)
+            for (i in minRow until maxRow) {
+                val top = cellHeight + cellHeight * i + offsetY
+                val bottom = top + cellHeight
+                val rowPaint = if (i == selectedRow) selectedPaint else headerPaint
+                canvas.drawRect(0f, top, indexWidth.toFloat(), bottom, rowPaint)
+                if (i == selectedRow) {
+                    canvas.drawRect(0f, top, selectionIndicatorWidth, bottom, accentPaint)
+                }
+                canvas.drawLine(0f, bottom, indexWidth.toFloat(), bottom, borderPaint)
+                canvas.drawLine(indexWidth.toFloat(), top, indexWidth.toFloat(), bottom, borderPaint)
 
-            val text = (i + 1).toString() + ""
-            canvas.drawText(
-                text,
-                (INDEX_WIDTH - textPaint.measureText(text)) / 2,
-                top + CELL_HEIGHT.toFloat() / 2 - ((textPaint.descent() + textPaint.ascent()) / 2),
-                textPaint
-            )
+                val label = (i + 1).toString()
+                val baseLine = top + cellHeight / 2f - (indexTextPaint.descent() + indexTextPaint.ascent()) / 2f
+                canvas.drawText(
+                    label,
+                    (indexWidth - indexTextPaint.measureText(label)) / 2f,
+                    baseLine,
+                    indexTextPaint
+                )
+            }
+            canvas.restore()
         }
-        canvas.restore()
 
+        // Область ячеек данных
         canvas.withClip(dataRect) {
-            for (row in minRow..<maxRow) {
-                for (column in minColumn..<maxColumn) {
-                    val left = (INDEX_WIDTH
-                            + ((if (column == 0) 0 else widthList!![column - 1])!!)
-                            + offsetX)
-                    val bottom = (2 * CELL_HEIGHT + CELL_HEIGHT * row + offsetY)
+            for (row in minRow until maxRow) {
+                val rowList = if (row + 1 < gridData.size) gridData.get(row + 1) else null
+                for (column in minColumn until maxColumn) {
+                    val prevWidth = if (column == 0) 0 else (widths[column - 1] ?: 0)
+                    val currWidth = widths[column] ?: prevWidth
+                    val left = indexWidth + prevWidth + offsetX
+                    val top = cellHeight + cellHeight * row + offsetY
+                    val bottom = top + cellHeight
+                    val cellWidth = (currWidth - prevWidth).toFloat()
+                    val availableTextWidth = max(0f, cellWidth - textPadding * 2)
 
-                    val cellWidth = (widthList!![column]!!
-                            - ((if (column == 0) 0 else widthList!![column - 1])!!))
-                    if (data!!.valueAt(row + 1) != null
-                        && data!!.valueAt(row + 1)!![column] != null
-                    ) {
-                        val text = data!!.valueAt(row + 1)!![column]!!
-
-                        if (text.length > 500) {
-                            drawText(
-                                "\"(:(:(:too long\"",
-                                textPadding + left, bottom - textPadding,
-                                textPaint
-                            )
+                    if (rowList != null && column < rowList.size) {
+                        val rawValue = rowList[column]
+                        if (rawValue == null) {
+                            val baseline = top + cellHeight / 2f - (nullTextPaint.descent() + nullTextPaint.ascent()) / 2f
+                            val nullText = "NULL"
+                            val count = nullTextPaint.breakText(nullText, true, availableTextWidth, null)
+                            drawText(nullText, 0, count, left + textPadding, baseline, nullTextPaint)
                         } else {
-                            val num = textPaint.breakText(
-                                text, true,
-                                (cellWidth - textPadding * 2).toFloat(), null
-                            )
-                            drawText(
-                                text, 0, num, textPadding + left,
-                                bottom - CELL_HEIGHT.toFloat() / 2 - ((textPaint.descent() + textPaint.ascent()) / 2),
-                                textPaint
-                            )
+                            val singleLine = rawValue.replace('\n', ' ')
+                            val display = if (singleLine.length > 500) {
+                                singleLine.substring(0, 500) + "…"
+                            } else {
+                                singleLine
+                            }
+                            val num = textPaint.breakText(display, true, availableTextWidth, null)
+                            val baseline = top + cellHeight / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
+                            drawText(display, 0, num, left + textPadding, baseline, textPaint)
                         }
                     }
 
-                    drawLine(
-                        left + cellWidth, bottom - cellWidth, left
-                                + cellWidth, bottom, seperatorPaint
-                    )
-                    drawLine(
-                        left, bottom, left + cellWidth, bottom,
-                        seperatorPaint
-                    )
+                    drawLine(left + cellWidth, top, left + cellWidth, bottom, seperatorPaint)
+                    drawLine(left, bottom, left + cellWidth, bottom, seperatorPaint)
                 }
             }
         }
+
+        drawScrollBar(canvas)
     }
 
     private fun drawScrollBar(canvas: Canvas) {
-        if (hRate < 1) {
-            val wScrollbarLeft = -offsetX * hRate + INDEX_WIDTH
-            if (allDataHeight > screenHeight - scrollbarSize) {
-                canvas.drawRect(
-                    wScrollbarLeft, (screenHeight - scrollbarSize).toFloat(),
-                    wScrollbarLeft + hScrollbarLength, screenHeight.toFloat(), selectedPaint
-                )
+        if (columnCount <= 0 || widthList.isNullOrEmpty()) return
+        if (hRate < 1f) {
+            val wScrollbarLeft = -offsetX * hRate + indexWidth
+            val top = if (allDataHeight > screenHeight - scrollbarSize) {
+                (screenHeight - scrollbarSize).toFloat()
             } else {
-                canvas.drawRect(
-                    wScrollbarLeft,
-                    allDataHeight.toFloat(),
-                    wScrollbarLeft + hScrollbarLength,
-                    (allDataHeight + scrollbarSize).toFloat(),
-                    selectedPaint
-                )
+                allDataHeight.toFloat()
             }
+            canvas.drawRect(
+                wScrollbarLeft,
+                top,
+                wScrollbarLeft + hScrollbarLength,
+                top + scrollbarSize,
+                scrollbarPaint
+            )
         }
 
-        if (vRate < 1) {
-            val hScrollbarTop = -offsetY * vRate + CELL_HEIGHT
+        if (vRate < 1f) {
+            val vScrollbarTop = -offsetY * vRate + cellHeight
             canvas.drawRect(
-                (screenWidth - scrollbarSize).toFloat(), hScrollbarTop,
-                screenWidth.toFloat(), hScrollbarTop + vScrollbarLength, selectedPaint
+                (screenWidth - scrollbarSize).toFloat(),
+                vScrollbarTop,
+                screenWidth.toFloat(),
+                vScrollbarTop + vScrollbarLength,
+                scrollbarPaint
             )
         }
     }
 
     private fun drawSelected(canvas: Canvas) {
-        val selectedTop = CELL_HEIGHT * (selectedRow + 1) + offsetY
-        if (selectedRow != -1 && selectedTop > 0) {
-            canvas.drawRect(
-                0f, max(selectedTop, CELL_HEIGHT.toFloat()),
-                (if (hRate < 1) screenWidth else (widthList!![column_num - 1]!!
-                        + INDEX_WIDTH)).toFloat(), selectedTop + CELL_HEIGHT,
-                selectedPaint
-            )
+        if (selectedRow < 0 || columnCount <= 0 || widthList.isNullOrEmpty()) return
+        val selectedTop = cellHeight * (selectedRow + 1) + offsetY
+        val selectedBottom = selectedTop + cellHeight
+        if (selectedBottom <= cellHeight) return
+
+        val totalRight = if (hRate < 1f) {
+            screenWidth.toFloat()
+        } else {
+            ((widthList!![columnCount - 1] ?: 0) + indexWidth).toFloat()
         }
+        canvas.drawRect(
+            indexWidth.toFloat(),
+            max(selectedTop, cellHeight.toFloat()),
+            totalRight,
+            selectedBottom,
+            selectedPaint
+        )
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -483,8 +549,7 @@ class DataGrid @JvmOverloads constructor(
         if (mScroller.computeScrollOffset()) {
             offsetX = mScroller.currX.toFloat()
             offsetY = mScroller.currY.toFloat()
-
-            this.postInvalidateOnAnimation()
+            postInvalidateOnAnimation()
         }
     }
 

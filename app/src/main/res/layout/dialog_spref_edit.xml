@@ -1,117 +1,164 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical">
+    android:layout_height="wrap_content">
 
     <LinearLayout
-        android:id="@+id/buttons"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <Button
-            android:id="@+id/cancel"
-            style="@style/Widget.AppCompat.Button.Colored"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:text="@string/cancel" />
-
-        <Button
-            android:id="@+id/delete"
-            style="@style/Widget.AppCompat.Button.Colored"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:text="@string/delete" />
-
-        <Button
-            android:id="@+id/ok"
-            style="@style/Widget.AppCompat.Button.Colored"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1"
-            android:text="@string/ok" />
-    </LinearLayout>
-
-    <ScrollView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/buttons">
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="8dp">
 
+        <!-- Карточка метаданных ключа -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingLeft="5dp"
-            android:paddingRight="5dp"
-            android:paddingBottom="10dp">
+            android:background="@drawable/bg_subcard_obsidian"
+            android:clipToOutline="true"
+            android:orientation="vertical">
 
-            <TextView
-                android:id="@+id/type"
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceListItem"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="9dp">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="12dp"
+                    android:layout_weight="1"
+                    android:text="@string/spref_type_label"
+                    android:textColor="?attr/matTextSecondaryColor"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:id="@+id/type"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_badge_tint"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="2dp"
+                    android:textColor="?attr/matTintTextColor"
+                    android:textSize="11.5sp"
+                    tools:text="string" />
+            </LinearLayout>
 
             <View
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
-                android:layout_marginTop="5dp"
-                android:background="@color/actionbar_color" />
+                android:background="?attr/matDividerColor" />
 
-            <TextView
-                android:id="@+id/name"
+            <LinearLayout
+                android:id="@+id/name_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textAppearance="?attr/textAppearanceListItem"
-                android:textColor="?android:attr/textColorSecondary" />
+                android:background="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="9dp">
 
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginTop="5dp"
-                android:background="@color/actionbar_color" />
-
-            <TextView
-                android:id="@+id/pre_value"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="@string/pre_value"
-                android:textAppearance="?attr/textAppearanceListItem"
-                android:textColor="?android:attr/textColorSecondary" />
-
-            <FrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content">
-
-                <EditText
-                    android:id="@+id/value"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content" />
-
-                <RadioGroup
-                    android:id="@+id/boolChoose"
+                <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal"
-                    android:visibility="invisible">
+                    android:text="@string/spref_name_label"
+                    android:textColor="?attr/matTextSecondaryColor"
+                    android:textSize="12sp" />
 
-                    <RadioButton
-                        android:id="@+id/trueValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:checked="false"
-                        android:text="@string/trueValue" />
-
-                    <RadioButton
-                        android:id="@+id/falseValue"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/falseValue" />
-                </RadioGroup>
-            </FrameLayout>
+                <TextView
+                    android:id="@+id/name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:fontFamily="monospace"
+                    android:textColor="?attr/matTextPrimaryColor"
+                    android:textIsSelectable="true"
+                    android:textSize="13sp"
+                    tools:text="pm_channel_preference" />
+            </LinearLayout>
         </LinearLayout>
-    </ScrollView>
 
-</RelativeLayout>
+        <!-- Карточка редактирования значения -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_subcard_obsidian"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/spref_value_label"
+                android:textColor="?attr/matTextSecondaryColor"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/set_hint"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/spref_set_hint"
+                android:textColor="?attr/matTextSecondaryColor"
+                android:textSize="11.5sp"
+                android:visibility="gone"
+                tools:visibility="visible" />
+
+            <EditText
+                android:id="@+id/value"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_chip_obsidian_idle"
+                android:fontFamily="monospace"
+                android:fontFeatureSettings="tnum"
+                android:gravity="top|start"
+                android:hint="@string/spref_value_hint"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine"
+                android:maxLines="8"
+                android:minHeight="42dp"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="9dp"
+                android:textColor="?attr/matTextPrimaryColor"
+                android:textColorHint="?attr/matTextSecondaryColor"
+                android:textSize="13.5sp" />
+
+            <RadioGroup
+                android:id="@+id/boolChoose"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <RadioButton
+                    android:id="@+id/trueValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="20dp"
+                    android:fontFamily="monospace"
+                    android:text="@string/trueValue"
+                    android:textColor="?attr/matTextPrimaryColor" />
+
+                <RadioButton
+                    android:id="@+id/falseValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="monospace"
+                    android:text="@string/falseValue"
+                    android:textColor="?attr/matTextPrimaryColor" />
+            </RadioGroup>
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

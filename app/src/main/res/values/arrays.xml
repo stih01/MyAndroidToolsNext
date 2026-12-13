@@ -23,12 +23,12 @@
         <item>User Present (e.g when the keyguard is gone)</item>
     </string-array>
     <string-array name="log_level">
-        <item>Verbose(Default)</item>
+        <item>Verbose</item>
         <item>Debug</item>
         <item>Info</item>
         <item>Warn</item>
         <item>Error</item>
-        <item>Assert</item>
+        <item>Fatal</item>
     </string-array>
     <string-array name="query_operation">
         <item>contains</item>

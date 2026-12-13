@@ -26,7 +26,7 @@
     <string name="level">Level</string>
     <string name="hint_app_search">search by name</string>
     <string name="hint_process_search">search by pid/uid</string>
-    <string name="hint_logcat_search">search by pid/tag/log</string>
+    <string name="hint_logcat_search">search by tag / pid / log</string>
     <string name="multi_select">Multi-select</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
@@ -34,22 +34,22 @@
     <string name="failed_to_gain_root">Failed to gain root access!</string>
     <string name="failed_to_stop_process">Failed to stop process</string>
     <string name="no_files_found">No files found</string>
-    <string name="no_apps_found">No apps found. Ensure Magisk Mount Namespace Mode is Global.</string>
+    <string name="no_apps_found">No apps found. Ensure Global Mount Namespace Mode is enabled in your root manager.</string>
     <string name="full_or_short">Full/Short</string>
     <string name="disallow_disable_admob">Not allowed to disable the admob activity.</string>
-    <string name="level_default">Verbose(Default)</string>
-    <string name="level_debug">Debug</string>
-    <string name="level_info">Info</string>
-    <string name="level_warn">Warn</string>
-    <string name="level_error">Error</string>
-    <string name="level_assert">Assert</string>
+    <string name="log_chip_all">All</string>
+    <string name="log_chip_debug">Debug</string>
+    <string name="log_chip_info">Info</string>
+    <string name="log_chip_warn">Warn</string>
+    <string name="log_chip_error">Error</string>
+    <string name="log_chip_fatal">Fatal</string>
     <string name="format_save_path">Saved in %s</string>
     <string name="need_external_storage">Don\'t find external storage!</string>
 
     <string name="query">Query</string>
     <string name="selectAll">Select/Deselect All</string>
     <string name="pre_value">Value:</string>
-    <string name="edit">Edit:</string>
+    <string name="edit">Edit</string>
     <string name="trueValue">True</string>
     <string name="falseValue">False</string>
     <string name="input_error_int">It\'s not a valid integer value.</string>
@@ -104,11 +104,29 @@
     <string name="pre_pid">PID %d</string>
     <string name="pre_rss_memory">RSS %.1f MB</string>
     <string name="pre_uid">UID %d</string>
-    <string name="pre_tag">Tag:</string>
-    <string name="pre_level">Level:</string>
-    <string name="pre_application">Application:</string>
-    <string name="pre_time">Time: %s</string>
-    <string name="pre_log">Log:</string>
+    <string name="log_detail_tag">Tag</string>
+    <string name="log_detail_level">Level</string>
+    <string name="log_detail_process">Process</string>
+    <string name="log_detail_time">Time</string>
+    <string name="log_detail_message">Message</string>
+    <string name="log_pause">Pause</string>
+    <string name="log_resume">Resume</string>
+    <string name="log_scroll_to_bottom">Latest</string>
+    <string name="log_filter_tag">Filter: tag</string>
+    <string name="log_filter_pid">Filter: PID</string>
+    <string name="log_filter_tag_chip">Tag: %s</string>
+    <string name="log_filter_pid_chip">PID %s</string>
+    <string name="export">Export</string>
+    <string name="log_export_title">Export log</string>
+    <string name="log_save_as">Save to file…</string>
+    <string name="log_share">Share…</string>
+    <string name="log_saved">Log saved</string>
+    <string name="log_save_failed">Failed to save log</string>
+    <string name="log_empty_export">No log entries to export</string>
+    <string name="log_no_privileges">Cannot access logcat. Check Root or Shizuku.</string>
+    <string name="log_paused_status">Paused</string>
+    <string name="log_live_status">Live</string>
+    <string name="close">Close</string>
 
     <!-- new -->
     <string name="permission_request_failed">Storage permission required</string>
@@ -118,10 +136,10 @@
     <string name="running_in_background">Running in background currently</string>
     <string name="add">Add</string>
     <string name="clone_record">Clone record</string>
-    <string name="delete_current_page">delete data of current page</string>
+    <string name="delete_current_page">Delete current page</string>
     <string name="delete_current_page_warning">Do you really want to delete all data of current page?</string>
     <string name="uninstall">Uninstall</string>
-    <string name="create_table_statement">create table statement</string>
+    <string name="create_table_statement">CREATE TABLE statement</string>
     <string name="view_manifest">View manifest</string>
     <string name="search_component_in_all_apps">Search component in all apps</string>
     <string name="search_in_all_services">All services</string>
@@ -140,9 +158,9 @@
     <string name="backup_content_empty">The file content should not be empty</string>
     <string name="backup_file_rename_failed">Rename failed.</string>
     <string name="backup_file_ext_wrong">The file need to end with \".ifw\"</string>
-    <string name="open_database_in_sdcard">Open db file in SDcard</string>
-    <string name="choose_db_from_sdcard">Choose a db file from SDcard</string>
-    <string name="invalid_db_file">It\'s not a valid database file.</string>
+    <string name="open_database_in_sdcard">Open DB file from storage</string>
+    <string name="choose_db_from_sdcard">Choose DB file from storage</string>
+    <string name="invalid_db_file">Invalid database file</string>
 
     <string name="warning">Warning</string>
     <string name="uninstall_system_title">System app</string>
@@ -171,7 +189,7 @@
 
     <!-- new -->
     <string name="usage_permission_hint">You need to grant usage access to this app.</string>
-    <string name="parent_directory">Parent Directory</string>
+    <string name="parent_directory">Parent directory</string>
     <string name="component_not_exist">This component does not exist in this app actually.</string>
     <string name="a_component_not_exist">A component does not exist actually.</string>
 
@@ -189,4 +207,55 @@
     <string name="app_icon">App icon</string>
     <string name="drawer_version_format">Version %s</string>
     <string name="drawer_control_channel">Control channel</string>
+
+    <!-- SharedPreferences & Data Screens -->
+    <string name="data_files_search_hint">Search files</string>
+    <string name="data_badge_wal">WAL</string>
+    <string name="spref_search_hint">Search by key or value</string>
+    <string name="spref_count">%d items</string>
+    <string name="spref_count_filtered">%1$d / %2$d</string>
+    <string name="spref_edit_title">Edit preference</string>
+    <string name="spref_add_title">Add preference</string>
+    <string name="spref_type_label">Type</string>
+    <string name="spref_name_label">Key</string>
+    <string name="spref_value_label">Value</string>
+    <string name="spref_name_hint">Enter key name</string>
+    <string name="spref_value_hint">Enter value</string>
+    <string name="spref_set_hint">One item per line</string>
+    <string name="spref_empty_value">(empty)</string>
+    <string name="spref_empty_file">No entries in this file</string>
+    <string name="spref_nothing_found">No matching entries</string>
+    <string name="spref_error_empty_name">Key name cannot be empty</string>
+    <string name="spref_error_invalid_number">Invalid number format</string>
+    <string name="spref_save_failed">Failed to save changes</string>
+    <string name="spref_load_failed">Failed to read file</string>
+
+    <!-- SQLite / Database Screens -->
+    <string name="db_tables_search_hint">Search tables</string>
+    <string name="db_table_count">%d tables</string>
+    <string name="db_no_tables">No tables in this database</string>
+    <string name="db_nothing_found">No matching tables</string>
+    <string name="db_drop_table_title">Delete table</string>
+    <string name="db_drop_table_message">Delete table \"%s\" and all its data?</string>
+    <string name="db_row_count">%d rows</string>
+    <string name="db_table_empty">No rows</string>
+    <string name="db_filter_label">Filter: %s</string>
+    <string name="db_deleted">Deleted</string>
+    <string name="db_row_title">Row #%d</string>
+    <string name="db_add_row_title">Add row</string>
+    <string name="db_pk_badge">PK</string>
+    <string name="db_blob_add_hint">BLOB value cannot be entered manually</string>
+    <string name="db_blob_binary">Binary BLOB data (%s)</string>
+    <string name="db_query_column">Column</string>
+    <string name="db_query_condition">Condition</string>
+    <string name="db_query_value_hint">Enter filter value</string>
+    <string name="db_query_reset">Reset</string>
+    <string name="db_first_page">First page</string>
+    <string name="db_previous_page">Previous page</string>
+    <string name="db_next_page">Next page</string>
+    <string name="db_last_page">Last page</string>
+    <string name="db_clear_filter">Clear filter</string>
+    <string name="db_file_not_exists">Path not found: %s</string>
+    <string name="db_empty_directory">Directory is empty</string>
+    <string name="db_parent_dir_label">.. (parent directory)</string>
 </resources>

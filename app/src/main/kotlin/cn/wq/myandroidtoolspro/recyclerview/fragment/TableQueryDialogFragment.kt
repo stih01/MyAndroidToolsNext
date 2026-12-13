@@ -1,116 +1,141 @@
 package cn.wq.myandroidtoolspro.recyclerview.fragment
 
-import android.app.Activity
 import android.app.Dialog
-import android.content.Intent
+import android.database.DatabaseUtils
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ArrayAdapter
 import android.widget.EditText
 import android.widget.Spinner
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.Fragment
 import cn.wq.myandroidtoolspro.R
-import java.util.Objects
+import cn.wq.myandroidtoolspro.helper.Utils
 
 /**
- * Created by wangqi on 2017/8/18.
- * db single table search condition dialog
+ * Диалог построения условия фильтрации (WHERE) для таблицы SQLite.
  */
-class TableQueryDialogFragment : DialogFragment(), View.OnClickListener {
-    private var fields: Spinner? = null
-    private var operations: Spinner? = null
-    private var editText: EditText? = null
+class TableQueryDialogFragment : DialogFragment() {
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val ctx = requireContext()
+        val args = requireArguments()
+        val requestKey = args.getString(KEY_REQUEST_KEY).orEmpty()
+        val fieldNames = args.getStringArray("fields") ?: emptyArray()
+        val initialFieldPos = args.getInt(KEY_FIELD_POS, 0)
+        val initialOpPos = args.getInt(KEY_OPERATION_POS, 0)
+        val initialQueryValue = args.getString(KEY_QUERY_VALUE)
+        val hasActiveFilter = args.getBoolean(KEY_HAS_ACTIVE_FILTER, false)
 
-    override fun onCreateView(
-        inflater: LayoutInflater, container: ViewGroup?,
-        savedInstanceState: Bundle?
-    ): View {
-        Objects.requireNonNull<Dialog?>(dialog).setTitle(R.string.query)
-        val args = arguments
+        val rootView = LayoutInflater.from(ctx).inflate(R.layout.dialog_table_query, null, false)
+        val fieldsSpinner = rootView.findViewById<Spinner>(R.id.fields)
+        val operationsSpinner = rootView.findViewById<Spinner>(R.id.operation)
+        val editText = rootView.findViewById<EditText>(R.id.value)
 
-        val rootView = inflater.inflate(
-            R.layout.dialog_table_query,
-            container, false
+        val nameAdapter = ArrayAdapter(
+            ctx,
+            R.layout.item_spinner_obsidian,
+            fieldNames.map { it.orEmpty() }
         )
-        fields = rootView.findViewById(R.id.fields)
-        val nameAdapter: ArrayAdapter<String?> = ArrayAdapter<String?>(
-            requireContext(), android.R.layout.simple_spinner_item,
-            requireArguments().getStringArray("fields") ?: emptyArray<String>()
-        )
-        nameAdapter
-            .setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        fields!!.setAdapter(nameAdapter)
-        fields!!.setSelection(Objects.requireNonNull<Bundle?>(args).getInt("field_pos"))
-
-        operations = rootView.findViewById(R.id.operation)
-        val operationAdapter = ArrayAdapter(
-            requireActivity(), android.R.layout.simple_spinner_item,
-            resources.getStringArray(R.array.query_operation)
-        )
-        operationAdapter
-            .setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        operations!!.setAdapter(operationAdapter)
-        operations!!.setSelection(args!!.getInt("operation_pos"))
-
-        editText = rootView.findViewById(R.id.value)
-        val query_value = args.getString("query_value")
-        editText!!.setText(query_value)
-        if (query_value != null) {
-            editText!!.setSelection(query_value.length)
+        nameAdapter.setDropDownViewResource(R.layout.item_spinner_obsidian)
+        fieldsSpinner.adapter = nameAdapter
+        if (fieldNames.isNotEmpty()) {
+            fieldsSpinner.setSelection(initialFieldPos.coerceIn(0, fieldNames.lastIndex))
         }
 
-        rootView.findViewById<View?>(R.id.cancel).setOnClickListener(this)
-        rootView.findViewById<View?>(R.id.ok).setOnClickListener(this)
-        return rootView
-    }
+        val operations = resources.getStringArray(R.array.query_operation)
+        val operationAdapter = ArrayAdapter(ctx, R.layout.item_spinner_obsidian, operations)
+        operationAdapter.setDropDownViewResource(R.layout.item_spinner_obsidian)
+        operationsSpinner.adapter = operationAdapter
+        if (operations.isNotEmpty()) {
+            operationsSpinner.setSelection(initialOpPos.coerceIn(0, operations.lastIndex))
+        }
 
-    override fun onStart() {
-        super.onStart()
-        Objects.requireNonNull<Dialog?>(dialog).window!!.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
-        )
-    }
+        if (!initialQueryValue.isNullOrEmpty()) {
+            editText.setText(initialQueryValue)
+            editText.setSelection(initialQueryValue.length)
+        }
 
-    override fun onClick(view: View) {
-        when (view.id) {
-            R.id.cancel -> dismiss()
-            R.id.ok -> {
-                val intent = Intent()
-                intent.putExtra("field_pos", fields!!.selectedItemPosition)
-                intent.putExtra(
-                    "operation_pos",
-                    operations!!.selectedItemPosition
-                )
-                intent.putExtra("query_value", editText!!.getText().toString())
+        val builder = AlertDialog.Builder(ctx)
+            .setTitle(R.string.query)
+            .setView(rootView)
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                if (fieldNames.isEmpty()) return@setPositiveButton
+                val selectedField = fieldNames[fieldsSpinner.selectedItemPosition].orEmpty()
+                val opIndex = operationsSpinner.selectedItemPosition
+                val rawValue = editText.text.toString()
 
-                val sb = StringBuilder()
-                sb.append(fields!!.getSelectedItem())
-                // operation:contains
-                if (operations!!.selectedItemPosition == 0) {
-                    sb.append(" LIKE '%")
-                    sb.append(editText!!.getText().toString())
-                    sb.append("%'")
-                } else {
-                    sb.append(" ")
-                    sb.append(operations!!.getSelectedItem())
-                    sb.append(" '")
-                    sb.append(editText!!.getText().toString())
-                    sb.append("'")
+                val sqlStatement = buildSafeWhereClause(selectedField, opIndex, rawValue)
+                val result = Bundle().apply {
+                    putBoolean(KEY_RESET, false)
+                    putInt(KEY_FIELD_POS, fieldsSpinner.selectedItemPosition)
+                    putInt(KEY_OPERATION_POS, opIndex)
+                    putString(KEY_QUERY_VALUE, rawValue)
+                    putString(KEY_QUERY_STATEMENT, sqlStatement)
                 }
-
-                intent.putExtra("query_statement", sb.toString())
-                Objects.requireNonNull<Fragment?>(targetFragment).onActivityResult(
-                    getTargetRequestCode(),
-                    Activity.RESULT_OK, intent
-                )
-                dismiss()
+                parentFragmentManager.setFragmentResult(requestKey, result)
             }
 
-            else -> {}
+        if (hasActiveFilter) {
+            builder.setNeutralButton(R.string.db_query_reset) { _, _ ->
+                val result = Bundle().apply { putBoolean(KEY_RESET, true) }
+                parentFragmentManager.setFragmentResult(requestKey, result)
+            }
+        }
+
+        val dialog = builder.create()
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)
+        return dialog
+    }
+
+    private fun buildSafeWhereClause(fieldName: String, opIndex: Int, rawValue: String): String {
+        val quotedCol = Utils.quoteSqlId(fieldName)
+        if (opIndex == 0) {
+            val escapedLike = rawValue
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            val sqlLiteral = DatabaseUtils.sqlEscapeString(escapedLike)
+            return "$quotedCol LIKE ('%' || $sqlLiteral || '%') ESCAPE '\\'"
+        }
+        val sqlOp = when (opIndex) {
+            1 -> "="
+            2 -> ">"
+            3 -> ">="
+            4 -> "<"
+            5 -> "<="
+            else -> "="
+        }
+        return "$quotedCol $sqlOp ${DatabaseUtils.sqlEscapeString(rawValue)}"
+    }
+
+    companion object {
+        private const val KEY_REQUEST_KEY = "request_key"
+        const val KEY_FIELD_POS = "field_pos"
+        const val KEY_OPERATION_POS = "operation_pos"
+        const val KEY_QUERY_VALUE = "query_value"
+        const val KEY_QUERY_STATEMENT = "query_statement"
+        const val KEY_RESET = "reset"
+        private const val KEY_HAS_ACTIVE_FILTER = "has_active_filter"
+
+        fun newInstance(
+            requestKey: String,
+            fields: Array<String?>,
+            fieldPos: Int,
+            operationPos: Int,
+            queryValue: String?,
+            hasActiveFilter: Boolean
+        ): TableQueryDialogFragment {
+            val args = Bundle().apply {
+                putString(KEY_REQUEST_KEY, requestKey)
+                putStringArray("fields", fields)
+                putInt(KEY_FIELD_POS, fieldPos)
+                putInt(KEY_OPERATION_POS, operationPos)
+                putString(KEY_QUERY_VALUE, queryValue)
+                putBoolean(KEY_HAS_ACTIVE_FILTER, hasActiveFilter)
+            }
+            return TableQueryDialogFragment().apply { arguments = args }
         }
     }
 }

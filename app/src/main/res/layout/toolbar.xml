@@ -12,6 +12,7 @@
         android:background="@drawable/bg_header_aurora_vertical"
         app:contentInsetStartWithNavigation="0dp"
         app:popupTheme="@style/ThemeOverlay.AppCompat"
+        app:subtitleTextColor="?attr/matTextSecondaryColor"
         app:titleMarginStart="0dp"
         app:titleTextColor="?attr/matTextPrimaryColor" />
 
