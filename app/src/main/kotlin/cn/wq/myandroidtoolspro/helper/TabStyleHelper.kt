@@ -7,18 +7,24 @@ import androidx.fragment.app.Fragment
 import cn.wq.myandroidtoolspro.R
 import com.google.android.material.tabs.TabLayout
 import java.util.WeakHashMap
+import kotlin.math.roundToInt
 
 /**
  * Оформляет TabLayout в стиле Soft Tint (вариант 2) с опциональным счётчиком-пилюлей внутри вкладки.
  * Для 2–3 вкладок растягивает их на всю ширину (MODE_FIXED + GRAVITY_FILL),
- * для 4+ вкладок включает горизонтальный скролл (MODE_SCROLLABLE), чтобы названия не сжимались.
+ * для 4+ вкладок (или при forceScrollable=true) включает горизонтальный скролл (MODE_SCROLLABLE),
+ * чтобы длинные названия не сжимались.
  */
 object TabStyleHelper {
 
     // Кэш счётчиков по родительскому фрагменту переживает onDestroyView при навигации в backstack.
     private val tabCountsByHost = WeakHashMap<Fragment, MutableMap<Int, Int>>()
 
-    fun applySoftTint(tabLayout: TabLayout?, hostFragment: Fragment? = null) {
+    fun applySoftTint(
+        tabLayout: TabLayout?,
+        hostFragment: Fragment? = null,
+        forceScrollable: Boolean = false
+    ) {
         if (tabLayout == null) return
         val headerContainer = tabLayout.parent as? View
         if (headerContainer?.id == R.id.component_header_container) {
@@ -27,11 +33,20 @@ object TabStyleHelper {
         }
 
         val count = tabLayout.tabCount
-        if (count <= 3) {
+        val isScrollable = forceScrollable || count > 3
+        if (!isScrollable) {
             tabLayout.tabMode = TabLayout.MODE_FIXED
             tabLayout.tabGravity = TabLayout.GRAVITY_FILL
         } else {
             tabLayout.tabMode = TabLayout.MODE_SCROLLABLE
+            tabLayout.tabGravity = TabLayout.GRAVITY_START
+        }
+
+        // Единый горизонтальный отступ для всех скроллируемых вкладок (в т.ч. при 4+ вкладках).
+        val scrollablePaddingPx = if (isScrollable) {
+            (14f * tabLayout.resources.displayMetrics.density).roundToInt()
+        } else {
+            null
         }
 
         val inflater = LayoutInflater.from(tabLayout.context)
@@ -39,6 +54,14 @@ object TabStyleHelper {
             val tab = tabLayout.getTabAt(i) ?: continue
             val existing = tab.customView
             val customView = existing ?: inflater.inflate(R.layout.tab_soft_tint, tabLayout, false)
+            if (scrollablePaddingPx != null) {
+                customView.setPaddingRelative(
+                    scrollablePaddingPx,
+                    customView.paddingTop,
+                    scrollablePaddingPx,
+                    customView.paddingBottom
+                )
+            }
             customView.findViewById<TextView>(R.id.tab_title)?.text = tab.text
             tab.customView = customView
             styleTabView(customView, tab.isSelected)

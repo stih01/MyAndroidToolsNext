@@ -21,6 +21,7 @@ import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
 import cn.wq.myandroidtoolspro.R
 import cn.wq.myandroidtoolspro.helper.DBHelper.Companion.getInstance
+import cn.wq.myandroidtoolspro.helper.TabStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.recyclerview.fragment.AppForManageRecyclerFragment.Companion.newInstance
 import cn.wq.myandroidtoolspro.recyclerview.toolbar.BaseFragment
@@ -228,6 +229,7 @@ class AppManageParentFragment : BaseFragment() {
 
         val tabLayout = rootView.findViewById<TabLayout>(R.id.tab_layout)
         tabLayout.setupWithViewPager(mViewPager)
+        TabStyleHelper.applySoftTint(tabLayout, this, forceScrollable = true)
     }
 
     private fun selectChildFragment(position: Int) {

@@ -63,10 +63,6 @@
         <item>Disabled</item>
         <item>Uninstalled(System app)</item>
     </string-array>
-    <string-array name="language_options" tools:ignore="MissingTranslation">
-        <item>English</item>
-        <item>Русский</item>
-    </string-array>
     <string-array name="pm_channel_options" tools:ignore="MissingTranslation">
         <item>Pm command</item>
         <item>Shizuku</item>

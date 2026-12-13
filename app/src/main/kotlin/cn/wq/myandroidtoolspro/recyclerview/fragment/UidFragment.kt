@@ -138,7 +138,7 @@ class UidFragment : SearchWithToolbarRecyclerFragment() {
             val entry: UidEntry = getItem(position) as UidEntry
 
             if (position == 0) {
-                holder.uid.text = entry.uid.toString()
+                holder.uid.text = "UID ${entry.uid}"
                 holder.uid.visibility = View.VISIBLE
             } else {
                 val previous: UidEntry = getItem(position - 1) as UidEntry
@@ -146,7 +146,7 @@ class UidFragment : SearchWithToolbarRecyclerFragment() {
                     holder.uid.visibility = View.GONE
                 } else {
                     holder.uid.visibility = View.VISIBLE
-                    holder.uid.text = entry.uid.toString()
+                    holder.uid.text = "UID ${entry.uid}"
                 }
             }
 

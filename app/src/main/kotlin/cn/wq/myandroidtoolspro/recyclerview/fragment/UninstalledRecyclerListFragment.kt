@@ -9,9 +9,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
-import android.text.TextUtils
 import android.util.Log
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
@@ -23,7 +21,6 @@ import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.edit
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.DialogFragment
@@ -320,24 +317,23 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         val packageName: TextView = itemView.findViewById(R.id.packageName)
 
         init {
-
-            itemView.setOnClickListener { view: View? ->
-                val position = layoutPosition
+            itemView.setOnClickListener {
+                val position = bindingAdapterPosition
+                if (position == RecyclerView.NO_POSITION) return@setOnClickListener
                 val entry = mAdapter!!.getItem(position)
-
-                val popupMenu = PopupMenu(mContext!!, view!!, Gravity.END)
-                popupMenu.inflate(R.menu.uninstall)
-                popupMenu.setOnMenuItemClickListener { item: MenuItem? ->
-                    // В меню вкладки одно действие — восстановление приложения
-                    // (pm install-existing). Очистка записи из «корзины» намеренно
-                    // убрана: она не влияла на систему, а лишь лишала возможности
-                    // восстановить приложение отсюда.
-                    if (item!!.itemId == R.id.uninstall_restore) {
+                val message = if (!entry.label.isNullOrBlank() && entry.label != entry.packageName) {
+                    "${entry.label}\n${entry.packageName}"
+                } else {
+                    entry.packageName.orEmpty()
+                }
+                AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.uninstall_restore_confirm_title)
+                    .setMessage(message)
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton(R.string.uninstall_restore_action) { _, _ ->
                         restoreAppEntry(entry, position)
                     }
-                    true
-                }
-                popupMenu.show()
+                    .show()
             }
         }
 

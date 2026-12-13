@@ -16,4 +16,7 @@
     <attr name="matDisabledCountColor" format="color" />
     <attr name="matAccentColor" format="color" />
     <attr name="matOnAccentColor" format="color" />
+    <attr name="matDangerBgColor" format="color" />
+    <attr name="matDangerBorderColor" format="color" />
+    <attr name="matDangerTextColor" format="color" />
 </resources>

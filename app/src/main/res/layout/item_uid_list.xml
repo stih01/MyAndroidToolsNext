@@ -1,43 +1,54 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/selectableItemBackground">
+    android:background="?attr/selectableItemBackground"
+    android:orientation="vertical">
 
     <TextView
         android:id="@+id/uid"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@color/actionbar_color_light"
-        android:padding="3dp"
-        android:textAppearance="?android:attr/textAppearanceSmall"
-        android:textColor="@color/actionbar_color_dark"
-        android:visibility="gone" />
+        android:background="?attr/matTintBgColor"
+        android:fontFeatureSettings="tnum"
+        android:letterSpacing="0.03"
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="5dp"
+        android:textColor="?attr/matAccentColor"
+        android:textSize="12.5sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="UID 1000"
+        tools:visibility="visible" />
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="?attr/listPreferredItemHeightSmall"
-        android:layout_below="@id/uid"
+        android:layout_height="wrap_content"
         android:gravity="center_vertical"
+        android:minHeight="48dp"
         android:orientation="horizontal"
-        android:paddingLeft="15dp"
-        android:paddingRight="15dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="8dp">
 
         <ImageView
             android:id="@+id/icon"
-            android:layout_width="35dp"
-            android:layout_height="35dp"
-            android:layout_marginRight="15dp"
-            android:scaleType="fitXY" />
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="14dp"
+            android:scaleType="fitCenter" />
 
         <TextView
             android:id="@+id/name"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="7"
+            android:layout_weight="1"
+            android:ellipsize="end"
             android:gravity="center_vertical"
-            android:textAppearance="?attr/textAppearanceListItem"
-            android:textColor="?android:attr/textColorPrimary" />
+            android:maxLines="2"
+            android:textColor="?attr/matTextPrimaryColor"
+            android:textSize="15.5sp"
+            tools:text="com.android.dynsystem" />
 
     </LinearLayout>
-</RelativeLayout>
+</LinearLayout>

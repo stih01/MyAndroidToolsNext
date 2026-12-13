@@ -8,6 +8,4 @@
     <item name="open_database" type="id" />
     <item name="process_root_default" type="id" />
     <item name="process_refresh" type="id" />
-    <item name="english" type="id" />
-    <item name="pm_channel" type="id" />
 </resources>

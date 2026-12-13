@@ -6,12 +6,12 @@
     <string name="clone_record">запись в клон</string>
     <string name="delete_current_page">Удалить данные этой страницы</string>
     <string name="delete_current_page_warning">Вы действительно хотите удалить все данные на текущей странице?</string>
-    <string name="apk_path">Путь к файлу:</string>
+    <string name="apk_path">Путь к APK</string>
     <string name="app_has_been_uninstalled">Это приложение было удалено.</string>
     <string name="app_manage_all_info">Вся информация</string>
     <string name="apps">Приложения</string>
     <string name="backup">Резервирование</string>
-    <string name="backup_category">Резервная копия отключённых компонентов:</string>
+    <string name="backup_category">Резервная копия отключённых компонентов</string>
     <string name="backup_edit">Правка</string>
     <string name="broadcast_receiver">Ресиверы</string>
     <string name="cache">Кэш</string>
@@ -22,6 +22,7 @@
     <string name="component_info">КОМПОНЕНТЫ</string>
     <string name="content_provider">Провайдеры</string>
     <string name="copy">Копировать текст</string>
+    <string name="copy_short">Копировать</string>
     <string name="copy_toast">Текст скопирован в буфер обмена.</string>
     <string name="data">Данные</string>
     <string name="data_info">ДАННЫЕ</string>
@@ -47,7 +48,7 @@
     <string name="hint_logcat_search">поиск по PID или журналу</string>
     <string name="hint_process_search">поиск по PID/UID</string>
     <string name="input_error_int">"Недопустимое целое значение".</string>
-    <string name="installed_time">Время установки:</string>
+    <string name="installed_time">Установлено</string>
     <string name="level">Уровень</string>
     <string name="logcat">Журнал</string>
     <string name="media_not_mounted">Карта не установлена!</string>
@@ -59,8 +60,8 @@
     <string name="operation_failed">Ошибка операции!</string>
     <string name="other_info">ПРОЧЕЕ</string>
     <string name="package_name">Имя пакета:</string>
-    <string name="package_name_system">Имя пакета: (системное приложение)</string>
-    <string name="package_name_third_party">Имя пакета: (стороннее приложение)</string>
+    <string name="package_name_system">Пакет · системное</string>
+    <string name="package_name_third_party">Пакет · стороннее</string>
     <string name="permission_request_failed">Нет разрешения на доступ к файлам</string>
     <string name="pre_application">Приложение:</string>
     <string name="pre_level">Уровень:</string>
@@ -78,7 +79,6 @@
     <string name="search">Поиск</string>
     <string name="selectAll">Выбрать / Отменить все</string>
     <string name="service">Сервисы</string>
-    <string name="share">Поделиться</string>
     <string name="sharedPreferences">Предпочтения</string>
     <string name="sort_by">Сортировка по</string>
     <string name="stop">Стоп</string>
@@ -107,6 +107,8 @@
     <string name="search_in_all_receiver">Все ресиверы</string>
     <string name="search_in_all_services">Все сервисы</string>
     <string name="type">Тип</string>
+    <string name="uninstall_restore_action">Восстановить</string>
+    <string name="uninstall_restore_confirm_title">Восстановить приложение?</string>
     <string name="uninstall_restore_soft_success_toast">Приложение восстановлено.</string>
     <string name="value">Значение</string>
     <string name="format_type">Тип: %s</string>
@@ -136,8 +138,7 @@
     <string name="current_activity_move_title">Режим перемещения</string>
     <string name="current_activity_summary_root">Необходим корневой доступ</string>
     <string name="current_activity_title">Показ текущей активности</string>
-    <string name="current_floating_hint">"1. На некоторых прошивках вы должны предоставить разрешение «Отобразить всплывающее окно» на это приложение в системных настройках.\n
-2. Начиная с Android 6.0, необходимо предоставить разрешение «Показ поверх других приложений»."</string>
+    <string name="current_floating_hint">"1. Разрешите приложению показ поверх других окон — окно запроса откроется автоматически, если доступ не выдан.\n2. На оболочках MIUI / HyperOS, ColorOS и др. может потребоваться дополнительно включить «Отображать всплывающие окна» в настройках приложения."</string>
     <string name="current_fragment_empty">*Текущий фрагмент не найден*</string>
     <string name="current_fragment_time_title">Интервал времени (миллисекунды)</string>
     <string name="current_fragment_title">Показ текущего фрагмента</string>
@@ -150,12 +151,8 @@
 
 Нажмите «ВЫБОР» для продолжения."</string>
     <string name="textsize">Размер текста</string>
-    <string name="update_check">Проверить обновления</string>
-    <string name="open_lincense">Лицензия с открытым исходным кодом</string>
     <string name="parent_directory">родительский каталог</string>
     <string name="usage_permission_hint">Вам необходимо предоставить разрешение на доступ к данным об использовании приложений.</string>
-    <string name="choose_language">Язык</string>
-    <string name="share_information">Поделитесь андроид рут приложением:MyAnroidTools.（https://www.myandroidtools.com）</string>
     <string name="pm_channel">Способ доступа к системе</string>
     <string name="shizuku_not_installed">Пожалуйста, сначала установите "Shizuku Manager"!</string>
     <string name="shizuku_not_running">"Shizuku Manager" установлен, но сервис Shizuku не запущен. Запустите "Shizuku Manager" (или Sui) и повторите попытку.</string>

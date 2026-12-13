@@ -3,6 +3,8 @@ package cn.wq.myandroidtoolspro.recyclerview.fragment
 import android.app.Activity
 import android.app.Dialog
 import android.app.usage.StorageStatsManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -80,6 +82,12 @@ class HandleDialogFragment : DialogFragment() {
         val packageName = dialog_content.findViewById<TextView>(R.id.package_name)
         apkPath = dialog_content.findViewById(R.id.apk_path)
         packageNameTitle = dialog_content.findViewById(R.id.package_name_title)
+        dialog_content.findViewById<View>(R.id.package_container).setOnClickListener {
+            copyToClipboard(packageName.text)
+        }
+        dialog_content.findViewById<View>(R.id.apk_path_container).setOnClickListener {
+            copyToClipboard(apkPath?.text)
+        }
 
         mIconLoader.load(mContext, packageNameString, icon)
 
@@ -199,13 +207,14 @@ class HandleDialogFragment : DialogFragment() {
             val startIntent =
                 mContext!!.packageManager.getLaunchIntentForPackage(packageNameString!!)
             if (startIntent != null) {
+                setActionButtonEnabled(openBtn, true)
                 openBtn.setOnClickListener { _: View? ->
                     startActivity(
                         startIntent
                     )
                 }
             } else {
-                openBtn.setEnabled(false)
+                setActionButtonEnabled(openBtn, false)
             }
         } else {
             openBtn.setOnClickListener { _: View? -> disable(true) }
@@ -544,8 +553,8 @@ class HandleDialogFragment : DialogFragment() {
                 if (result) {
                     dataTv!!.text = "0.00B"
                     cacheTv!!.text = "0.00B"
-                    clearDataBtn!!.isEnabled = false
-                    clearCacheBtn!!.isEnabled = false
+                    setActionButtonEnabled(clearDataBtn, false)
+                    setActionButtonEnabled(clearCacheBtn, false)
                 } else {
                     Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
                         .show()
@@ -695,20 +704,34 @@ class HandleDialogFragment : DialogFragment() {
         loadUsageDataForO(lifecycleScope)
     }
 
+    private fun copyToClipboard(text: CharSequence?) {
+        val value = text?.toString()?.trim().orEmpty()
+        if (value.isEmpty()) return
+        val clipboard = mContext?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText(null, value))
+        Toast.makeText(mContext, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun setActionButtonEnabled(button: Button?, enabled: Boolean) {
+        if (button == null) return
+        button.isEnabled = enabled
+        button.alpha = if (enabled) 1f else 0.45f
+    }
+
     private fun updateUsageViews(dataSize: Long, cacheSize: Long) {
         storageParent?.visibility = View.VISIBLE
         dataTv!!.text = Formatter.formatFileSize(mContext, dataSize)
         cacheTv!!.text = Formatter.formatFileSize(mContext, cacheSize)
         if (dataSize == 0L) {
-            clearDataBtn!!.setEnabled(false)
+            setActionButtonEnabled(clearDataBtn, false)
         } else {
-            clearDataBtn!!.setEnabled(true)
+            setActionButtonEnabled(clearDataBtn, true)
             clearDataBtn!!.setOnClickListener { _: View? -> clearData() }
         }
         if (cacheSize == 0L) {
-            clearCacheBtn!!.setEnabled(false)
+            setActionButtonEnabled(clearCacheBtn, false)
         } else {
-            clearCacheBtn!!.setEnabled(true)
+            setActionButtonEnabled(clearCacheBtn, true)
             clearCacheBtn!!.setOnClickListener { _: View? -> clearCache() }
         }
     }

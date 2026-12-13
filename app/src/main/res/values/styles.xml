@@ -37,6 +37,9 @@
         <item name="matDisabledCountColor">@color/obsidian_light_disabled</item>
         <item name="matAccentColor">@color/obsidian_light_accent</item>
         <item name="matOnAccentColor">@android:color/white</item>
+        <item name="matDangerBgColor">@color/obsidian_light_danger_bg</item>
+        <item name="matDangerBorderColor">@color/obsidian_light_danger_border</item>
+        <item name="matDangerTextColor">@color/obsidian_light_disabled</item>
         <item name="switchStyle">@style/ObsidianSwitch.Light</item>
         <item name="alertDialogTheme">@style/ObsidianAlertDialog.Light</item>
         <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Light</item>
@@ -96,6 +99,9 @@
         <item name="matDisabledCountColor">@color/obsidian_dark_disabled</item>
         <item name="matAccentColor">@color/obsidian_dark_accent</item>
         <item name="matOnAccentColor">#042F2E</item>
+        <item name="matDangerBgColor">@color/obsidian_dark_danger_bg</item>
+        <item name="matDangerBorderColor">@color/obsidian_dark_danger_border</item>
+        <item name="matDangerTextColor">@color/obsidian_dark_disabled</item>
         <item name="switchStyle">@style/ObsidianSwitch.Dark</item>
         <item name="alertDialogTheme">@style/ObsidianAlertDialog.Dark</item>
         <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Dark</item>
@@ -191,6 +197,21 @@
         <item name="buttonBarPositiveButtonStyle">@style/ObsidianDialogButton.Light</item>
         <item name="buttonBarNegativeButtonStyle">@style/ObsidianDialogButton.Light</item>
         <item name="buttonBarNeutralButtonStyle">@style/ObsidianDialogButton.Light</item>
+        <item name="matSurfaceColor">@color/obsidian_light_surface</item>
+        <item name="matSegSurfaceColor">@color/obsidian_light_seg_surface</item>
+        <item name="matBorderColor">@color/obsidian_light_border</item>
+        <item name="matDividerColor">@color/obsidian_light_border</item>
+        <item name="matTintBgColor">@color/obsidian_light_tint_bg</item>
+        <item name="matTintBorderColor">@color/obsidian_light_tint_border</item>
+        <item name="matTintTextColor">@color/obsidian_light_tint_text</item>
+        <item name="matTextPrimaryColor">@color/obsidian_light_text</item>
+        <item name="matTextSecondaryColor">@color/obsidian_light_subtext</item>
+        <item name="matDisabledCountColor">@color/obsidian_light_disabled</item>
+        <item name="matAccentColor">@color/obsidian_light_accent</item>
+        <item name="matOnAccentColor">@android:color/white</item>
+        <item name="matDangerBgColor">@color/obsidian_light_danger_bg</item>
+        <item name="matDangerBorderColor">@color/obsidian_light_danger_border</item>
+        <item name="matDangerTextColor">@color/obsidian_light_disabled</item>
     </style>
 
     <style name="ObsidianAlertDialog.Dark" parent="Theme.AppCompat.Dialog.Alert">
@@ -205,5 +226,20 @@
         <item name="buttonBarPositiveButtonStyle">@style/ObsidianDialogButton.Dark</item>
         <item name="buttonBarNegativeButtonStyle">@style/ObsidianDialogButton.Dark</item>
         <item name="buttonBarNeutralButtonStyle">@style/ObsidianDialogButton.Dark</item>
+        <item name="matSurfaceColor">@color/obsidian_dark_surface</item>
+        <item name="matSegSurfaceColor">@color/obsidian_dark_seg_surface</item>
+        <item name="matBorderColor">@color/obsidian_dark_border</item>
+        <item name="matDividerColor">@color/obsidian_dark_divider</item>
+        <item name="matTintBgColor">@color/obsidian_dark_tint_bg</item>
+        <item name="matTintBorderColor">@color/obsidian_dark_tint_border</item>
+        <item name="matTintTextColor">@color/obsidian_dark_tint_text</item>
+        <item name="matTextPrimaryColor">@color/obsidian_dark_text</item>
+        <item name="matTextSecondaryColor">@color/obsidian_dark_subtext</item>
+        <item name="matDisabledCountColor">@color/obsidian_dark_disabled</item>
+        <item name="matAccentColor">@color/obsidian_dark_accent</item>
+        <item name="matOnAccentColor">#042F2E</item>
+        <item name="matDangerBgColor">@color/obsidian_dark_danger_bg</item>
+        <item name="matDangerBorderColor">@color/obsidian_dark_danger_border</item>
+        <item name="matDangerTextColor">@color/obsidian_dark_disabled</item>
     </style>
 </resources>
