@@ -70,7 +70,7 @@
             android:name=".AppInfoReceiver"
             android:exported="true">
             <intent-filter>
-                <action android:name="cn.wq.myandroidtoolspro.SHOW_APP_INFO" />
+                <action android:name="myandroidtools.next.SHOW_APP_INFO" />
             </intent-filter>
         </receiver>
 

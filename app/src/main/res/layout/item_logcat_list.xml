@@ -70,6 +70,6 @@
         android:textColor="?attr/matTextPrimaryColor"
         android:textSize="12sp"
         android:typeface="monospace"
-        tools:text="wms.Input focus has changed to Window{6005c41 u0 cn.wq.myandroidtoolspro/cn.wq.myandroidtoolspro.MainActivity}" />
+        tools:text="wms.Input focus has changed to Window{6005c41 u0 myandroidtools.next/myandroidtools.next.MainActivity}" />
 
 </LinearLayout>

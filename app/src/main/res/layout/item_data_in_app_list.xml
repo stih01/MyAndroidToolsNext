@@ -45,7 +45,7 @@
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
             android:textSize="12sp"
-            tools:text="/data/user/0/cn.wq.myandroidtoolspro/shared_prefs" />
+            tools:text="/data/user/0/myandroidtools.next/shared_prefs" />
     </LinearLayout>
 
     <TextView

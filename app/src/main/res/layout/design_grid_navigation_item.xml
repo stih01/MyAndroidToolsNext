@@ -14,7 +14,7 @@
   ~ limitations under the License.
 -->
 <!--
-<cn.wq.navigationview.NavigationMenuItemView
+<myandroidtools.next.navigationview.NavigationMenuItemView
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="?attr/listPreferredItemHeightSmall"
@@ -24,7 +24,7 @@
     android:focusable="true"/>
 -->
 
-<cn.wq.navigationview.NavigationMenuItemView xmlns:android="http://schemas.android.com/apk/res/android"
+<myandroidtools.next.navigationview.NavigationMenuItemView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:focusable="true"

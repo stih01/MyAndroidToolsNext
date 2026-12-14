@@ -31,7 +31,7 @@
 
 -dontwarn moe.shizuku.**
 # Shizuku.newProcess приватный в api 13.1.x, вызывается рефлексией из
-# cn.wq.myandroidtoolspro.helper.ShizukuUtil.newShizukuProcess().
+# myandroidtools.next.helper.ShizukuUtil.newShizukuProcess().
 # Без keep-правила R8 переименует метод (см. mapping_1.6.9: newProcess -> b),
 # и рефлексия по имени упадёт с NoSuchMethodException в release-сборке.
 -keepclassmembers class rikka.shizuku.Shizuku {
@@ -42,8 +42,8 @@
 -keep class rikka.shizuku.ShizukuProvider
 
 # Добавлено R8 для подавления предупреждений о недостающих классах
--dontwarn cn.wq.myandroidtoolspro.helper.LanguageUtils
--dontwarn cn.wq.myandroidtoolspro.BaseActivity
+-dontwarn myandroidtools.next.helper.LanguageUtils
+-dontwarn myandroidtools.next.BaseActivity
 
 # Сохраняем Android-компоненты, объявленные в манифесте.
 # AGP/R8 автоматически сохраняет классы из AndroidManifest.xml,

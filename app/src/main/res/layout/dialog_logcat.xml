@@ -166,7 +166,7 @@
                         android:textColor="?attr/matTextPrimaryColor"
                         android:textIsSelectable="true"
                         android:textSize="12.5sp"
-                        tools:text="cn.wq.myandroidtoolspro" />
+                        tools:text="myandroidtools.next" />
                 </LinearLayout>
             </LinearLayout>
 

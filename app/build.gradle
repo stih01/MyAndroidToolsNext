@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace 'cn.wq.myandroidtoolspro'
+    namespace 'myandroidtools.next'
     compileSdk 37
 
     compileOptions {
@@ -17,7 +17,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "cn.wq.myandroidtoolspro"
+        applicationId "myandroidtools.next"
         minSdk 30
         targetSdk 37
         // Фиксированный versionCode для debug (чтобы смена часа не сбрасывала кэш сборки);
@@ -80,7 +80,7 @@ tasks.register("copyReleaseApkToOutput") {
             copy {
                 from apkFile
                 into outputDir
-                rename { "MyAndroidToolsPro_${versionName}.apk" }
+                rename { "MyAndroidToolsNext_${versionName}.apk" }
             }
         }
 

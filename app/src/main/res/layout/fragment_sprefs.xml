@@ -34,7 +34,7 @@
             android:singleLine="true"
             android:textColor="?attr/matTextSecondaryColor"
             android:textSize="11.5sp"
-            tools:text="/data/user/0/cn.wq.myandroidtoolspro/shared_prefs/prefs.xml" />
+            tools:text="/data/user/0/myandroidtools.next/shared_prefs/prefs.xml" />
 
         <TextView
             android:id="@+id/count_text"
