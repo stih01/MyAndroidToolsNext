@@ -1,5 +1,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <string name="app_name">MyAndroidTools</string>
+    <string name="app_name" translatable="false">MyAndroidTools</string>
 
     <!-- navigation-->
     <string name="component_info">Component Info</string>
@@ -50,8 +50,8 @@
     <string name="selectAll">Select/Deselect All</string>
     <string name="pre_value">Value:</string>
     <string name="edit">Edit</string>
-    <string name="trueValue">True</string>
-    <string name="falseValue">False</string>
+    <string name="trueValue" translatable="false">True</string>
+    <string name="falseValue" translatable="false">False</string>
     <string name="input_error_int">It\'s not a valid integer value.</string>
     <string name="type">type</string>
     <string name="name">name</string>
@@ -70,7 +70,7 @@
     <string name="uninstall_restore_confirm_title">Restore app?</string>
     <string name="uninstall_restore_soft_success_toast">App restored.</string>
     <string name="operation_done">Done!</string>
-    <string name="backup_done">Done!Saved at %s</string>
+    <string name="backup_done">Done! Saved at %s</string>
     <string name="backup_category">Disabled Components Backup</string>
     <string name="app_has_been_uninstalled">This app has been uninstalled.</string>
     <string name="detail">Detail</string>
@@ -141,7 +141,11 @@
     <string name="uninstall">Uninstall</string>
     <string name="create_table_statement">CREATE TABLE statement</string>
     <string name="view_manifest">View manifest</string>
-    <string name="search_component_in_all_apps">Search component in all apps</string>
+    <string name="search_component_in_all_apps">Search all apps</string>
+    <string name="search_all_services_menu">Search all services</string>
+    <string name="search_all_receivers_menu">Search all receivers</string>
+    <string name="search_all_activities_menu">Search all activities</string>
+    <string name="search_all_providers_menu">Search all providers</string>
     <string name="search_in_all_services">All services</string>
     <string name="search_in_all_receiver">All receivers</string>
     <string name="search_in_all_activity">All activities</string>
@@ -152,8 +156,8 @@
     <string name="backup_select_first">Select a backup file first</string>
     <string name="backup_delete_failed">Please choose a file at first and make sure the file exists.</string>
     <string name="backup_rename_title">Rename the backup file</string>
-    <string name="backup_to_ifw_format">Save another backup in intent firewall format</string>
-    <string name="backup_file_exists">A file with this name is already exists.</string>
+    <string name="backup_to_ifw_format">Save copy as IFW</string>
+    <string name="backup_file_exists">A file with this name already exists.</string>
     <string name="backup_file_name_empty">The file name should not be empty</string>
     <string name="backup_content_empty">The file content should not be empty</string>
     <string name="backup_file_rename_failed">Rename failed.</string>
@@ -197,7 +201,7 @@
     <string name="shizuku_not_installed">Please install "Shizuku Manager" at first!</string>
     <string name="shizuku_not_running">"Shizuku Manager" is installed, but the Shizuku service is not running. Start "Shizuku Manager" (or Sui) and try again.</string>
     <string name="shizuku_auth_failed">Shizuku authorization failed!</string>
-    <string name="shizuku_run_command_failed">Faild to execute command by shizuku: %s!</string>
+    <string name="shizuku_run_command_failed">Failed to execute command by Shizuku: %s!</string>
     <string name="shizuku_auth_success">Shizuku authorization success!</string>
     <string name="ifw_save_failed">Faild to save intent firewall file!</string>
     <string name="load_ifw_by_root_failed">Faild to retrive the IFW file</string>
@@ -258,4 +262,25 @@
     <string name="db_file_not_exists">Path not found: %s</string>
     <string name="db_empty_directory">Directory is empty</string>
     <string name="db_parent_dir_label">.. (parent directory)</string>
+
+    <!-- Backup & Restore -->
+    <string name="backup_types_label">Component types</string>
+    <string name="backup_only_3rd_party_summary">Exclude system apps from backup</string>
+    <string name="backup_restore_mode_label">Target state</string>
+    <string name="backup_restore_files_label">Backup files</string>
+    <string name="backup_files_count">%d files</string>
+    <string name="backup_delete_confirm_title">Delete backup?</string>
+    <string name="backup_delete_confirm_message">Delete file \"%s\"? This cannot be undone.</string>
+    <string name="backup_file_deleted">Backup deleted</string>
+    <string name="backup_rename_hint">File name</string>
+    <string name="backup_file_name_invalid">File name must not contain \"/\", \"\\\" or \"..\"</string>
+    <string name="backup_empty_title">Empty backup</string>
+    <string name="backup_components_count">%d components</string>
+    <string name="backup_search_hint">Search by app or component</string>
+    <string name="backup_nothing_found">No matching components</string>
+    <string name="backup_format_ifw">IFW</string>
+    <string name="backup_format_pm">PM</string>
+    <string name="backup_type_activity">A</string>
+    <string name="backup_type_service">S</string>
+    <string name="backup_type_receiver">R</string>
 </resources>

@@ -1,41 +1,40 @@
 package cn.wq.myandroidtoolspro.recyclerview.fragment.current
 
 import android.app.Dialog
-import android.content.DialogInterface
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.os.BundleCompat
 import androidx.fragment.app.DialogFragment
 import cn.wq.myandroidtoolspro.R
 
 class FloatingPermissionDialogFragment : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val msg = requireArguments().getString(KEY_MESSAGE)
-        val intent = requireArguments().getParcelable<Intent?>(KEY_INTENT)
+        val args = requireArguments()
+        val msg = args.getString(KEY_MESSAGE)
+        val intent = BundleCompat.getParcelable(args, KEY_INTENT, Intent::class.java)
 
         val dialog = AlertDialog.Builder(requireContext())
             .setTitle(R.string.accessibility_dialog_title)
             .setMessage(msg)
-            .setNegativeButton(R.string.cancel, null) //无效，需要设置调用 DialogFragment 的相同方法
-            //                .setCancelable(false)
-            .setPositiveButton(
-                R.string.ok
-            ) { dialog1: DialogInterface?, which: Int ->
+            .setNegativeButton(R.string.cancel, null)
+            .setPositiveButton(R.string.ok) { _, _ ->
                 if (intent != null) {
                     try {
                         startActivity(intent)
                     } catch (e: Exception) {
-                        Log.e(TAG, "not found activity to handle intent:$intent")
+                        Log.e(TAG, "No activity found to handle intent: $intent", e)
                         Toast.makeText(
-                            context,
+                            requireContext(),
                             R.string.operation_failed,
                             Toast.LENGTH_SHORT
                         ).show()
                     }
                 }
-            }.create()
+            }
+            .create()
         dialog.setCanceledOnTouchOutside(false)
         return dialog
     }
@@ -43,17 +42,15 @@ class FloatingPermissionDialogFragment : DialogFragment() {
     companion object {
         private const val KEY_MESSAGE = "KEY_MESSAGE"
         private const val KEY_INTENT = "KEY_INTENT"
-        private const val TAG = "FloatingPermissionDialo"
+        private const val TAG = "FloatingPermissionDlg"
 
         @JvmStatic
         fun newInstance(message: String?, intent: Intent?): FloatingPermissionDialogFragment {
-            val bundle = Bundle()
-            bundle.putString(KEY_MESSAGE, message)
-            bundle.putParcelable(KEY_INTENT, intent)
-
-            val f = FloatingPermissionDialogFragment()
-            f.setArguments(bundle)
-            return f
+            val bundle = Bundle().apply {
+                putString(KEY_MESSAGE, message)
+                putParcelable(KEY_INTENT, intent)
+            }
+            return FloatingPermissionDialogFragment().apply { arguments = bundle }
         }
     }
 }

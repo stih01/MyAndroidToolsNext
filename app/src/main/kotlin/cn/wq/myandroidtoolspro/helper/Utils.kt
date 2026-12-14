@@ -230,7 +230,7 @@ object Utils {
                 return value.data
             }
         }
-        return ContextCompat.getColor(context, R.color.text_primary_black)
+        return ContextCompat.getColor(context, R.color.obsidian_light_subtext)
     }
 
     fun getAppLabel(pm: PackageManager, aInfo: ApplicationInfo): String? {

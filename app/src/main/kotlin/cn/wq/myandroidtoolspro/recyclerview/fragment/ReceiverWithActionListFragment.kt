@@ -13,7 +13,6 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
-import androidx.core.content.ContextCompat
 import androidx.core.database.sqlite.transaction
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
@@ -22,6 +21,7 @@ import cn.wq.myandroidtoolspro.helper.ApkIconLoader
 import cn.wq.myandroidtoolspro.helper.DBHelper
 import cn.wq.myandroidtoolspro.helper.DBHelper.Companion.getInstance
 import cn.wq.myandroidtoolspro.helper.DBHelper.Companion.updateReceiver
+import cn.wq.myandroidtoolspro.helper.Utils
 import cn.wq.myandroidtoolspro.model.ReceiverWithActionEntry
 import cn.wq.myandroidtoolspro.recyclerview.adapter.AbstractComponentAdapter
 import cn.wq.myandroidtoolspro.recyclerview.multi.MultiSelectableViewHolder
@@ -54,32 +54,31 @@ class ReceiverWithActionListFragment :
 
     override fun loadData(): MutableList<ReceiverWithActionEntry?> {
         val receivers: MutableList<ReceiverWithActionEntry?> = ArrayList()
+        val action = mAction ?: return receivers
 
         val db = getInstance(context).readableDatabase
-        val sb = "select receiver.* from receiver,apps where receiver._id in " +
-                "(select receiver_id from a_r where action_id =" +
-                "(select _id from action where action_name='" +
-                mAction +
-                "')) and receiver.package_name=apps.package_name and apps.is_system=" +
-                (if (mIsSystem) 1 else 0) +
-                " order by app_name"
+        val sql = "select receiver.* from receiver,apps where receiver._id in " +
+            "(select receiver_id from a_r where action_id = " +
+            "(select _id from `action` where action_name=?)) " +
+            "and receiver.package_name=apps.package_name and apps.is_system=? " +
+            "order by app_name"
 
-        val cursor = db.rawQuery(sb, null)
-        val appNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[1])
-        val packageNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[2])
-        val classNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[3])
-        val actionsIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[4])
-        val enabledIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[5])
-        while (cursor.moveToNext()) {
-            val entry = ReceiverWithActionEntry()
-            entry.appName = cursor.getString(appNameIdx)
-            entry.packageName = cursor.getString(packageNameIdx)
-            entry.className = cursor.getString(classNameIdx)
-            entry.actions = cursor.getString(actionsIdx)
-            entry.enabled = cursor.getInt(enabledIdx) == 1
-            receivers.add(entry)
+        db.rawQuery(sql, arrayOf(action, if (mIsSystem) "1" else "0")).use { cursor ->
+            val appNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[1])
+            val packageNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[2])
+            val classNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[3])
+            val actionsIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[4])
+            val enabledIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[5])
+            while (cursor.moveToNext()) {
+                val entry = ReceiverWithActionEntry()
+                entry.appName = cursor.getString(appNameIdx)
+                entry.packageName = cursor.getString(packageNameIdx)
+                entry.className = cursor.getString(classNameIdx)
+                entry.actions = cursor.getString(actionsIdx)
+                entry.enabled = cursor.getInt(enabledIdx) == 1
+                receivers.add(entry)
+            }
         }
-        cursor.close()
         return receivers
     }
 
@@ -93,7 +92,8 @@ class ReceiverWithActionListFragment :
 
     private inner class ReceiverInActionAdapter(context: Context?) :
         AbstractComponentAdapter<ReceiverWithActionEntry?>(context!!) {
-        private val foundTextColor: Int = ContextCompat.getColor(mContext!!, R.color.teal_500)
+        private val foundTextColor: Int =
+            Utils.getColorFromAttr(mContext!!, R.attr.matAccentColor)
 
         fun toggleLines(vararg checkedItemPositions: Int?) {
             // Toggle the state immediately so the UI stays consistent,

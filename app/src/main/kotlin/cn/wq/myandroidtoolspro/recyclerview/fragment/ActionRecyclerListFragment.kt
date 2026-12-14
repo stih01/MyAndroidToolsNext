@@ -387,20 +387,20 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
 
         init {
             itemView.setOnClickListener { _: View? ->
-                val pos = layoutPosition
-                if (pos < 0) return@setOnClickListener
-                val action = actionAdapter!!.getItem(pos) as ActionEntry
+                val pos = bindingAdapterPosition
+                if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
+                val adapter = actionAdapter ?: return@setOnClickListener
+                val action = adapter.getItem(pos) as ActionEntry
                 if (action.totalNum == 0) return@setOnClickListener
                 clickedPos = pos
-                if (activity != null) {
-                    requireActivity().supportFragmentManager.beginTransaction()
-                        .replace(
-                            R.id.content,
-                            ReceiverWithActionParentFragment.newInstance(action.actionName)
-                        )
-                        .setTransition(FragmentTransaction.TRANSIT_NONE)
-                        .addToBackStack(null).commit()
-                }
+                activity?.supportFragmentManager?.beginTransaction()
+                    ?.replace(
+                        R.id.content,
+                        ReceiverWithActionParentFragment.newInstance(action.actionName)
+                    )
+                    ?.setTransition(FragmentTransaction.TRANSIT_NONE)
+                    ?.addToBackStack(null)
+                    ?.commit()
             }
         }
     }

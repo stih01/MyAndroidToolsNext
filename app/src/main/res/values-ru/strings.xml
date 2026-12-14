@@ -119,7 +119,11 @@
     <string name="invalid_db_file">Недопустимый файл базы данных</string>
     <string name="name">Имя</string>
     <string name="open_database_in_sdcard">Открыть файл БД с накопителя</string>
-    <string name="search_component_in_all_apps">Поиск компонентов во всех приложениях</string>
+    <string name="search_component_in_all_apps">Поиск во всех приложениях</string>
+    <string name="search_all_services_menu">Поиск всех сервисов</string>
+    <string name="search_all_receivers_menu">Поиск всех ресиверов</string>
+    <string name="search_all_activities_menu">Поиск всех активностей</string>
+    <string name="search_all_providers_menu">Поиск всех провайдеров</string>
     <string name="search_in_all_activity">Все активности</string>
     <string name="search_in_all_provider">Все провайдеры</string>
     <string name="search_in_all_receiver">Все ресиверы</string>
@@ -164,16 +168,21 @@
     <string name="process_root_default">Использовать привилегии ROOT по умолчанию</string>
     <string name="accessibility_dialog_message_disable">"Вы должны отключить службу доступа с именем «Текущая активность (MAT)» в системных настройках.
 
-Нажмите «ВЫБОР» для продолжения."</string>
+Нажмите «ОК» для продолжения."</string>
     <string name="accessibility_dialog_message_enable">"Вы должны включить службу доступа с именем «Текущая активность (MAT)» в системных настройках.
 
-Нажмите «ВЫБОР» для продолжения."</string>
+Нажмите «ОК» для продолжения."</string>
     <string name="textsize">Размер текста</string>
     <string name="parent_directory">Родительский каталог</string>
     <string name="usage_permission_hint">Вам необходимо предоставить разрешение на доступ к данным об использовании приложений.</string>
     <string name="pm_channel">Способ доступа к системе</string>
     <string name="shizuku_not_installed">Пожалуйста, сначала установите "Shizuku Manager"!</string>
     <string name="shizuku_not_running">"Shizuku Manager" установлен, но сервис Shizuku не запущен. Запустите "Shizuku Manager" (или Sui) и повторите попытку.</string>
+    <string name="component_not_exist">Этот компонент отсутствует в данном приложении.</string>
+    <string name="a_component_not_exist">Один из компонентов не найден.</string>
+    <string name="shizuku_auth_failed">Не удалось авторизоваться в Shizuku!</string>
+    <string name="shizuku_run_command_failed">Не удалось выполнить команду через Shizuku: %s!</string>
+    <string name="shizuku_auth_success">Авторизация в Shizuku выполнена!</string>
     <string name="app_icon">Иконка приложения</string>
     <string name="drawer_version_format">Версия %s</string>
     <string name="drawer_control_channel">Канал управления</string>
@@ -229,4 +238,31 @@
     <string name="db_file_not_exists">Путь не найден: %s</string>
     <string name="db_empty_directory">Каталог пуст</string>
     <string name="db_parent_dir_label">.. (родительский каталог)</string>
+
+    <!-- Резервное копирование и восстановление -->
+    <string name="backup_content_empty">Содержимое файла пусто</string>
+    <string name="backup_file_ext_wrong">Имя файла должно оканчиваться на «.ifw»</string>
+    <string name="failed_to_load_backup_file">Не удалось загрузить файл резервной копии</string>
+    <string name="hint_delete_empty_backup_file">В этом файле не найдено ни одного компонента. Удалить файл?</string>
+    <string name="ifw_save_failed">Не удалось сохранить файл Intent Firewall!</string>
+    <string name="load_ifw_by_root_failed">Не удалось прочитать файл IFW</string>
+    <string name="backup_types_label">Типы компонентов</string>
+    <string name="backup_only_3rd_party_summary">Не включать системные приложения</string>
+    <string name="backup_restore_mode_label">Целевое состояние</string>
+    <string name="backup_restore_files_label">Файлы резервных копий</string>
+    <string name="backup_files_count">Файлов: %d</string>
+    <string name="backup_delete_confirm_title">Удалить резервную копию?</string>
+    <string name="backup_delete_confirm_message">Удалить файл «%s»? Это действие нельзя отменить.</string>
+    <string name="backup_file_deleted">Резервная копия удалена</string>
+    <string name="backup_rename_hint">Имя файла</string>
+    <string name="backup_file_name_invalid">Имя файла не должно содержать «/», «\\» или «..»</string>
+    <string name="backup_empty_title">Пустая резервная копия</string>
+    <string name="backup_components_count">Компонентов: %d</string>
+    <string name="backup_search_hint">Поиск по приложению или компоненту</string>
+    <string name="backup_nothing_found">Совпадений не найдено</string>
+    <string name="backup_format_ifw">IFW</string>
+    <string name="backup_format_pm">PM</string>
+    <string name="backup_type_activity">A</string>
+    <string name="backup_type_service">S</string>
+    <string name="backup_type_receiver">R</string>
 </resources>

@@ -540,15 +540,11 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     class FirstToastDialog : DialogFragment() {
         override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val dialog: Dialog = AlertDialog.Builder(requireContext())
+            return AlertDialog.Builder(requireContext())
                 .setTitle(R.string.hint_first_time)
                 .setView(R.layout.dialog_first_toast)
-                .setNegativeButton(R.string.ok, null)
+                .setPositiveButton(R.string.ok, null)
                 .create()
-            if (dialog.window != null) {
-                dialog.window!!.setWindowAnimations(R.style.DialogAnimation)
-            }
-            return dialog
         }
     }
 

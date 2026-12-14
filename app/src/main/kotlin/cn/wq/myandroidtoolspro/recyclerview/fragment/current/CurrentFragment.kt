@@ -120,7 +120,7 @@ class CurrentFragment : BaseFragment(), View.OnClickListener,
         sharedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
         val interval = sharedPreferences!!.getInt(
             "current_fragment_interval",
-            NumberPickerDialog.DEFAUT_VALUE * 100
+            NumberPickerDialog.DEFAULT_VALUE * 100
         )
         mFragmentTimeTv!!.text = interval.toString()
         mActSeekBar!!.progress = sharedPreferences!!.getInt("current_activity_textsize", 14) - 5

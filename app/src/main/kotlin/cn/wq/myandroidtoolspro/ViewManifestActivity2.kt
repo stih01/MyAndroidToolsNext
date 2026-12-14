@@ -7,6 +7,7 @@ import android.text.TextUtils
 import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Menu
+import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
@@ -17,11 +18,13 @@ import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ProgressBar
-import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
+import androidx.core.view.MenuProvider
+import androidx.core.widget.doAfterTextChanged
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import cn.wq.myandroidtoolspro.helper.ToolbarStyleHelper
 import cn.wq.myandroidtoolspro.helper.Utils
@@ -34,32 +37,48 @@ import org.xmlpull.v1.XmlPullParser
 class ViewManifestActivity2 : BaseActivity() {
     private var packageName: String? = null
     private var mWebView: WebView? = null
+    private var mProgressBar: ProgressBar? = null
+    private var isDarkTheme = false
+
     private val mActionModeCallback: ActionMode.Callback = object : ActionMode.Callback {
         private var mEditText: EditText? = null
 
         override fun onCreateActionMode(mode: ActionMode, menu: Menu?): Boolean {
-            window.statusBarColor = ContextCompat.getColor(
+            window.statusBarColor = Utils.getColorFromAttr(
                 this@ViewManifestActivity2,
-                R.color.blue_grey_700
+                R.attr.matHeaderGradStartColor
             )
-            @SuppressLint("InflateParams") val view =
-                LayoutInflater.from(this@ViewManifestActivity2)
-                    .inflate(R.layout.actionmode_search, null)
-            mEditText = view.findViewById(R.id.edittext)
+            @SuppressLint("InflateParams")
+            val view = LayoutInflater.from(this@ViewManifestActivity2)
+                .inflate(R.layout.actionmode_search, null)
+            val editText = view.findViewById<EditText>(R.id.edittext)
+            mEditText = editText
             val prev = view.findViewById<ImageButton>(R.id.previous)
             val next = view.findViewById<ImageButton>(R.id.next)
 
-            mEditText!!.postDelayed({
-                mEditText!!.requestFocus()
+            editText.postDelayed({
+                if (isFinishing) return@postDelayed
+                editText.requestFocus()
                 val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager?
-                imm?.showSoftInput(mEditText, InputMethodManager.SHOW_IMPLICIT)
+                imm?.showSoftInput(editText, InputMethodManager.SHOW_IMPLICIT)
             }, 100)
 
-            mEditText!!.setOnEditorActionListener { _: TextView?, actionId: Int, _: KeyEvent? ->
-                if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                    val query = mEditText!!.getText().toString()
-                    if (!TextUtils.isEmpty(query)) {
-                        mWebView!!.findAllAsync(query)
+            editText.doAfterTextChanged { editable ->
+                val query = editable?.toString().orEmpty()
+                if (query.isEmpty()) {
+                    mWebView?.clearMatches()
+                } else {
+                    mWebView?.findAllAsync(query)
+                }
+            }
+
+            editText.setOnEditorActionListener { _, actionId, event ->
+                val isEnter = actionId == EditorInfo.IME_ACTION_SEARCH ||
+                    (event?.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                if (isEnter) {
+                    val query = editText.text.toString()
+                    if (query.isNotEmpty()) {
+                        mWebView?.findAllAsync(query)
                     }
                     true
                 } else {
@@ -67,52 +86,46 @@ class ViewManifestActivity2 : BaseActivity() {
                 }
             }
 
-            prev.setOnClickListener { _: View? -> mWebView!!.findNext(false) }
-            next.setOnClickListener { _: View? -> mWebView!!.findNext(true) }
+            prev.setOnClickListener { mWebView?.findNext(false) }
+            next.setOnClickListener { mWebView?.findNext(true) }
 
             mode.customView = view
             return true
         }
 
-        override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean {
-            return false
-        }
+        override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?): Boolean = false
 
-        override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean {
-            return false
-        }
+        override fun onActionItemClicked(mode: ActionMode?, item: MenuItem?): Boolean = false
 
         override fun onDestroyActionMode(mode: ActionMode?) {
+            mEditText?.let { edit ->
+                val imm = getSystemService(INPUT_METHOD_SERVICE) as InputMethodManager?
+                imm?.hideSoftInputFromWindow(edit.windowToken, 0)
+            }
+            mEditText = null
             window.statusBarColor = Utils.getColorFromAttr(
                 this@ViewManifestActivity2,
-                androidx.appcompat.R.attr.colorPrimaryDark
+                R.attr.matHeaderGradStartColor
             )
-            mWebView!!.clearMatches()
+            mWebView?.clearMatches()
         }
     }
-    private var mProgressBar: ProgressBar? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (Utils.isSystemNightMode(this)) {
-            setTheme(R.style.AppBaseThemeDark)
-        } else {
-            setTheme(R.style.AppBaseTheme)
-        }
+        isDarkTheme = Utils.isSystemNightMode(this)
+        setTheme(if (isDarkTheme) R.style.AppBaseThemeDark else R.style.AppBaseTheme)
 
         super.onCreate(savedInstanceState)
 
-        val args = intent.extras
-        if (args != null) {
-            packageName = args.getString("packageName")
-        }
+        packageName = intent.extras?.getString("packageName")
 
         setContentView(R.layout.activity_view_manifest2)
         mWebView = findViewById(R.id.webview)
         mProgressBar = findViewById(R.id.progress_bar)
 
-        if (Utils.isSystemNightMode(this)) {
-            mProgressBar!!.indeterminateDrawable = ContextCompat.getDrawable(
+        if (isDarkTheme) {
+            mProgressBar?.indeterminateDrawable = ContextCompat.getDrawable(
                 this,
                 R.drawable.progress_dark
             )
@@ -120,22 +133,42 @@ class ViewManifestActivity2 : BaseActivity() {
 
         val toolbar = findViewById<Toolbar?>(R.id.toolbar)
         setSupportActionBar(toolbar)
-
-        val actionBar = supportActionBar
-        if (actionBar != null) {
-            actionBar.title = "Manifest"
-            actionBar.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.apply {
+            title = "AndroidManifest.xml"
+            subtitle = packageName
+            setDisplayHomeAsUpEnabled(true)
         }
         ToolbarStyleHelper.setup(toolbar)
+
+        addMenuProvider(object : MenuProvider {
+            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+                val item = menu.add(0, R.id.search, 0, R.string.search)
+                item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+                item.setIcon(R.drawable.ic_search_white_24dp)
+                ToolbarStyleHelper.tintMenu(menu, this@ViewManifestActivity2)
+            }
+
+            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+                return when (menuItem.itemId) {
+                    android.R.id.home -> {
+                        finish()
+                        true
+                    }
+                    R.id.search -> {
+                        startSupportActionMode(mActionModeCallback)
+                        true
+                    }
+                    else -> false
+                }
+            }
+        }, this, Lifecycle.State.RESUMED)
 
         lifecycleScope.launch {
             if (isFinishing) return@launch
             try {
-                val s = withContext(Dispatchers.IO) {
-                    readManifest()
-                }
+                val xmlContent = withContext(Dispatchers.IO) { readManifest() }
                 if (isFinishing) return@launch
-                if (s == null) {
+                if (xmlContent == null) {
                     Toast.makeText(
                         this@ViewManifestActivity2,
                         R.string.operation_failed,
@@ -145,8 +178,9 @@ class ViewManifestActivity2 : BaseActivity() {
                     return@launch
                 }
 
-                mWebView?.settings?.javaScriptEnabled = true
-                mWebView?.webViewClient = object : WebViewClient() {
+                val webView = mWebView ?: return@launch
+                webView.settings.javaScriptEnabled = true
+                webView.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String) {
                         super.onPageFinished(view, url)
                         if (url.startsWith("file:///android_asset/")) {
@@ -155,12 +189,9 @@ class ViewManifestActivity2 : BaseActivity() {
                         }
                     }
                 }
-                mWebView?.setBackgroundColor(0)
-                val data =
-                    ("<html><head><script src=\"./run_prettify.js?skin=sons-of-obsidian\"></script></head>"
-                            + "<body bgcolor=\"#000\"><pre class=\"prettyprint linenums\">"
-                            + s + "</pre></body></html>")
-                mWebView?.loadDataWithBaseURL(
+                webView.setBackgroundColor(0)
+                val data = buildManifestHtml(xmlContent, isDarkTheme)
+                webView.loadDataWithBaseURL(
                     "file:///android_asset/",
                     data,
                     "text/html",
@@ -181,128 +212,158 @@ class ViewManifestActivity2 : BaseActivity() {
         }
     }
 
+    private fun buildManifestHtml(escapedXml: String, dark: Boolean): String {
+        val bg = if (dark) "#161B22" else "#FFFFFF"
+        val stripeBg = if (dark) "#1F2630" else "#F8FAFC"
+        val lineNumColor = if (dark) "#64748B" else "#94A3B8"
+        val tagColor = if (dark) "#2DD4BF" else "#0F766E"
+        val attrNameColor = if (dark) "#E6EDF3" else "#0F172A"
+        val attrValColor = if (dark) "#FBBF24" else "#B45309"
+        val punctColor = if (dark) "#9CA7B8" else "#64748B"
+        val textColor = if (dark) "#E6EDF3" else "#0F172A"
+
+        return """
+            <html>
+            <head>
+                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                <script src="./run_prettify.js"></script>
+                <style>
+                    body { margin: 0; background: $bg; color: $textColor; font-family: monospace; }
+                    pre.prettyprint { margin: 0; padding: 8px 0; border: 0; background: $bg; font-size: 12.5px; line-height: 1.5; }
+                    ol.linenums { margin: 0; padding-left: 44px; }
+                    li.L0, li.L1, li.L2, li.L3, li.L4, li.L5, li.L6, li.L7, li.L8, li.L9 {
+                        color: $lineNumColor; list-style-type: decimal; padding-right: 12px;
+                    }
+                    li.L1, li.L3, li.L5, li.L7, li.L9 { background: $stripeBg; }
+                    .tag { color: $tagColor; font-weight: 600; }
+                    .atn { color: $attrNameColor; }
+                    .atv { color: $attrValColor; }
+                    .pun { color: $punctColor; }
+                    .pln { color: $textColor; }
+                    .com { color: $lineNumColor; font-style: italic; }
+                </style>
+            </head>
+            <body><pre class="prettyprint linenums">$escapedXml</pre></body>
+            </html>
+        """.trimIndent()
+    }
+
     private fun readManifest(): String? {
+        val pkg = packageName
+        if (pkg.isNullOrEmpty()) return null
         try {
             val pm = packageManager
-            val targetContext = createPackageContext(packageName, 0)
+            val targetContext = createPackageContext(pkg, 0)
             val assetManager = targetContext.assets
-            val sourceDir = pm.getApplicationInfo(packageName!!, 0).sourceDir
+            val sourceDir = pm.getApplicationInfo(pkg, 0).sourceDir
 
             val addAssetPath =
                 AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-            val cookieResult = addAssetPath.invoke(assetManager, sourceDir) as Int?
-            val cookie = cookieResult ?: 0
+            val cookie = (addAssetPath.invoke(assetManager, sourceDir) as? Int) ?: 0
             if (cookie == 0) {
                 return null
             }
+
             val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
-            val resources = targetContext.resources
+            try {
+                val resources = targetContext.resources
+                val resultBuilder = StringBuilder()
+                var type: Int
+                while (parser.next().also { type = it } != XmlPullParser.END_DOCUMENT) {
+                    if (type == XmlPullParser.TEXT || parser.depth == 0) {
+                        continue
+                    }
 
-            val resultBuilder = StringBuilder()
-            var type: Int
-            while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
-                if (type == XmlPullParser.TEXT || parser.depth == 0) {
-                    continue
-                }
+                    if (type == XmlPullParser.END_TAG) {
+                        appendTab(resultBuilder, parser.depth - 1)
+                        resultBuilder.append("&lt;/").append(escapeHtml(parser.name)).append("&gt;\r\n")
+                        continue
+                    }
 
-                if (type == XmlPullParser.END_TAG) {
                     appendTab(resultBuilder, parser.depth - 1)
-                    resultBuilder.append("&lt;/").append(parser.name).append("&gt;")
-                        .append("\r\n")
-                    continue
-                }
+                    resultBuilder.append("&lt;").append(escapeHtml(parser.name))
 
-                appendTab(resultBuilder, parser.depth - 1)
-                resultBuilder.append("&lt;").append(parser.name)
-
-                val attrCount = parser.attributeCount
-                if (attrCount > 0) {
-                    resultBuilder.append("\r\n")
-                    for (i in 0..<attrCount) {
-                        var attrName = parser.getAttributeName(i)
-                        if (TextUtils.isEmpty(attrName)) {
-                            val res = parser.getAttributeNameResource(i)
-                            if (res != 0) {
-                                attrName = resources.getResourceEntryName(res)
-                            }
-                        }
-
-                        var ns = parser.getAttributeNamespace(i)
-                        if (!TextUtils.isEmpty(ns)) {
-                            val lastIdx = ns!!.lastIndexOf("/")
-                            if (lastIdx != -1) {
-                                if (lastIdx == ns.length - 1) {
-                                    val secondLast = ns.lastIndexOf("/", lastIdx - 1)
-                                    ns = if (secondLast != -1) ns.substring(
-                                        secondLast + 1,
-                                        lastIdx
-                                    ) else ns.substring(0, lastIdx)
-                                } else {
-                                    ns = ns.substring(lastIdx + 1)
+                    val attrCount = parser.attributeCount
+                    if (attrCount > 0) {
+                        resultBuilder.append("\r\n")
+                        for (i in 0 until attrCount) {
+                            var attrName = parser.getAttributeName(i)
+                            if (TextUtils.isEmpty(attrName)) {
+                                val res = parser.getAttributeNameResource(i)
+                                if (res != 0) {
+                                    attrName = resources.getResourceEntryName(res)
                                 }
                             }
-                        }
 
-                        var value = parser.getAttributeValue(i)
-                        if (value != null && value.startsWith("@")) {
-                            try {
-                                val resId = value.substring(1).toInt()
-                                value =
-                                    "@" + resources.getResourceTypeName(resId) + "/" + resources.getResourceEntryName(
-                                        resId
-                                    )
-                            } catch (_: Exception) {
+                            var ns = parser.getAttributeNamespace(i)
+                            if (!TextUtils.isEmpty(ns)) {
+                                val lastIdx = ns.lastIndexOf('/')
+                                if (lastIdx != -1) {
+                                    ns = if (lastIdx == ns.length - 1) {
+                                        val secondLast = ns.lastIndexOf('/', lastIdx - 1)
+                                        if (secondLast != -1) {
+                                            ns.substring(secondLast + 1, lastIdx)
+                                        } else {
+                                            ns.substring(0, lastIdx)
+                                        }
+                                    } else {
+                                        ns.substring(lastIdx + 1)
+                                    }
+                                }
                             }
-                        }
 
-                        appendTab(resultBuilder, parser.depth)
-                        if (!TextUtils.isEmpty(ns)) {
-                            resultBuilder.append(ns).append(":")
+                            var value = parser.getAttributeValue(i)
+                            if (value != null && value.startsWith("@")) {
+                                try {
+                                    val resId = value.substring(1).toInt()
+                                    value = "@" + resources.getResourceTypeName(resId) + "/" +
+                                        resources.getResourceEntryName(resId)
+                                } catch (_: Exception) {
+                                }
+                            }
+
+                            appendTab(resultBuilder, parser.depth)
+                            if (!TextUtils.isEmpty(ns)) {
+                                resultBuilder.append(escapeHtml(ns)).append(':')
+                            }
+                            resultBuilder.append(escapeHtml(attrName.orEmpty()))
+                                .append("=\"")
+                                .append(escapeHtml(value.orEmpty()))
+                                .append('"')
+                            if (i == attrCount - 1) {
+                                resultBuilder.append("&gt;")
+                            }
+                            resultBuilder.append("\r\n")
                         }
-                        resultBuilder.append(attrName).append("=\"").append(value).append("\"")
-                        if (i == attrCount - 1) {
-                            resultBuilder.append("&gt;")
-                        }
-                        resultBuilder.append("\r\n")
+                    } else {
+                        resultBuilder.append("&gt;\r\n")
                     }
-                } else {
-                    resultBuilder.append("&gt;").append("\r\n")
                 }
+                return resultBuilder.toString()
+            } finally {
+                parser.close()
             }
-            return resultBuilder.toString()
         } catch (e: Exception) {
             Utils.err(TAG, "Read manifest failed", e)
         }
         return null
     }
 
+    private fun escapeHtml(raw: String): String {
+        return raw
+            .replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
+            .replace("\"", "&quot;")
+    }
+
     private fun appendTab(sb: StringBuilder, depth: Int) {
-        for (i in 0..<depth) {
+        repeat(depth.coerceAtLeast(0)) {
             sb.append("   ")
         }
     }
 
-    override fun onCreateOptionsMenu(menu: Menu): Boolean {
-        val item = menu.add(0, R.id.search, 0, R.string.search)
-        item.setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-        item.setIcon(R.drawable.ic_search_white_24dp)
-        return super.onCreateOptionsMenu(menu)
-    }
-
-    override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == android.R.id.home) {
-            finish()
-            return true
-        } else if (item.itemId == R.id.search) {
-            startSupportActionMode(mActionModeCallback)
-            return true
-        }
-        return super.onOptionsItemSelected(item)
-    }
-
     override fun onDestroy() {
-        // Освобождаем WebView до удаления Activity, чтобы не держать ресурсы
-        // (кэш, JS, context) после закрытия экрана манифеста.
         try {
             mWebView?.let { webView ->
                 (webView.parent as? ViewGroup)?.removeView(webView)
@@ -316,6 +377,7 @@ class ViewManifestActivity2 : BaseActivity() {
         } catch (_: Exception) {
         }
         mWebView = null
+        mProgressBar = null
         super.onDestroy()
     }
 

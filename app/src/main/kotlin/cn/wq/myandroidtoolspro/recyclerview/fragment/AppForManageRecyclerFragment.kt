@@ -63,6 +63,10 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         mContext = context
     }
 
+    override fun getDividerInsetStart(): Int {
+        return (58 * resources.displayMetrics.density).toInt()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val args = arguments

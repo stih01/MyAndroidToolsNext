@@ -43,6 +43,10 @@
         <item name="switchStyle">@style/ObsidianSwitch.Light</item>
         <item name="alertDialogTheme">@style/ObsidianAlertDialog.Light</item>
         <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Light</item>
+        <item name="popupMenuStyle">@style/ObsidianPopupMenu.Light</item>
+        <item name="android:popupMenuStyle">@style/ObsidianPopupMenu.Light</item>
+        <item name="actionOverflowMenuStyle">@style/ObsidianOverflowMenu.Light</item>
+        <item name="listPopupWindowStyle">@style/ObsidianListPopupWindow.Light</item>
     </style>
 
     <style name="AppTheme" parent="AppBaseTheme" />
@@ -105,6 +109,10 @@
         <item name="switchStyle">@style/ObsidianSwitch.Dark</item>
         <item name="alertDialogTheme">@style/ObsidianAlertDialog.Dark</item>
         <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Dark</item>
+        <item name="popupMenuStyle">@style/ObsidianPopupMenu.Dark</item>
+        <item name="android:popupMenuStyle">@style/ObsidianPopupMenu.Dark</item>
+        <item name="actionOverflowMenuStyle">@style/ObsidianOverflowMenu.Dark</item>
+        <item name="listPopupWindowStyle">@style/ObsidianListPopupWindow.Dark</item>
     </style>
 
     <style name="ListFragmentProgressBar">
@@ -120,7 +128,9 @@
         <item name="android:windowExitAnimation">@anim/slide_out_top</item>
     </style>
 
-    <style name="CustomCursorEdittextView" parent="Widget.AppCompat.AutoCompleteTextView" />
+    <style name="CustomCursorEdittextView" parent="Widget.AppCompat.AutoCompleteTextView">
+        <item name="android:textCursorDrawable">@drawable/edittext_cursor</item>
+    </style>
 
     <style name="AppTheme.Launcher">
         <item name="android:windowBackground">@drawable/splash</item>
@@ -241,5 +251,49 @@
         <item name="matDangerBgColor">@color/obsidian_dark_danger_bg</item>
         <item name="matDangerBorderColor">@color/obsidian_dark_danger_border</item>
         <item name="matDangerTextColor">@color/obsidian_dark_disabled</item>
+    </style>
+
+    <style name="ObsidianPopupMenu.Light" parent="Widget.AppCompat.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup_obsidian_light</item>
+    </style>
+
+    <style name="ObsidianOverflowMenu.Light" parent="Widget.AppCompat.Light.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/bg_popup_obsidian_light</item>
+    </style>
+
+    <style name="ObsidianListPopupWindow.Light" parent="Widget.AppCompat.Light.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/bg_popup_obsidian_light</item>
+    </style>
+
+    <style name="ObsidianPopupMenu.Dark" parent="Widget.AppCompat.PopupMenu">
+        <item name="android:popupBackground">@drawable/bg_popup_obsidian_dark</item>
+    </style>
+
+    <style name="ObsidianOverflowMenu.Dark" parent="Widget.AppCompat.PopupMenu.Overflow">
+        <item name="android:popupBackground">@drawable/bg_popup_obsidian_dark</item>
+    </style>
+
+    <style name="ObsidianListPopupWindow.Dark" parent="Widget.AppCompat.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/bg_popup_obsidian_dark</item>
+    </style>
+
+    <style name="ObsidianPopupOverlay.Light" parent="ThemeOverlay.AppCompat.Light">
+        <item name="popupMenuStyle">@style/ObsidianPopupMenu.Light</item>
+        <item name="android:popupMenuStyle">@style/ObsidianPopupMenu.Light</item>
+        <item name="actionOverflowMenuStyle">@style/ObsidianOverflowMenu.Light</item>
+        <item name="listPopupWindowStyle">@style/ObsidianListPopupWindow.Light</item>
+        <item name="android:textColorPrimary">@color/obsidian_light_text</item>
+        <item name="colorAccent">@color/obsidian_light_accent</item>
+        <item name="colorControlActivated">@color/obsidian_light_accent</item>
+    </style>
+
+    <style name="ObsidianPopupOverlay.Dark" parent="ThemeOverlay.AppCompat.Dark">
+        <item name="popupMenuStyle">@style/ObsidianPopupMenu.Dark</item>
+        <item name="android:popupMenuStyle">@style/ObsidianPopupMenu.Dark</item>
+        <item name="actionOverflowMenuStyle">@style/ObsidianOverflowMenu.Dark</item>
+        <item name="listPopupWindowStyle">@style/ObsidianListPopupWindow.Dark</item>
+        <item name="android:textColorPrimary">@color/obsidian_dark_text</item>
+        <item name="colorAccent">@color/obsidian_dark_accent</item>
+        <item name="colorControlActivated">@color/obsidian_dark_accent</item>
     </style>
 </resources>

@@ -3,27 +3,22 @@ package cn.wq.myandroidtoolspro.recyclerview.fragment.about
 import android.app.Activity
 import android.app.Dialog
 import android.content.Context
-import android.content.DialogInterface
 import android.os.Bundle
 import android.os.Environment
-import android.os.Handler
-import android.os.Looper
 import android.text.format.Formatter
 import android.util.Log
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.AdapterView
 import android.widget.BaseAdapter
 import android.widget.Button
-import android.widget.CheckedTextView
-import android.widget.CompoundButton
+import android.widget.CheckBox
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -31,176 +26,184 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.edit
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentResultListener
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
 import cn.wq.myandroidtoolspro.R
 import cn.wq.myandroidtoolspro.helper.IfwUtil
 import cn.wq.myandroidtoolspro.helper.Utils
+import cn.wq.myandroidtoolspro.recyclerview.fragment.EnsureDialogFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
-import java.util.Arrays
 import java.util.Date
 import java.util.Locale
-import kotlin.concurrent.thread
 
 /**
- * 备份、还原 选择弹出框
+ * Диалог выбора параметров резервного копирования или файла для восстановления.
  */
 class AboutChooseDialogFragment : DialogFragment() {
-    private val checkedItems = booleanArrayOf(true, true, true, true)
+    private var checkedItems = booleanArrayOf(true, true, true, true)
     private var isOnly3rd = true
     private var type = 0
+
     private var listView: ListView? = null
     private var progressBar: ProgressBar? = null
     private var emptyView: TextView? = null
+    private var filesCountView: TextView? = null
     private var listContainer: View? = null
     private var proAdapter: BackupFileAdapter? = null
     private var okButton: Button? = null
-    private var mContext: Context? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        getParentFragmentManager().setFragmentResultListener(
-            "edit_result",
-            this,
-            FragmentResultListener { _: String?, bundle: Bundle? ->
-                // После пересоздания фрагмента (поворот, смерть процесса)
-                // views ещё не созданы — выходим вместо NPE.
-                val currentDialog = dialog ?: return@FragmentResultListener
-                val currentProgress = progressBar ?: return@FragmentResultListener
-                val currentList = listView ?: return@FragmentResultListener
-                currentDialog.show()
-                val resultCode = bundle!!.getInt("resultCode", Activity.RESULT_CANCELED)
-                if (resultCode != Activity.RESULT_CANCELED) {
-                    currentProgress.visibility = View.VISIBLE
-                    currentList.visibility = View.INVISIBLE
-                    if (resultCode == Activity.RESULT_FIRST_USER) {
-                        // Файл переименован/изменён — прежний выбор сбрасываем.
-                        proAdapter?.setCheckedPosition(-1)
-                        okButton?.isEnabled = false
-                    }
-                    loadDataForPro()
+        if (savedInstanceState != null) {
+            savedInstanceState.getBooleanArray(STATE_CHECKED_ITEMS)?.let { saved ->
+                if (saved.size == checkedItems.size) {
+                    checkedItems = saved
                 }
-            })
-    }
-
-    override fun onAttach(context: Context) {
-        super.onAttach(context)
-        mContext = context
-    }
-
-    private val allBackupFiles: List<BackupFileInfo>
-        get() {
-            val result = ArrayList<BackupFileInfo>()
-            val dir = File(
-                Environment.getExternalStorageDirectory().toString() + "/MyAndroidTools/"
-            )
-            val files = dir.listFiles() ?: return result
-            Arrays.sort(
-                files,
-                Comparator { lhs: File?, rhs: File? ->
-                    rhs!!.lastModified().compareTo(lhs!!.lastModified())
-                })
-            // isPmByIfw не зависит от файла — вынесено из цикла.
-            val isPmByIfw = Utils.isPmByIfw(mContext!!)
-            for (f in files) {
-                if (!f.isFile) {
-                    continue
-                }
-                val isIfwFile = f.name.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)
-                if (isPmByIfw && !isIfwFile) {
-                    continue
-                } else if (!isPmByIfw && isIfwFile) {
-                    continue
-                }
-                result.add(BackupFileInfo(f.name, f.absolutePath, f.lastModified(), f.length()))
             }
-            return result
+            isOnly3rd = savedInstanceState.getBoolean(STATE_ONLY_3RD, isOnly3rd)
         }
+
+        parentFragmentManager.setFragmentResultListener(
+            RESULT_EDIT,
+            this
+        ) { _, bundle ->
+            // После пересоздания фрагмента views ещё не созданы — выходим вместо NPE.
+            val currentDialog = dialog ?: return@setFragmentResultListener
+            val currentProgress = progressBar ?: return@setFragmentResultListener
+            val currentList = listView ?: return@setFragmentResultListener
+            currentDialog.show()
+            val resultCode = bundle.getInt(KEY_RESULT_CODE, Activity.RESULT_CANCELED)
+            if (resultCode != Activity.RESULT_CANCELED) {
+                emptyView?.visibility = View.GONE
+                currentProgress.visibility = View.VISIBLE
+                currentList.visibility = View.INVISIBLE
+                if (resultCode == Activity.RESULT_FIRST_USER) {
+                    // Файл переименован/удалён/изменён — прежний выбор сбрасываем.
+                    proAdapter?.setCheckedPosition(-1)
+                    okButton?.isEnabled = false
+                }
+                loadDataForPro()
+            }
+        }
+
+        childFragmentManager.setFragmentResultListener(
+            REQUEST_DELETE_BACKUP,
+            this
+        ) { _, bundle ->
+            if (!bundle.getBoolean(EnsureDialogFragment.KEY_CONFIRMED, false)) {
+                return@setFragmentResultListener
+            }
+            val filePath = bundle.getString(KEY_DELETE_PATH) ?: return@setFragmentResultListener
+            performDeleteBackup(filePath)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBooleanArray(STATE_CHECKED_ITEMS, checkedItems)
+        outState.putBoolean(STATE_ONLY_3RD, isOnly3rd)
+        if (type == 1 && listView != null) {
+            val args = arguments ?: Bundle().also { arguments = it }
+            args.putInt(ARG_CHECKED_POS, proAdapter?.checkedPosition ?: -1)
+        }
+    }
 
     override fun onDestroyView() {
-        super.onDestroyView()
-        //onSaveIns..无效，只能在这里存
         if (type == 1 && listView != null) {
-            if (arguments == null) {
-                val args = Bundle()
-                setArguments(args)
-            }
-            requireArguments().putInt("checkedPos", proAdapter?.checkedPosition ?: -1)
+            val args = arguments ?: Bundle().also { arguments = it }
+            args.putInt(ARG_CHECKED_POS, proAdapter?.checkedPosition ?: -1)
         }
-    }
-
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        // lifecycleScope автоматически отменяется при onDestroy
+        listView = null
+        progressBar = null
+        emptyView = null
+        filesCountView = null
+        listContainer = null
+        okButton = null
+        super.onDestroyView()
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        // type     0:backup    1:restore
-        type = requireArguments().getInt("type")
-        if (type == 0) {
-            isOnly3rd = PreferenceManager.getDefaultSharedPreferences(mContext!!)
-                .getBoolean("backupOnly3rd", false)
+        type = requireArguments().getInt(ARG_TYPE)
+        return if (type == 0) {
+            createBackupDialog(savedInstanceState)
+        } else {
+            createRestoreDialog()
+        }
+    }
 
-            // Системный заголовок + переключатель в теле диалога. Кастомный заголовок
-            // через setCustomTitle ломал вёрстку: inflate(layout, null) терял
-            // layout-параметры (диалог растягивался пустотами), а длинный текст
-            // переключателя вытеснял заголовок.
-            val switchCompat = SwitchCompat(mContext!!)
-            switchCompat.setText(R.string.backup_only_3rd_party)
-            switchCompat.isChecked = isOnly3rd
-            val switchPadding = (16 * resources.displayMetrics.density).toInt()
-            switchCompat.setPadding(
-                switchPadding,
-                switchPadding / 2,
-                switchPadding,
-                switchPadding / 2
-            )
-            switchCompat.setOnCheckedChangeListener { _: CompoundButton?, b: Boolean ->
-                isOnly3rd = b
-                PreferenceManager.getDefaultSharedPreferences(mContext!!).edit {
-                    putBoolean("backupOnly3rd", isOnly3rd)
+    private fun createBackupDialog(savedInstanceState: Bundle?): Dialog {
+        val context = requireContext()
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        if (savedInstanceState == null) {
+            isOnly3rd = prefs.getBoolean(PREF_BACKUP_ONLY_3RD, false)
+        }
+
+        val view = layoutInflater.inflate(R.layout.dialog_backup_choose, null)
+        val typesContainer = view.findViewById<LinearLayout>(R.id.types_container)
+        val typeLabels = resources.getStringArray(R.array.backup_choose)
+        val dividerHeight = (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
+        val dividerColor = Utils.getColorFromAttr(context, R.attr.matDividerColor)
+
+        typeLabels.forEachIndexed { index, label ->
+            if (index > 0) {
+                val divider = View(context).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dividerHeight
+                    )
+                    setBackgroundColor(dividerColor)
                 }
+                typesContainer.addView(divider)
             }
-
-            val dialog = AlertDialog.Builder(mContext!!)
-                .setTitle(R.string.backup)
-                .setView(switchCompat)
-                .setMultiChoiceItems(
-                    R.array.backup_choose,
-                    checkedItems
-                ) { dialog: DialogInterface?, which: Int, isChecked: Boolean ->
-                    checkedItems[which] = isChecked
-                    // Кнопка «ОК» доступна, только пока выбран хотя бы один тип
-                    // компонентов — иначе получился бы пустой файл резервной копии.
-                    updateOkButtonState()
+            val row = layoutInflater.inflate(R.layout.item_backup_type_option, typesContainer, false)
+            val checkBox = row.findViewById<CheckBox>(R.id.checkbox)
+            val labelView = row.findViewById<TextView>(R.id.label)
+            labelView.text = label
+            checkBox.isChecked = checkedItems.getOrElse(index) { true }
+            row.setOnClickListener {
+                val nextChecked = !checkBox.isChecked
+                checkBox.isChecked = nextChecked
+                if (index < checkedItems.size) {
+                    checkedItems[index] = nextChecked
                 }
-                .setPositiveButton(
-                    R.string.ok
-                ) { dialog: DialogInterface?, which: Int ->
-                    val result = Bundle()
-                    result.putBooleanArray("checkedItems", checkedItems)
-                    result.putBoolean("isOnly3rd", isOnly3rd)
-                    getParentFragmentManager().setFragmentResult("backup", result)
-                    dismiss()
-                }
-                .setNegativeButton(
-                    R.string.cancel
-                ) { dialog: DialogInterface?, which: Int -> dismiss() }
-                .create()
-            dialog.setOnShowListener { d ->
-                okButton = (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
                 updateOkButtonState()
             }
-            return dialog
-        } else {
-            return createProDialog()
+            typesContainer.addView(row)
         }
+
+        val only3rdRow = view.findViewById<View>(R.id.only_3rd_row)
+        val only3rdSwitch = view.findViewById<SwitchCompat>(R.id.only_3rd_switch)
+        only3rdSwitch.isChecked = isOnly3rd
+        only3rdRow.setOnClickListener {
+            isOnly3rd = !isOnly3rd
+            only3rdSwitch.isChecked = isOnly3rd
+            prefs.edit { putBoolean(PREF_BACKUP_ONLY_3RD, isOnly3rd) }
+        }
+
+        val alertDialog = AlertDialog.Builder(context)
+            .setTitle(R.string.backup)
+            .setView(view)
+            .setPositiveButton(R.string.ok) { _, _ ->
+                val result = Bundle().apply {
+                    putBooleanArray("checkedItems", checkedItems.copyOf())
+                    putBoolean("isOnly3rd", isOnly3rd)
+                }
+                parentFragmentManager.setFragmentResult("backup", result)
+                dismiss()
+            }
+            .setNegativeButton(R.string.cancel) { _, _ -> dismiss() }
+            .create()
+
+        alertDialog.setOnShowListener { d ->
+            okButton = (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
+            updateOkButtonState()
+        }
+        return alertDialog
     }
 
     /** Кнопка «ОК» активна, только если отмечен хотя бы один тип компонентов. */
@@ -208,10 +211,72 @@ class AboutChooseDialogFragment : DialogFragment() {
         okButton?.isEnabled = checkedItems.any { it }
     }
 
+    private fun createRestoreDialog(): Dialog {
+        val context = requireContext()
+        val view = layoutInflater.inflate(R.layout.dialog_restore_view, null)
+        val disableBtn = view.findViewById<RadioButton>(R.id.disable)
+        disableBtn.isChecked = true
+        if (Utils.isPmByIfw(context)) {
+            view.findViewById<View>(R.id.mode_section).visibility = View.GONE
+        }
+
+        listView = view.findViewById<ListView>(R.id.listview).apply {
+            choiceMode = ListView.CHOICE_MODE_SINGLE
+            onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
+                proAdapter?.setCheckedPosition(position)
+                okButton?.isEnabled = true
+            }
+        }
+        progressBar = view.findViewById(R.id.progress_bar)
+        emptyView = view.findViewById(R.id.empty_view)
+        filesCountView = view.findViewById(R.id.files_count)
+        listContainer = view.findViewById(R.id.list_container)
+
+        loadDataForPro()
+
+        val alertDialog = AlertDialog.Builder(context)
+            .setTitle(R.string.restore)
+            .setView(view)
+            .setPositiveButton(R.string.ok, null)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+
+        alertDialog.setOnShowListener { shown ->
+            val button = (shown as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
+            okButton = button
+            button.isEnabled = (proAdapter?.checkedPosition ?: -1) >= 0
+            button.setOnClickListener {
+                val adapter = proAdapter
+                val currentList = listView
+                if (currentList != null && adapter != null) {
+                    val position = adapter.checkedPosition
+                    if (position in 0 until adapter.count) {
+                        val info = adapter.getItem(position)
+                        val result = Bundle().apply {
+                            putInt("checkedItem", if (disableBtn.isChecked) 0 else 1)
+                            putString("path", info.path)
+                        }
+                        parentFragmentManager.setFragmentResult("restore", result)
+                        shown.dismiss()
+                        return@setOnClickListener
+                    }
+                }
+                Toast.makeText(
+                    requireContext(),
+                    R.string.backup_select_first,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+        return alertDialog
+    }
+
     private fun loadDataForPro() {
         lifecycleScope.launch {
             try {
-                val files = withContext(Dispatchers.IO) { allBackupFiles }
+                val isPmByIfw = Utils.isPmByIfw(requireContext())
+                val files = withContext(Dispatchers.IO) { readBackupFiles(isPmByIfw) }
+                if (!isAdded) return@launch
                 progressBar?.visibility = View.GONE
                 listView?.visibility = View.VISIBLE
                 initListviewForPro(files)
@@ -219,30 +284,75 @@ class AboutChooseDialogFragment : DialogFragment() {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "loadBackupFiles error", e)
-                Toast.makeText(
-                    mContext, R.string.operation_failed, Toast.LENGTH_SHORT
-                ).show()
+                if (isAdded) {
+                    progressBar?.visibility = View.GONE
+                    listView?.visibility = View.GONE
+                    emptyView?.visibility = View.VISIBLE
+                    filesCountView?.visibility = View.GONE
+                    okButton?.isEnabled = false
+                    updateListContainerHeight()
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.operation_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
 
+    private fun readBackupFiles(isPmByIfw: Boolean): List<BackupFileInfo> {
+        val dir = File(Environment.getExternalStorageDirectory(), "MyAndroidTools")
+        val files = dir.listFiles() ?: return emptyList()
+        files.sortByDescending { it.lastModified() }
+        val result = ArrayList<BackupFileInfo>(files.size)
+        for (f in files) {
+            if (!f.isFile) continue
+            val isIfwFile = f.name.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)
+            if (isPmByIfw && !isIfwFile) continue
+            if (!isPmByIfw && isIfwFile) continue
+            result.add(BackupFileInfo(f.name, f.absolutePath, f.lastModified(), f.length()))
+        }
+        return result
+    }
+
     private fun initListviewForPro(files: List<BackupFileInfo>) {
         val currentList = listView ?: return
-        proAdapter = BackupFileAdapter(requireContext(), files)
-        currentList.adapter = proAdapter
-        emptyView?.visibility = if (files.isEmpty()) View.VISIBLE else View.GONE
+        val adapter = BackupFileAdapter(requireContext(), files).apply {
+            onEditClick = { info -> editBackupFile(info) }
+            onDeleteClick = { info -> confirmDeleteBackupFile(info) }
+        }
+        proAdapter = adapter
+        currentList.adapter = adapter
+        updateFilesMetaUi(files.size)
         updateListContainerHeight()
+
         if (files.isEmpty()) {
             okButton?.isEnabled = false
             return
         }
-        val pos = requireArguments().getInt("checkedPos", -1)
-        if (pos >= 0 && pos < proAdapter!!.count) {
-            proAdapter!!.setCheckedPosition(pos)
+        val pos = arguments?.getInt(ARG_CHECKED_POS, -1) ?: -1
+        if (pos in 0 until adapter.count) {
+            adapter.setCheckedPosition(pos)
             okButton?.isEnabled = true
+        } else {
+            okButton?.isEnabled = false
         }
-        proAdapter!!.onEditClick = { info -> editBackupFile(info) }
-        proAdapter!!.onDeleteClick = { info -> deleteBackupFile(info) }
+    }
+
+    private fun updateFilesMetaUi(count: Int) {
+        if (count == 0) {
+            emptyView?.visibility = View.VISIBLE
+            listView?.visibility = View.GONE
+            filesCountView?.visibility = View.GONE
+        } else {
+            emptyView?.visibility = View.GONE
+            listView?.visibility = View.VISIBLE
+            filesCountView?.apply {
+                text = getString(R.string.backup_files_count, count)
+                visibility = View.VISIBLE
+            }
+        }
     }
 
     /**
@@ -254,6 +364,7 @@ class AboutChooseDialogFragment : DialogFragment() {
         val currentList = listView ?: return
         val adapter = proAdapter ?: return
         currentList.post {
+            if (!isAdded || listContainer == null || listView == null) return@post
             if (adapter.count == 0) {
                 container.layoutParams.height = ViewGroup.LayoutParams.WRAP_CONTENT
                 container.requestLayout()
@@ -265,8 +376,6 @@ class AboutChooseDialogFragment : DialogFragment() {
             val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
             var total = 0
             val divider = currentList.dividerHeight
-            // Достаточно измерить первые элементы: если их много, всё равно
-            // упрёмся в максимум, точная сумма не нужна.
             val limit = minOf(adapter.count, 30)
             for (i in 0 until limit) {
                 val item = adapter.getView(i, null, currentList)
@@ -279,106 +388,74 @@ class AboutChooseDialogFragment : DialogFragment() {
         }
     }
 
-    private fun createProDialog(): Dialog {
-        val view = getLayoutInflater().inflate(R.layout.dialog_restore_view, null)
-        val disableBtn = view.findViewById<RadioButton>(R.id.disable)
-        disableBtn.setChecked(true)
-        if (Utils.isPmByIfw(mContext!!)) {
-            view.findViewById<RadioGroup>(R.id.disable_setting).visibility = View.GONE
-            // Подсказка описывает режим disable/enable — вместе с группой скрыта.
-            view.findViewById<View>(R.id.mode_hint).visibility = View.GONE
-        }
-
-        listView = view.findViewById(R.id.listview)
-        listView?.setChoiceMode(ListView.CHOICE_MODE_SINGLE)
-        progressBar = view.findViewById(R.id.progress_bar)
-        emptyView = view.findViewById(R.id.empty_view)
-        listContainer = view.findViewById(R.id.list_container)
-
-        loadDataForPro()
-
-        // Единственный источник истины для выбора — адаптер (checkedPosition).
-        listView!!.onItemClickListener = AdapterView.OnItemClickListener { _, _, position, _ ->
-            proAdapter?.setCheckedPosition(position)
-            okButton?.isEnabled = true
-        }
-
-        val dialog = AlertDialog.Builder(mContext!!)
-            .setTitle(R.string.restore)
-            .setView(view)
-            .setPositiveButton(R.string.ok, null)
-            .setNegativeButton(R.string.cancel, null)
-            .create()
-        dialog.setOnShowListener { shown ->
-            val button = (shown as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
-            okButton = button
-            // OK активен только когда выбран файл.
-            button.isEnabled = (proAdapter?.checkedPosition ?: -1) >= 0
-            button.setOnClickListener {
-                val adapter = proAdapter
-                val currentList = listView
-                if (currentList != null && adapter != null) {
-                    val position = adapter.checkedPosition
-                    if (position >= 0 && position < adapter.count) {
-                        val info = adapter.getItem(position)
-                        val result = Bundle()
-                        result.putInt("checkedItem", if (disableBtn.isChecked) 0 else 1)
-                        result.putString("path", info.path)
-                        getParentFragmentManager().setFragmentResult("restore", result)
-                        shown.dismiss()
-                        return@setOnClickListener
-                    }
-                }
-                val toast = Toast.makeText(
-                    mContext, R.string.backup_select_first, Toast.LENGTH_SHORT
-                )
-                toast.setGravity(Gravity.TOP, 0, 0)
-                toast.show()
-            }
-        }
-        return dialog
-    }
-
     private fun editBackupFile(info: BackupFileInfo) {
         val currentDialog = dialog ?: return
         currentDialog.hide()
 
-        val f: Fragment = BackupEditFragment()
-        val args = Bundle()
-        args.putString("path", info.path)
-        f.setArguments(args)
-
-        val ft = requireActivity().supportFragmentManager
+        val fragment: Fragment = BackupEditFragment().apply {
+            arguments = Bundle().apply {
+                putString("path", info.path)
+            }
+        }
+        requireActivity().supportFragmentManager
             .beginTransaction()
-        ft.replace(R.id.content, f)
-        ft.addToBackStack(null)
-        ft.commit()
+            .replace(R.id.content, fragment)
+            .addToBackStack(null)
+            .commit()
     }
 
-    private fun deleteBackupFile(info: BackupFileInfo) {
-        // exists()/delete() обращаются к диску — выполняем на фоне.
-        val file = File(info.path)
-        thread(start = true) {
-            var deleted: Boolean
-            deleted = try {
-                file.exists() && file.delete()
-            } catch (_: Throwable) {
-                false
-            }
-            val removed: BackupFileInfo? = if (deleted) info else null
-            Handler(Looper.getMainLooper()).post {
-                val adapter = proAdapter
-                if (adapter != null && removed != null) {
-                    adapter.remove(removed)
-                    okButton?.isEnabled = false
-                    updateListContainerHeight()
-                    return@post
+    private fun confirmDeleteBackupFile(info: BackupFileInfo) {
+        if (childFragmentManager.findFragmentByTag(REQUEST_DELETE_BACKUP) != null) return
+        val payload = Bundle().apply {
+            putString(KEY_DELETE_PATH, info.path)
+        }
+        EnsureDialogFragment.newInstance(
+            title = getString(R.string.backup_delete_confirm_title),
+            message = getString(R.string.backup_delete_confirm_message, info.name),
+            requestKey = REQUEST_DELETE_BACKUP,
+            positiveButtonRes = R.string.delete,
+            isDanger = true,
+            payload = payload
+        ).show(childFragmentManager, REQUEST_DELETE_BACKUP)
+    }
+
+    private fun performDeleteBackup(filePath: String) {
+        lifecycleScope.launch {
+            try {
+                val deleted = withContext(Dispatchers.IO) {
+                    val file = File(filePath)
+                    file.exists() && file.delete()
                 }
-                val toast = Toast.makeText(
-                    mContext, R.string.backup_delete_failed, Toast.LENGTH_SHORT
-                )
-                toast.setGravity(Gravity.TOP, 0, 0)
-                toast.show()
+                if (!isAdded) return@launch
+                val adapter = proAdapter
+                if (deleted && adapter != null) {
+                    adapter.removeByPath(filePath)
+                    okButton?.isEnabled = false
+                    updateFilesMetaUi(adapter.count)
+                    updateListContainerHeight()
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.backup_file_deleted,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.backup_delete_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "deleteBackupFile error", e)
+                if (isAdded) {
+                    Toast.makeText(
+                        requireContext(),
+                        R.string.backup_delete_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
             }
         }
     }
@@ -410,23 +487,20 @@ class AboutChooseDialogFragment : DialogFragment() {
             notifyDataSetChanged()
         }
 
-        fun remove(item: BackupFileInfo) {
-            items.remove(item)
-            checkedPosition = -1
-            notifyDataSetChanged()
+        fun removeByPath(filePath: String) {
+            val idx = items.indexOfFirst { it.path == filePath }
+            if (idx >= 0) {
+                items.removeAt(idx)
+                checkedPosition = -1
+                notifyDataSetChanged()
+            }
         }
 
-        override fun getCount(): Int {
-            return items.size
-        }
+        override fun getCount(): Int = items.size
 
-        override fun getItem(position: Int): BackupFileInfo {
-            return items[position]
-        }
+        override fun getItem(position: Int): BackupFileInfo = items[position]
 
-        override fun getItemId(position: Int): Long {
-            return position.toLong()
-        }
+        override fun getItemId(position: Int): Long = position.toLong()
 
         override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
             val row: View
@@ -440,17 +514,19 @@ class AboutChooseDialogFragment : DialogFragment() {
                 holder = row.tag as ViewHolder
             }
             val info = getItem(position)
+            val isChecked = position == checkedPosition
             holder.title.text = info.name
-            holder.title.isChecked = position == checkedPosition
+            holder.radio.isChecked = isChecked
             holder.subtitle.text = dateFormat.format(Date(info.lastModified)) + " · " +
-                    Formatter.formatFileSize(inflater.context, info.size)
+                Formatter.formatShortFileSize(inflater.context, info.size)
             holder.editBtn.setOnClickListener { onEditClick?.invoke(info) }
             holder.deleteBtn.setOnClickListener { onDeleteClick?.invoke(info) }
             return row
         }
 
         private class ViewHolder(row: View) {
-            val title: CheckedTextView = row.findViewById(R.id.title)
+            val radio: RadioButton = row.findViewById(R.id.radio)
+            val title: TextView = row.findViewById(R.id.title)
             val subtitle: TextView = row.findViewById(R.id.subtitle)
             val editBtn: ImageButton = row.findViewById(R.id.edit)
             val deleteBtn: ImageButton = row.findViewById(R.id.delete)
@@ -459,5 +535,14 @@ class AboutChooseDialogFragment : DialogFragment() {
 
     companion object {
         private const val TAG = "AboutChooseDialog"
+        private const val ARG_TYPE = "type"
+        private const val ARG_CHECKED_POS = "checkedPos"
+        private const val STATE_CHECKED_ITEMS = "state_checked_items"
+        private const val STATE_ONLY_3RD = "state_only_3rd"
+        private const val PREF_BACKUP_ONLY_3RD = "backupOnly3rd"
+        private const val RESULT_EDIT = "edit_result"
+        private const val KEY_RESULT_CODE = "resultCode"
+        private const val REQUEST_DELETE_BACKUP = "delete_backup_confirm"
+        private const val KEY_DELETE_PATH = "delete_path"
     }
 }

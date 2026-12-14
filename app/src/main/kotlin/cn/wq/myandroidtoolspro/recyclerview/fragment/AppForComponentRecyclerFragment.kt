@@ -82,6 +82,14 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                 val searchAllAppsItem = menu.findItem(R.id.search_component_in_all_apps)
                 if (searchAllAppsItem != null) {
                     searchAllAppsItem.isVisible = true
+                    searchAllAppsItem.setTitle(
+                        when (type) {
+                            0 -> R.string.search_all_services_menu
+                            1 -> R.string.search_all_receivers_menu
+                            2 -> R.string.search_all_activities_menu
+                            else -> R.string.search_all_providers_menu
+                        }
+                    )
                 }
             }
 

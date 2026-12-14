@@ -42,9 +42,9 @@ object ToolbarStyleHelper {
         if (toolbar == null) return
         val context = toolbar.context
         if (Utils.isSystemNightMode(context)) {
-            toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Dark
+            toolbar.popupTheme = R.style.ObsidianPopupOverlay_Dark
         } else {
-            toolbar.popupTheme = androidx.appcompat.R.style.ThemeOverlay_AppCompat_Light
+            toolbar.popupTheme = R.style.ObsidianPopupOverlay_Light
         }
 
         tintToolbarIcons(toolbar)
