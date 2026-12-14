@@ -6,7 +6,9 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.content.res.AssetManager
+import android.content.res.ColorStateList
 import android.content.res.XmlResourceParser
+import android.graphics.Typeface
 import android.os.Bundle
 import android.os.Environment
 import android.text.TextUtils
@@ -18,10 +20,13 @@ import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
 import myandroidtools.next.helper.IfwUtil
+import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.launchStoragePermissionRequest
 import myandroidtools.next.helper.registerStoragePermissionLauncher
 import myandroidtools.next.helper.IfwUtil.copySysIfwToTempDir
@@ -128,19 +133,61 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         backupBtn.setOnClickListener(this)
         restoreBtn!!.setOnClickListener(this)
 
-        // Иконка в шапке: статичная (см. fragment_about.xml), но вариант зависит
-        // от системного ночного режима — ночью тёмная, днём светлая. Иконку
-        // лаунчера мы намеренно держим единой (без -night вариантов), поэтому
-        // внутри приложения переключаем её кодом.
+        // Иконка в шапке: зависит и от системного ночного режима, и от выбранного
+        // цветового акцента (Мятный / Синий). Иконку лаунчера держим единой,
+        // поэтому внутри приложения логотип переключаем кодом.
+        val isDark = Utils.isSystemNightMode(mContext!!)
         val iconView = rootView.findViewById<ImageView>(R.id.icon)
-        if (iconView != null) {
-            iconView.setImageResource(
-                if (Utils.isSystemNightMode(mContext!!)) R.mipmap.ic_launcher_dark
-                else R.mipmap.ic_launcher
-            )
-        }
+        iconView?.setImageResource(ThemeHelper.getAppLogoRes(isDark))
+
+        bindAccentSelector(rootView, isDark)
 
         return rootView
+    }
+
+    private fun bindAccentSelector(rootView: View, isDark: Boolean) {
+        val ctx = mContext ?: return
+        val mintPill = rootView.findViewById<View>(R.id.accent_mint) ?: return
+        val bluePill = rootView.findViewById<View>(R.id.accent_blue) ?: return
+        val mintDot = rootView.findViewById<View>(R.id.accent_mint_dot)
+        val blueDot = rootView.findViewById<View>(R.id.accent_blue_dot)
+        val mintLabel = rootView.findViewById<TextView>(R.id.accent_mint_label)
+        val blueLabel = rootView.findViewById<TextView>(R.id.accent_blue_label)
+
+        val mintColor = ContextCompat.getColor(
+            ctx,
+            if (isDark) R.color.obsidian_dark_accent else R.color.obsidian_light_accent
+        )
+        val blueColor = ContextCompat.getColor(
+            ctx,
+            if (isDark) R.color.obsidian_blue_dark_accent else R.color.obsidian_blue_light_accent
+        )
+        mintDot?.let { ViewCompat.setBackgroundTintList(it, ColorStateList.valueOf(mintColor)) }
+        blueDot?.let { ViewCompat.setBackgroundTintList(it, ColorStateList.valueOf(blueColor)) }
+
+        val isBlue = ThemeHelper.isBlueAccent()
+        val activeColor = Utils.getColorFromAttr(ctx, R.attr.matTintTextColor)
+        val idleColor = Utils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor)
+
+        mintPill.isSelected = !isBlue
+        bluePill.isSelected = isBlue
+        mintLabel?.setTextColor(if (!isBlue) activeColor else idleColor)
+        blueLabel?.setTextColor(if (isBlue) activeColor else idleColor)
+        mintLabel?.setTypeface(null, if (!isBlue) Typeface.BOLD else Typeface.NORMAL)
+        blueLabel?.setTypeface(null, if (isBlue) Typeface.BOLD else Typeface.NORMAL)
+
+        mintPill.setOnClickListener {
+            if (ThemeHelper.isBlueAccent()) {
+                ThemeHelper.setBlueAccent(false)
+                activity?.recreate()
+            }
+        }
+        bluePill.setOnClickListener {
+            if (!ThemeHelper.isBlueAccent()) {
+                ThemeHelper.setBlueAccent(true)
+                activity?.recreate()
+            }
+        }
     }
 
     override fun onClick(view: View) {

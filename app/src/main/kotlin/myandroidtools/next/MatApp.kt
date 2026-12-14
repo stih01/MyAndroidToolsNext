@@ -1,15 +1,22 @@
 package myandroidtools.next
 
+import android.app.Activity
 import android.app.Application
 import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Bundle
 import android.os.Process
 import android.util.Log
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.FragmentActivity
+import androidx.fragment.app.FragmentManager
 import androidx.preference.PreferenceManager
+import myandroidtools.next.helper.CrashReportHelper
 import myandroidtools.next.helper.LanguageUtils
+import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.Utils
 import kotlin.concurrent.thread
 import kotlin.system.exitProcess
@@ -30,6 +37,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // Локаль кэшируем синхронно прямо при старте процесса, чтобы кэш был готов
         // для BaseActivity.onCreate любой Activity.
         LanguageUtils.cacheChoosedLocale(defaultPrefs)
+        ThemeHelper.cacheAccent(defaultPrefs)
 
         // Страховка для обновлений со старых версий: раньше иконкой лаунчера
         // управляли через setComponentEnabledSetting (MainActivity/MainDarkActivity),
@@ -63,10 +71,46 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
 
         mDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(this)
+        registerScreenTracker()
+    }
+
+    private fun registerScreenTracker() {
+        val fragmentCallbacks = object : FragmentManager.FragmentLifecycleCallbacks() {
+            override fun onFragmentResumed(fm: FragmentManager, f: Fragment) {
+                val activityName = f.activity?.javaClass?.simpleName
+                val fragmentName = f.javaClass.simpleName
+                CrashReportHelper.lastScreenName = if (activityName != null) {
+                    "$activityName/$fragmentName"
+                } else {
+                    fragmentName
+                }
+            }
+        }
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
+                if (activity is FragmentActivity) {
+                    activity.supportFragmentManager.registerFragmentLifecycleCallbacks(fragmentCallbacks, true)
+                }
+            }
+
+            override fun onActivityResumed(activity: Activity) {
+                if (activity !is FragmentActivity) {
+                    CrashReportHelper.lastScreenName = activity.javaClass.simpleName
+                } else if (CrashReportHelper.lastScreenName == null) {
+                    CrashReportHelper.lastScreenName = activity.javaClass.simpleName
+                }
+            }
+
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityPaused(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
     }
 
     override fun uncaughtException(t: Thread, e: Throwable) {
-        handleException(e)
+        handleException(t, e)
         if (mDefaultHandler != null) {
             mDefaultHandler!!.uncaughtException(t, e)
         } else {
@@ -75,11 +119,12 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         }
     }
 
-    private fun handleException(ex: Throwable?) {
+    private fun handleException(thread: Thread, ex: Throwable?) {
         if (ex == null) {
             return
         }
         collectDeviceInfo(this)
+        CrashReportHelper.savePendingCrash(this, thread, ex)
         try {
             Log.e(TAG, "[crash info]", ex)
         } catch (_: Throwable) {

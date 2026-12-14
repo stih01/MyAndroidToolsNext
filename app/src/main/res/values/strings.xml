@@ -283,4 +283,23 @@
     <string name="backup_type_activity">A</string>
     <string name="backup_type_service">S</string>
     <string name="backup_type_receiver">R</string>
+
+    <string name="crash_report_title">Crash report detected</string>
+    <string name="crash_report_message">The previous session ended with an error. You can send or share this report to help fix the issue.</string>
+    <string name="crash_report_send">Send</string>
+    <string name="crash_report_sending">Sending…</string>
+    <string name="crash_report_sent">Crash report sent</string>
+    <string name="crash_report_send_failed">Failed to send report. Try sharing or copying it.</string>
+    <string name="crash_report_copy">Copy</string>
+    <string name="crash_report_copied">Report copied to clipboard</string>
+    <string name="crash_report_share">Share</string>
+    <string name="crash_report_share_file">Share as .txt file</string>
+    <string name="crash_report_close">Close</string>
+    <string name="crash_report_share_subject">MyAndroidTools crash report v%s</string>
+    <string name="crash_report_share_chooser">Share crash report</string>
+
+    <string name="appearance_category">Appearance</string>
+    <string name="theme_accent_label">Accent color</string>
+    <string name="accent_mint">Mint</string>
+    <string name="accent_blue">Blue</string>
 </resources>

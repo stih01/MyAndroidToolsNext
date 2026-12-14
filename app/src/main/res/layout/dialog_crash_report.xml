@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/crash_message"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:text="@string/crash_report_message"
+        android:textColor="?attr/matTextSecondaryColor"
+        android:textSize="13.5sp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="220dp"
+        android:background="@drawable/bg_subcard_obsidian"
+        android:clipToOutline="true"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/crash_preview"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="monospace"
+            android:textColor="?attr/matTextPrimaryColor"
+            android:textIsSelectable="true"
+            android:textSize="11.5sp" />
+    </ScrollView>
+
+    <TextView
+        android:id="@+id/btn_share_report"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end"
+        android:layout_marginTop="8dp"
+        android:background="?attr/selectableItemBackground"
+        android:fontFamily="sans-serif-medium"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="6dp"
+        android:text="@string/crash_report_share_file"
+        android:textColor="?attr/matAccentColor"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>

@@ -85,7 +85,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         // изменения и является no-op, если данные не менялись.
         if (mAdapter == null) {
             mAdapter = AppAdapter(mContext)
-            setAdapter(mAdapter)
             startLoadApps(true)
         } else {
             startLoadApps(false)
@@ -101,6 +100,9 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
             try {
                 val result = withContext(Dispatchers.IO) { loadAppsFromDb() }
                 mAdapter!!.setList(result)
+                if (recyclerAdapter == null) {
+                    setAdapter(mAdapter)
+                }
                 setListShown(true, isResumed)
                 setHasOptionsMenu(true)
             } catch (e: CancellationException) {

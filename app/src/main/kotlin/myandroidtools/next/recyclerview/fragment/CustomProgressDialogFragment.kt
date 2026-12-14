@@ -7,10 +7,10 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.ProgressBar
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import myandroidtools.next.R
+import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.Utils
 
 class CustomProgressDialogFragment : DialogFragment() {
@@ -29,12 +29,11 @@ class CustomProgressDialogFragment : DialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        if (Utils.isSystemNightMode(requireContext())) {
-            val progressBar = view.findViewById<ProgressBar>(R.id.progress_bar)
-            progressBar.indeterminateDrawable = ContextCompat.getDrawable(
-                requireContext(), R.drawable.progress_dark
-            )
-        }
+        val progressBar = view.findViewById<ProgressBar>(R.id.progress_bar)
+        ThemeHelper.applyProgressDrawable(
+            progressBar,
+            Utils.isSystemNightMode(requireContext())
+        )
     }
 
     override fun onStart() {

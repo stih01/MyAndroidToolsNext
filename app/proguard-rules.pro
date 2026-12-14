@@ -53,3 +53,7 @@
 -keep public class * extends android.app.Service
 -keep public class * extends android.content.BroadcastReceiver
 -keep public class * extends android.app.Application
+
+# Сохраняем имена исходных файлов и номера строк в стектрейсах release-сборки,
+# чтобы краш-логи от пользователей были читаемыми.
+-keepattributes SourceFile,LineNumberTable

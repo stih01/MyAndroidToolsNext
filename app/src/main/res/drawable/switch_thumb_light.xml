@@ -3,7 +3,7 @@
     <item android:state_checked="true">
         <shape android:shape="oval">
             <size android:width="18dp" android:height="18dp" />
-            <solid android:color="@color/obsidian_light_accent" />
+            <solid android:color="?attr/matAccentColor" />
         </shape>
     </item>
     <item>

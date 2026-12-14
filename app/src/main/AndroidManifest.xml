@@ -66,14 +66,6 @@
             android:exported="false"
             android:noHistory="true" />
 
-        <receiver
-            android:name=".AppInfoReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="myandroidtools.next.SHOW_APP_INFO" />
-            </intent-filter>
-        </receiver>
-
         <activity
             android:name=".ViewManifestActivity2"
             android:exported="false" />

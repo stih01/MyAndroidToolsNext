@@ -1,16 +1,13 @@
 package myandroidtools.next
 
 import android.os.Bundle
+import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.recyclerview.fragment.AppInfoForManageFragment2
 
 class AppInfoActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        if (Utils.isSystemNightMode(this)) {
-            setTheme(R.style.AppThemeDark_AppInfoTheme)
-        } else {
-            setTheme(R.style.AppTheme_AppInfoTheme)
-        }
+        setTheme(ThemeHelper.getAppInfoThemeRes(Utils.isSystemNightMode(this)))
 
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_app_info)

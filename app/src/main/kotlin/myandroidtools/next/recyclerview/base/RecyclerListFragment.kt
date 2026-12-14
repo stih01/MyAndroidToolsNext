@@ -8,11 +8,11 @@ import android.view.ViewGroup
 import android.view.animation.AnimationUtils
 import android.widget.ProgressBar
 import android.widget.TextView
-import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
+import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.Utils
 
 open class RecyclerListFragment : Fragment() {
@@ -64,12 +64,7 @@ open class RecyclerListFragment : Fragment() {
         mEmptyTv = view.findViewById(android.R.id.empty)
         this.recyclerListView = view.findViewById(android.R.id.list)
         mProgressBar = view.findViewById(R.id.progress_bar)
-        if (mProgressBar != null && isDark) {
-            mProgressBar!!.indeterminateDrawable = ContextCompat.getDrawable(
-                view.context,
-                R.drawable.progress_dark
-            )
-        }
+        ThemeHelper.applyProgressDrawable(mProgressBar, isDark)
 
         recyclerListView!!.setLayoutManager(
             LinearLayoutManager(
@@ -94,7 +89,9 @@ open class RecyclerListFragment : Fragment() {
             this.recyclerAdapter = null
             setAdapter(adapter)
         } else {
-            setListShown(shown = false, animate = false)
+            mListShown = false
+            mProgressContainer?.visibility = View.VISIBLE
+            mListContainer?.visibility = View.GONE
         }
     }
 
@@ -132,27 +129,22 @@ open class RecyclerListFragment : Fragment() {
             return
         }
         mListShown = shown
+        mProgressContainer!!.clearAnimation()
+        mListContainer!!.clearAnimation()
         if (shown) {
-            if (animate) {
-                mProgressContainer!!.startAnimation(
-                    AnimationUtils.loadAnimation(
-                        mContext,
-                        android.R.anim.fade_out
-                    )
-                )
-                mListContainer!!.startAnimation(
-                    AnimationUtils.loadAnimation(
-                        mContext,
-                        android.R.anim.fade_in
-                    )
-                )
-            } else {
-                mProgressContainer!!.clearAnimation()
-                mListContainer!!.clearAnimation()
-            }
             mProgressContainer!!.visibility = View.GONE
             mListContainer!!.visibility = View.VISIBLE
+            if (animate) {
+                mListContainer!!.startAnimation(
+                    AnimationUtils.loadAnimation(
+                        mContext,
+                        android.R.anim.fade_in
+                    )
+                )
+            }
         } else {
+            mListContainer!!.visibility = View.GONE
+            mProgressContainer!!.visibility = View.VISIBLE
             if (animate) {
                 mProgressContainer!!.startAnimation(
                     AnimationUtils.loadAnimation(
@@ -160,18 +152,7 @@ open class RecyclerListFragment : Fragment() {
                         android.R.anim.fade_in
                     )
                 )
-                mListContainer!!.startAnimation(
-                    AnimationUtils.loadAnimation(
-                        mContext,
-                        android.R.anim.fade_out
-                    )
-                )
-            } else {
-                mProgressContainer!!.clearAnimation()
-                mListContainer!!.clearAnimation()
             }
-            mProgressContainer!!.visibility = View.VISIBLE
-            mListContainer!!.visibility = View.GONE
         }
     }
 

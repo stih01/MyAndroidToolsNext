@@ -19,4 +19,6 @@
     <attr name="matDangerBgColor" format="color" />
     <attr name="matDangerBorderColor" format="color" />
     <attr name="matDangerTextColor" format="color" />
+    <attr name="matProgressDrawable" format="reference" />
+    <attr name="matLogoDrawable" format="reference" />
 </resources>

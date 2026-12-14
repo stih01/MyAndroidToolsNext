@@ -2,6 +2,18 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
+def localProps = new Properties()
+def localPropsFile = rootProject.file("local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { stream -> localProps.load(stream) }
+}
+def releaseStorePath = localProps.getProperty("release.storeFile", "").trim()
+def releaseStorePassword = localProps.getProperty("release.storePassword", "")
+def releaseKeyAlias = localProps.getProperty("release.keyAlias", "")
+def releaseKeyPassword = localProps.getProperty("release.keyPassword", "")
+def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStorePath).exists()
+def web3formsKey = localProps.getProperty("web3forms.accessKey", "").trim().replace('"', '\\"')
+
 android {
     namespace 'myandroidtools.next'
     compileSdk 37
@@ -24,7 +36,7 @@ android {
         // для release остаётся дата yyyyMMddHH. Значение 2100000000 > текущей даты, чтобы debug обновлялся без переустановки.
         def isReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
         versionCode isReleaseBuild ? new Date().format("yyyyMMddHH").toInteger() : 2100000000
-        versionName "1.6.9-r2"
+        versionName "2.0.0"
 
         // Ограничить языки только английским и русским
         resConfigs "en", "ru"
@@ -33,7 +45,9 @@ android {
             abiFilters 'arm64-v8a'
         }
 
-
+        // Ключ Web3Forms берётся из local.properties (web3forms.accessKey).
+        // Если ключ не задан — используется только «Поделиться» и «Скопировать».
+        buildConfigField "String", "WEB3FORMS_ACCESS_KEY", "\"${web3formsKey}\""
     }
 
     lint {
@@ -43,10 +57,12 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(System.getenv("HOME") + "/.android/release.keystore")
-            storePassword "e303c34753123cb957bf45fe40cd74aa"
-            keyAlias "myandroidtoolspro"
-            keyPassword "e303c34753123cb957bf45fe40cd74aa"
+            if (hasReleaseSigning) {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
         }
     }
 
@@ -55,7 +71,9 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.release
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
         }
         debug {
             minifyEnabled false

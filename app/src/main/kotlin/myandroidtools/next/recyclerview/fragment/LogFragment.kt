@@ -515,7 +515,9 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
         // Шум OEM-прошивки (Xiaomi MI-SF surfaceflinger, chatty, FrameEvents)
         // отсекаем до попадания в очередь: исключаем петлю рендеринга.
         if (tag in NOISE_TAGS) return null
-        if (message.contains("MiSurfaceFlingerImpl")) return null
+        if (message.contains("MiSurfaceFlingerImpl") ||
+            message.contains("MiSurfaceFlingerStub")
+        ) return null
 
         val shortTime = fullTime.substringAfter(' ', fullTime)
         return LogEntry(

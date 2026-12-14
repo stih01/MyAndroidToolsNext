@@ -44,6 +44,26 @@
     <color name="obsidian_dark_danger_bg">#331922</color>
     <color name="obsidian_dark_danger_border">#68283B</color>
 
+    <!-- Obsidian Blue Accent Palette (Classic Material Blue) -->
+    <color name="obsidian_blue_light_accent">#2196F3</color>
+    <color name="obsidian_blue_light_accent_dark">#1976D2</color>
+    <color name="obsidian_blue_light_tint_bg">#E3F2FD</color>
+    <color name="obsidian_blue_light_tint_border">#90CAF9</color>
+    <color name="obsidian_blue_light_tint_text">#1565C0</color>
+    <color name="obsidian_blue_light_header_grad_start">#E3F2FD</color>
+    <color name="obsidian_blue_light_header_grad_center">#F2F9FE</color>
+    <color name="obsidian_blue_light_header_grad_end">#FFFFFF</color>
+
+    <color name="obsidian_blue_dark_accent">#42A5F5</color>
+    <color name="obsidian_blue_dark_accent_dark">#2196F3</color>
+    <color name="obsidian_blue_dark_tint_bg">#122A42</color>
+    <color name="obsidian_blue_dark_tint_border">#1E4976</color>
+    <color name="obsidian_blue_dark_tint_text">#64B5F6</color>
+    <color name="obsidian_blue_dark_header_grad_start">#102E4A</color>
+    <color name="obsidian_blue_dark_header_grad_center">#172536</color>
+    <color name="obsidian_blue_dark_header_grad_end">#1F2630</color>
+    <color name="obsidian_blue_dark_on_accent">#08192C</color>
+
 
     <!-- Logcat level badges (Obsidian Mint) -->
     <color name="log_badge_verbose_bg_light">#F1F5F9</color>

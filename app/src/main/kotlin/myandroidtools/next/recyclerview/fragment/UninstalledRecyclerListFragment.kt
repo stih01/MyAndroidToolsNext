@@ -325,14 +325,34 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
                 val position = bindingAdapterPosition
                 if (position == RecyclerView.NO_POSITION) return@setOnClickListener
                 val entry = mAdapter!!.getItem(position)
-                val message = if (!entry.label.isNullOrBlank() && entry.label != entry.packageName) {
-                    "${entry.label}\n${entry.packageName}"
+                val dialogView = LayoutInflater.from(requireContext())
+                    .inflate(R.layout.dialog_restore_app, null)
+                val iconView = dialogView.findViewById<ImageView>(R.id.app_icon)
+                val labelView = dialogView.findViewById<TextView>(R.id.app_label)
+                val packageView = dialogView.findViewById<TextView>(R.id.app_package)
+                val cachedDrawable = icon.drawable
+                if (cachedDrawable != null) {
+                    iconView.setImageDrawable(cachedDrawable)
                 } else {
-                    entry.packageName.orEmpty()
+                    mIconLoader.load(
+                        mContext,
+                        entry.packageName,
+                        iconView,
+                        PackageManager.MATCH_UNINSTALLED_PACKAGES
+                    )
+                }
+                val hasDistinctLabel =
+                    !entry.label.isNullOrBlank() && entry.label != entry.packageName
+                if (hasDistinctLabel) {
+                    labelView.text = entry.label
+                    packageView.text = entry.packageName.orEmpty()
+                } else {
+                    labelView.visibility = View.GONE
+                    packageView.text = entry.packageName.orEmpty()
                 }
                 AlertDialog.Builder(requireContext())
                     .setTitle(R.string.uninstall_restore_confirm_title)
-                    .setMessage(message)
+                    .setView(dialogView)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.uninstall_restore_action) { _, _ ->
                         restoreAppEntry(entry, position)

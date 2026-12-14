@@ -21,11 +21,11 @@ import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.Toolbar
-import androidx.core.content.ContextCompat
 import androidx.core.view.MenuProvider
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.ToolbarStyleHelper
 import myandroidtools.next.helper.Utils
 import kotlinx.coroutines.CancellationException
@@ -114,7 +114,7 @@ class ViewManifestActivity2 : BaseActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         isDarkTheme = Utils.isSystemNightMode(this)
-        setTheme(if (isDarkTheme) R.style.AppBaseThemeDark else R.style.AppBaseTheme)
+        setTheme(ThemeHelper.getBaseThemeRes(isDarkTheme))
 
         super.onCreate(savedInstanceState)
 
@@ -124,12 +124,7 @@ class ViewManifestActivity2 : BaseActivity() {
         mWebView = findViewById(R.id.webview)
         mProgressBar = findViewById(R.id.progress_bar)
 
-        if (isDarkTheme) {
-            mProgressBar?.indeterminateDrawable = ContextCompat.getDrawable(
-                this,
-                R.drawable.progress_dark
-            )
-        }
+        ThemeHelper.applyProgressDrawable(mProgressBar, isDarkTheme)
 
         val toolbar = findViewById<Toolbar?>(R.id.toolbar)
         setSupportActionBar(toolbar)
@@ -216,7 +211,11 @@ class ViewManifestActivity2 : BaseActivity() {
         val bg = if (dark) "#161B22" else "#FFFFFF"
         val stripeBg = if (dark) "#1F2630" else "#F8FAFC"
         val lineNumColor = if (dark) "#64748B" else "#94A3B8"
-        val tagColor = if (dark) "#2DD4BF" else "#0F766E"
+        val tagColor = if (ThemeHelper.isBlueAccent()) {
+            if (dark) "#42A5F5" else "#1976D2"
+        } else {
+            if (dark) "#2DD4BF" else "#0F766E"
+        }
         val attrNameColor = if (dark) "#E6EDF3" else "#0F172A"
         val attrValColor = if (dark) "#FBBF24" else "#B45309"
         val punctColor = if (dark) "#9CA7B8" else "#64748B"
