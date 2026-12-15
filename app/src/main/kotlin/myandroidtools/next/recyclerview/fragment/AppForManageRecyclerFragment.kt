@@ -118,35 +118,34 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     private fun loadAppsFromDb(): MutableList<LocalAppEntry?> {
         val db = getInstance(mContext?.applicationContext).readableDatabase
         db.transaction {
-            try {
-                val sp = PreferenceManager.getDefaultSharedPreferences(mContext!!)
-                val sortType = sp.getInt("sort_app", 1)
-                val result: MutableList<LocalAppEntry?> = ArrayList()
+            val sp = PreferenceManager.getDefaultSharedPreferences(mContext!!)
+            val sortType = sp.getInt("sort_app", 1)
+            val result: MutableList<LocalAppEntry?> = ArrayList()
 
-                val query = StringBuilder()
-                if (sortType == 0) {
-                    query.append("SELECT a.appName,a.packageName,a.time from app_manage as a WHERE a.enabled=")
-                        .append(if (isDisabled) "0" else "1")
-                        .append(" AND a.packageName not in (SELECT b.packageName FROM uninstalled as b) ORDER BY appName asc")
-                } else if (sortType == 2) {
-                    query.append("SELECT a.appName,a.packageName,a.time from app_manage AS a LEFT JOIN app_history AS b ON a.packageName=b.packageName ")
-                        .append(" WHERE a.packageName not in (SELECT c.packageName FROM uninstalled as c) AND ")
-                    if (isDisabled) {
-                        query.append("a.enabled=0 ORDER BY COALESCE(b.d_time,b.e_time,a.time) DESC,a.time DESC")
-                    } else {
-                        query.append("a.enabled=1 ORDER BY COALESCE(b.e_time,b.d_time,a.time) DESC,a.time DESC")
-                    }
+            val query = StringBuilder()
+            if (sortType == 0) {
+                query.append("SELECT a.appName,a.packageName,a.time from app_manage as a WHERE a.enabled=")
+                    .append(if (isDisabled) "0" else "1")
+                    .append(" AND a.packageName not in (SELECT b.packageName FROM uninstalled as b) ORDER BY appName asc")
+            } else if (sortType == 2) {
+                query.append("SELECT a.appName,a.packageName,a.time from app_manage AS a LEFT JOIN app_history AS b ON a.packageName=b.packageName ")
+                    .append(" WHERE a.packageName not in (SELECT c.packageName FROM uninstalled as c) AND ")
+                if (isDisabled) {
+                    query.append("a.enabled=0 ORDER BY COALESCE(b.d_time,b.e_time,a.time) DESC,a.time DESC")
                 } else {
-                    query.append("SELECT a.appName,a.packageName,a.time from app_manage a ")
-                        .append(" WHERE a.packageName not in (SELECT c.packageName FROM uninstalled as c) AND ")
-                    if (isDisabled) {
-                        query.append("a.enabled=0 ORDER BY a.time DESC")
-                    } else {
-                        query.append("a.enabled=1 ORDER BY a.time DESC")
-                    }
+                    query.append("a.enabled=1 ORDER BY COALESCE(b.e_time,b.d_time,a.time) DESC,a.time DESC")
                 }
+            } else {
+                query.append("SELECT a.appName,a.packageName,a.time from app_manage a ")
+                    .append(" WHERE a.packageName not in (SELECT c.packageName FROM uninstalled as c) AND ")
+                if (isDisabled) {
+                    query.append("a.enabled=0 ORDER BY a.time DESC")
+                } else {
+                    query.append("a.enabled=1 ORDER BY a.time DESC")
+                }
+            }
 
-                val c = rawQuery(query.toString(), null)
+            rawQuery(query.toString(), null).use { c ->
                 val nameIndex = c.getColumnIndex("appName")
                 val pkgIndex = c.getColumnIndex("packageName")
                 val timeIndex = c.getColumnIndex("time")
@@ -157,10 +156,8 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
                     entry.time = c.getLong(timeIndex)
                     result.add(entry)
                 }
-                c.close()
-                return result
-            } finally {
             }
+            return result
         }
     }
 

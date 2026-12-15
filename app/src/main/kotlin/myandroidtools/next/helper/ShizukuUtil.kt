@@ -2,12 +2,15 @@ package myandroidtools.next.helper
 
 import android.content.pm.PackageManager
 import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuProvider
 import java.io.BufferedReader
+import java.io.InputStream
 import java.io.InputStreamReader
+import kotlin.concurrent.thread
 
 object ShizukuUtil {
     private const val TAG = "ShizukuUtil"
@@ -41,6 +44,17 @@ object ShizukuUtil {
         ) as Process
     }
 
+    private fun readLines(stream: InputStream): MutableList<String> {
+        val lines: MutableList<String> = ArrayList()
+        BufferedReader(InputStreamReader(stream)).use { reader ->
+            while (true) {
+                val line = reader.readLine() ?: break
+                lines.add(line)
+            }
+        }
+        return lines
+    }
+
     /**
      * Выполняет команду через Shizuku и возвращает объединённый вывод
      * (stdout + stderr).
@@ -53,25 +67,10 @@ object ShizukuUtil {
      */
     @JvmStatic
     fun runShizukuCommandForAllResult(cmd: String?): MutableList<String?>? {
-        val result: MutableList<String?> = ArrayList()
-        try {
-            val process = newShizukuProcess(cmd!!)
-            var line: String?
-            BufferedReader(InputStreamReader(process.inputStream)).use { stdout ->
-                while ((stdout.readLine().also { line = it }) != null) {
-                    result.add(line)
-                }
-            }
-            BufferedReader(InputStreamReader(process.errorStream)).use { stderr ->
-                while ((stderr.readLine().also { line = it }) != null) {
-                    result.add(line)
-                }
-            }
-            process.waitFor()
-        } catch (e: Exception) {
-            Log.e(TAG, "Shizuku command error", e)
-            return null
-        }
+        val full = runShizukuCommandForFullResult(cmd) ?: return null
+        val result: MutableList<String?> = ArrayList(full.out.size + full.err.size)
+        result.addAll(full.out)
+        result.addAll(full.err)
         return result
     }
 
@@ -92,25 +91,34 @@ object ShizukuUtil {
      */
     @JvmStatic
     fun runShizukuCommandForFullResult(cmd: String?): ShizukuResult? {
+        if (cmd == null) return null
+        var process: Process? = null
         return try {
-            val process = newShizukuProcess(cmd!!)
-            val out: MutableList<String> = ArrayList()
-            BufferedReader(InputStreamReader(process.inputStream)).use { stdout ->
-                while (true) {
-                    val l = stdout.readLine() ?: break
-                    out.add(l)
+            val proc = newShizukuProcess(cmd)
+            process = proc
+            var errLines: MutableList<String> = ArrayList()
+            var errFailure: Exception? = null
+            // Читаем stderr в отдельном потоке параллельно с stdout,
+            // чтобы переполнение буфера одного из потоков не вызывало deadlock.
+            val errThread = thread(start = true, name = "shizuku-stderr") {
+                try {
+                    errLines = readLines(proc.errorStream)
+                } catch (e: Exception) {
+                    errFailure = e
                 }
             }
-            val err: MutableList<String> = ArrayList()
-            BufferedReader(InputStreamReader(process.errorStream)).use { stderr ->
-                while (true) {
-                    val l = stderr.readLine() ?: break
-                    err.add(l)
-                }
-            }
-            val exitCode = process.waitFor()
-            ShizukuResult(exitCode, out, err)
+            val outLines = readLines(proc.inputStream)
+            errThread.join()
+            errFailure?.let { throw it }
+            val exitCode = proc.waitFor()
+            ShizukuResult(exitCode, outLines, errLines)
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            process?.destroy()
+            Log.e(TAG, "Shizuku command interrupted", e)
+            null
         } catch (e: Exception) {
+            process?.destroy()
             Log.e(TAG, "Shizuku command error", e)
             null
         }
@@ -130,6 +138,8 @@ object ShizukuUtil {
                     isAuthorized =
                         Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "Shizuku check error", e)
             }
@@ -155,6 +165,8 @@ object ShizukuUtil {
                 installed = true
             } catch (_: PackageManager.NameNotFoundException) {
                 // Shizuku Manager не установлен.
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "Shizuku installed check error", e)
             }

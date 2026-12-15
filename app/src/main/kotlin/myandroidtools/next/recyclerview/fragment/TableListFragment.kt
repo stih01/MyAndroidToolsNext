@@ -21,11 +21,11 @@ import android.widget.Toast
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.recyclerview.toolbar.SearchWithToolbarRecyclerFragment
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -107,11 +107,17 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
         val tempWalPath = context?.let { Utils.getTempDBWalPath(it) }
         super.onDestroy()
         if (tempPath != null || tempWalPath != null) {
-            CoroutineScope(Dispatchers.IO).launch {
-                if (tempWalPath != null) Utils.deleteFile(File(tempWalPath))
-                if (tempPath != null) {
-                    Utils.deleteFile(File(tempPath))
-                    Utils.deleteFile(File("$tempPath-shm"))
+            MatApp.appScope.launch(Dispatchers.IO) {
+                try {
+                    if (tempWalPath != null) Utils.deleteFile(File(tempWalPath))
+                    if (tempPath != null) {
+                        Utils.deleteFile(File(tempPath))
+                        Utils.deleteFile(File("$tempPath-shm"))
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to delete temp DB files", e)
                 }
             }
         }

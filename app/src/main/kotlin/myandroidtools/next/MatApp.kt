@@ -14,6 +14,9 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
 import androidx.preference.PreferenceManager
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import myandroidtools.next.helper.CrashReportHelper
 import myandroidtools.next.helper.LanguageUtils
 import myandroidtools.next.helper.ThemeHelper
@@ -157,5 +160,8 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // Общий in-memory экземпляр дефолтных префов; инициализируется в onCreate
         // раньше любого обращения к нему из Activity/Service/Fragment.
         lateinit var defaultPrefs: SharedPreferences
+
+        // Процессный scope для фоновой очистки/коротких задач вне жизненного цикла экрана.
+        val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     }
 }

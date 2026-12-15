@@ -7,7 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import myandroidtools.next.model.ComponentEntry
 
 class DBHelper private constructor(context: Context?) :
-    SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+    SQLiteOpenHelper(context?.applicationContext ?: context, DB_NAME, null, DB_VERSION) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS apps (_id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -68,7 +68,7 @@ class DBHelper private constructor(context: Context?) :
         @Synchronized
         fun getInstance(context: Context?): DBHelper {
             if (instance == null) {
-                instance = DBHelper(context)
+                instance = DBHelper(context?.applicationContext ?: context)
             }
             return instance!!
         }
