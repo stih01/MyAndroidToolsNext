@@ -13,6 +13,7 @@ def releaseKeyAlias = localProps.getProperty("release.keyAlias", "")
 def releaseKeyPassword = localProps.getProperty("release.keyPassword", "")
 def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStorePath).exists()
 def web3formsKey = localProps.getProperty("web3forms.accessKey", "").trim().replace('"', '\\"')
+def updateManifestUrl = localProps.getProperty("update.manifestUrl", "").trim().replace('"', '\\"')
 
 android {
     namespace 'myandroidtools.next'
@@ -48,6 +49,10 @@ android {
         // Ключ Web3Forms берётся из local.properties (web3forms.accessKey).
         // Если ключ не задан — используется только «Поделиться» и «Скопировать».
         buildConfigField "String", "WEB3FORMS_ACCESS_KEY", "\"${web3formsKey}\""
+
+        // URL JSON-манифеста обновлений берётся из local.properties (update.manifestUrl).
+        // Если не задан — проверка обновлений отключена.
+        buildConfigField "String", "UPDATE_MANIFEST_URL", "\"${updateManifestUrl}\""
     }
 
     lint {

@@ -22,7 +22,9 @@ import kotlinx.coroutines.launch
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.helper.CrashReportHelper
+import myandroidtools.next.helper.CrashReportHelper.FeedbackInvalidReason
 import myandroidtools.next.helper.CrashReportHelper.ReportType
+import myandroidtools.next.helper.CrashReportHelper.SubmitLimitStatus
 
 /**
  * Единый диалог-конструктор для отправки отчёта об автоматическом сбое ([ReportType.CRASH])
@@ -282,23 +284,36 @@ class ReportDialogFragment : DialogFragment() {
         if (mode == ReportType.CRASH) {
             return crashReportText
         }
-        val userText = feedbackInput?.text?.toString()?.trim().orEmpty()
-        if (requireInputValidation && userText.length < MIN_FEEDBACK_LENGTH) {
-            validationErrorView?.text =
-                getString(R.string.feedback_validation_too_short, MIN_FEEDBACK_LENGTH)
-            validationErrorView?.visibility = View.VISIBLE
-            feedbackInput?.requestFocus()
-            return null
+        val rawUserText = feedbackInput?.text?.toString().orEmpty()
+        if (requireInputValidation) {
+            val invalidReason = CrashReportHelper.validateFeedbackInput(rawUserText)
+            if (invalidReason != null) {
+                validationErrorView?.text = when (invalidReason) {
+                    FeedbackInvalidReason.TOO_SHORT -> getString(
+                        R.string.feedback_validation_too_short,
+                        CrashReportHelper.MIN_FEEDBACK_LENGTH
+                    )
+                    FeedbackInvalidReason.MEANINGLESS -> getString(
+                        R.string.feedback_validation_meaningless
+                    )
+                }
+                validationErrorView?.visibility = View.VISIBLE
+                feedbackInput?.requestFocus()
+                return null
+            }
         }
+        val cleanPreview = CrashReportHelper.sanitizeUserInput(rawUserText)
         val attachDiag = diagnosticsCheckbox?.isChecked ?: includeDiagnostics
         val diag = if (attachDiag) diagnosticsText else null
-        if (userText.isEmpty() && diag.isNullOrBlank()) {
-            validationErrorView?.text =
-                getString(R.string.feedback_validation_too_short, MIN_FEEDBACK_LENGTH)
+        if (cleanPreview.isEmpty() && diag.isNullOrBlank()) {
+            validationErrorView?.text = getString(
+                R.string.feedback_validation_too_short,
+                CrashReportHelper.MIN_FEEDBACK_LENGTH
+            )
             validationErrorView?.visibility = View.VISIBLE
             return null
         }
-        return CrashReportHelper.composeFeedbackReport(userText, diag)
+        return CrashReportHelper.composeFeedbackReport(rawUserText, diag)
     }
 
     private fun handleCopyClick() {
@@ -341,11 +356,25 @@ class ReportDialogFragment : DialogFragment() {
         }
 
         val ctx = context ?: return
-        if (mode == ReportType.FEEDBACK) {
-            val cooldownSec = CrashReportHelper.getFeedbackCooldownRemainingSec(ctx)
-            if (cooldownSec > 0) {
-                validationErrorView?.text = getString(R.string.feedback_cooldown_wait, cooldownSec)
-                validationErrorView?.visibility = View.VISIBLE
+        when (val limitStatus = CrashReportHelper.getSubmitLimitStatus(ctx, mode)) {
+            SubmitLimitStatus.Allowed -> Unit
+            is SubmitLimitStatus.Cooldown -> {
+                val msg = if (limitStatus.remainingSec >= 60) {
+                    val mins = (limitStatus.remainingSec + 59) / 60
+                    getString(R.string.feedback_cooldown_wait_min, mins)
+                } else {
+                    getString(R.string.feedback_cooldown_wait, limitStatus.remainingSec)
+                }
+                showLimitWarning(msg)
+                return
+            }
+            SubmitLimitStatus.DailyLimitReached -> {
+                showLimitWarning(
+                    getString(
+                        R.string.feedback_daily_limit_reached,
+                        CrashReportHelper.MAX_FEEDBACK_PER_DAY
+                    )
+                )
                 return
             }
         }
@@ -381,10 +410,9 @@ class ReportDialogFragment : DialogFragment() {
 
                 val result = CrashReportHelper.sendToRemote(finalReport, mode)
                 if (result.isSuccess) {
+                    CrashReportHelper.markReportSent(appCtx, mode)
                     if (mode == ReportType.CRASH) {
                         CrashReportHelper.clearPendingCrash(appCtx)
-                    } else {
-                        CrashReportHelper.markFeedbackSent(appCtx)
                     }
                     if (isAdded) {
                         val toastRes = if (mode == ReportType.CRASH) {
@@ -417,6 +445,16 @@ class ReportDialogFragment : DialogFragment() {
         }
     }
 
+    private fun showLimitWarning(message: String) {
+        if (mode == ReportType.FEEDBACK) {
+            validationErrorView?.text = message
+            validationErrorView?.visibility = View.VISIBLE
+        } else {
+            errorTextView?.text = message
+            errorBanner?.visibility = View.VISIBLE
+        }
+    }
+
     companion object {
         private const val TAG = "ReportDialogFragment"
         private const val ARG_MODE = "mode"
@@ -428,8 +466,6 @@ class ReportDialogFragment : DialogFragment() {
         private const val STATE_PREVIEW_EXPANDED = "state_preview_expanded"
         private const val STATE_INCLUDE_DIAGNOSTICS = "state_include_diagnostics"
         private const val STATE_HAS_SEND_ERROR = "state_has_send_error"
-
-        private const val MIN_FEEDBACK_LENGTH = 8
 
         fun newCrashInstance(reportText: String): ReportDialogFragment {
             return ReportDialogFragment().apply {

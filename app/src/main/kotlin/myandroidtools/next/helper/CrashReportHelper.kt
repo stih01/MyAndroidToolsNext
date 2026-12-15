@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.TrafficStats
 import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.FileProvider
 import com.topjohnwu.superuser.Shell
@@ -36,6 +37,17 @@ object CrashReportHelper {
         FEEDBACK
     }
 
+    enum class FeedbackInvalidReason {
+        TOO_SHORT,
+        MEANINGLESS
+    }
+
+    sealed interface SubmitLimitStatus {
+        data object Allowed : SubmitLimitStatus
+        data class Cooldown(val remainingSec: Int) : SubmitLimitStatus
+        data object DailyLimitReached : SubmitLimitStatus
+    }
+
     private const val TAG = "CrashReportHelper"
     private const val CRASH_DIR = "crashes"
     private const val PENDING_CRASH_FILE = "pending_crash.txt"
@@ -46,27 +58,197 @@ object CrashReportHelper {
     private const val WEB3FORMS_URL = "https://api.web3forms.com/submit"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 25_000
+
     private const val PREF_LAST_FEEDBACK_SENT_MS = "last_feedback_sent_ms"
-    private const val FEEDBACK_COOLDOWN_MS = 60_000L
+    private const val PREF_LAST_FEEDBACK_UPTIME_MS = "last_feedback_uptime_ms"
+    private const val PREF_FEEDBACK_DAY = "feedback_sent_day"
+    private const val PREF_FEEDBACK_DAY_COUNT = "feedback_sent_day_count"
+    private const val PREF_LAST_CRASH_SENT_MS = "last_crash_sent_ms"
+    private const val PREF_LAST_CRASH_UPTIME_MS = "last_crash_uptime_ms"
+
+    private const val FEEDBACK_COOLDOWN_STEP1_MS = 60_000L
+    private const val FEEDBACK_COOLDOWN_STEP2_MS = 300_000L
+    private const val CRASH_COOLDOWN_MS = 60_000L
+    const val MAX_FEEDBACK_PER_DAY = 3
+    const val MIN_FEEDBACK_LENGTH = 8
+    private const val MIN_FEEDBACK_ALNUM = 4
+    private const val MIN_FEEDBACK_UNIQUE_CHARS = 3
+
     private const val MAX_LAST_CRASH_CHARS = 8_000
+    private const val MAX_REMOTE_REPORT_CHARS = 20_000
+    private const val DIAGNOSTICS_MARKER = "--- Diagnostics ---"
+    private const val LAST_CRASH_MARKER = "--- Last crash ---"
+    private val MULTIPLE_NEWLINES_REGEX = Regex("\n{3,}")
+    private val FAKE_SECTION_REGEX = Regex("(?im)^\\s*-{2,}\\s*(diagnostics|last crash)\\s*-{2,}\\s*$")
 
     @Volatile
     var lastScreenName: String? = null
 
     fun isRemoteSubmitEnabled(): Boolean = BuildConfig.WEB3FORMS_ACCESS_KEY.isNotBlank()
 
-    fun getFeedbackCooldownRemainingSec(context: Context): Int {
-        val lastSent = MatApp.getPrefs(context).getLong(PREF_LAST_FEEDBACK_SENT_MS, 0L)
-        if (lastSent <= 0L) return 0
-        val elapsed = System.currentTimeMillis() - lastSent
-        if (elapsed < 0L || elapsed >= FEEDBACK_COOLDOWN_MS) return 0
-        return ((FEEDBACK_COOLDOWN_MS - elapsed + 999L) / 1000L).toInt()
+    /**
+     * Проверяет локальные антиспам-ограничения (нарастающий кулдаун и суточный лимит для FEEDBACK,
+     * короткий таймаут для CRASH) с защитой от сдвига системных часов через [SystemClock.elapsedRealtime].
+     */
+    fun getSubmitLimitStatus(context: Context, reportType: ReportType): SubmitLimitStatus {
+        val prefs = MatApp.getPrefs(context)
+        val nowWall = System.currentTimeMillis()
+        val nowUptime = SystemClock.elapsedRealtime()
+
+        if (reportType == ReportType.CRASH) {
+            val lastWall = prefs.getLong(PREF_LAST_CRASH_SENT_MS, 0L)
+            val lastUptime = prefs.getLong(PREF_LAST_CRASH_UPTIME_MS, 0L)
+            val remaining = computeRemainingCooldownSec(
+                nowWall, nowUptime, lastWall, lastUptime, CRASH_COOLDOWN_MS
+            )
+            return if (remaining > 0) SubmitLimitStatus.Cooldown(remaining) else SubmitLimitStatus.Allowed
+        }
+
+        val today = currentDayInt(nowWall)
+        val storedDay = prefs.getInt(PREF_FEEDBACK_DAY, 0)
+        val storedCount = prefs.getInt(PREF_FEEDBACK_DAY_COUNT, 0)
+        val lastWall = prefs.getLong(PREF_LAST_FEEDBACK_SENT_MS, 0L)
+        val lastUptime = prefs.getLong(PREF_LAST_FEEDBACK_UPTIME_MS, 0L)
+
+        if (storedDay > 0 && today <= storedDay) {
+            if (storedCount >= MAX_FEEDBACK_PER_DAY) {
+                return SubmitLimitStatus.DailyLimitReached
+            }
+            val requiredMs = when {
+                storedCount <= 0 -> 0L
+                storedCount == 1 -> FEEDBACK_COOLDOWN_STEP1_MS
+                else -> FEEDBACK_COOLDOWN_STEP2_MS
+            }
+            val remaining = computeRemainingCooldownSec(
+                nowWall, nowUptime, lastWall, lastUptime, requiredMs
+            )
+            if (remaining > 0) {
+                return SubmitLimitStatus.Cooldown(remaining)
+            }
+        } else if (lastWall > 0L) {
+            // На смене суток сохраняем минимальную 60-секундную паузу от прошлой отправки.
+            val remaining = computeRemainingCooldownSec(
+                nowWall, nowUptime, lastWall, lastUptime, FEEDBACK_COOLDOWN_STEP1_MS
+            )
+            if (remaining > 0) {
+                return SubmitLimitStatus.Cooldown(remaining)
+            }
+        }
+        return SubmitLimitStatus.Allowed
     }
 
-    fun markFeedbackSent(context: Context) {
-        MatApp.getPrefs(context).edit()
-            .putLong(PREF_LAST_FEEDBACK_SENT_MS, System.currentTimeMillis())
+    /**
+     * Фиксирует успешную отправку отчёта для расчёта кулдауна и суточного счётчика.
+     */
+    fun markReportSent(context: Context, reportType: ReportType) {
+        val prefs = MatApp.getPrefs(context)
+        val nowWall = System.currentTimeMillis()
+        val nowUptime = SystemClock.elapsedRealtime()
+
+        if (reportType == ReportType.CRASH) {
+            prefs.edit()
+                .putLong(PREF_LAST_CRASH_SENT_MS, nowWall)
+                .putLong(PREF_LAST_CRASH_UPTIME_MS, nowUptime)
+                .apply()
+            return
+        }
+
+        val today = currentDayInt(nowWall)
+        val storedDay = prefs.getInt(PREF_FEEDBACK_DAY, 0)
+        val storedCount = prefs.getInt(PREF_FEEDBACK_DAY_COUNT, 0)
+        val newDay = if (storedDay > today) storedDay else today
+        val newCount = if (storedDay > 0 && today <= storedDay) storedCount + 1 else 1
+
+        prefs.edit()
+            .putInt(PREF_FEEDBACK_DAY, newDay)
+            .putInt(PREF_FEEDBACK_DAY_COUNT, newCount)
+            .putLong(PREF_LAST_FEEDBACK_SENT_MS, nowWall)
+            .putLong(PREF_LAST_FEEDBACK_UPTIME_MS, nowUptime)
             .apply()
+    }
+
+    /**
+     * Очищает пользовательский ввод от опасных/невидимых управляющих символов, сжимает лишние
+     * пустые строки и нейтрализует подделку служебных заголовков отчёта.
+     */
+    fun sanitizeUserInput(raw: String): String {
+        val clean = stripForbiddenControls(raw)
+            .replace("\r\n", "\n")
+            .replace('\r', '\n')
+            .trim()
+        val collapsed = MULTIPLE_NEWLINES_REGEX.replace(clean, "\n\n")
+        return FAKE_SECTION_REGEX.replace(collapsed) { match ->
+            "[${match.groupValues[1]}]"
+        }
+    }
+
+    /**
+     * Проверяет длину и осмысленность сообщения пользователя. Возвращает `null`, если ввод корректен.
+     */
+    fun validateFeedbackInput(raw: String): FeedbackInvalidReason? {
+        val clean = sanitizeUserInput(raw)
+        if (clean.length < MIN_FEEDBACK_LENGTH) {
+            return FeedbackInvalidReason.TOO_SHORT
+        }
+        var alnumCount = 0
+        val uniqueChars = HashSet<Char>()
+        for (ch in clean) {
+            if (ch.isLetterOrDigit()) {
+                alnumCount++
+            }
+            if (!ch.isWhitespace()) {
+                uniqueChars.add(ch)
+            }
+        }
+        if (alnumCount < MIN_FEEDBACK_ALNUM || uniqueChars.size < MIN_FEEDBACK_UNIQUE_CHARS) {
+            return FeedbackInvalidReason.MEANINGLESS
+        }
+        return null
+    }
+
+    private fun computeRemainingCooldownSec(
+        nowWall: Long,
+        nowUptime: Long,
+        lastWall: Long,
+        lastUptime: Long,
+        requiredMs: Long
+    ): Int {
+        if (requiredMs <= 0L || lastWall <= 0L) return 0
+        val wallElapsed = nowWall - lastWall
+        val uptimeValid = lastUptime > 0L && nowUptime >= lastUptime
+        val uptimeElapsed = if (uptimeValid) nowUptime - lastUptime else -1L
+        val effectiveElapsed = when {
+            wallElapsed >= 0L && uptimeValid -> minOf(wallElapsed, uptimeElapsed)
+            wallElapsed >= 0L -> wallElapsed
+            uptimeValid -> uptimeElapsed
+            else -> 0L
+        }
+        if (effectiveElapsed >= requiredMs) return 0
+        return ((requiredMs - effectiveElapsed + 999L) / 1000L).toInt()
+    }
+
+    private fun currentDayInt(nowWall: Long): Int =
+        SimpleDateFormat("yyyyMMdd", Locale.US).format(Date(nowWall)).toInt()
+
+    private fun stripForbiddenControls(text: String): String {
+        return buildString(text.length) {
+            for (ch in text) {
+                val code = ch.code
+                val forbidden = when {
+                    code < 0x20 -> ch != '\n' && ch != '\t' && ch != '\r'
+                    code in 0x7F..0x9F -> true
+                    code == 0x200B || code == 0x200C || code == 0x200E || code == 0x200F -> true
+                    code in 0x202A..0x202E -> true
+                    code in 0x2060..0x2064 -> true
+                    code in 0x2066..0x2069 -> true
+                    code == 0xFEFF -> true
+                    else -> false
+                }
+                if (!forbidden) {
+                    append(ch)
+                }
+            }
+        }
     }
 
     /**
@@ -141,7 +323,7 @@ object CrashReportHelper {
             appendLine("Theme: ${if (nightMode) "dark" else "light"} ($accent), Locale: $localeTag")
             if (!lastCrash.isNullOrBlank()) {
                 appendLine()
-                appendLine("--- Last crash ---")
+                appendLine(LAST_CRASH_MARKER)
                 val trimmed = if (lastCrash.length > MAX_LAST_CRASH_CHARS) {
                     lastCrash.take(MAX_LAST_CRASH_CHARS) + "\n… [truncated]"
                 } else {
@@ -153,14 +335,14 @@ object CrashReportHelper {
     }
 
     fun composeFeedbackReport(userMessage: String, diagnostics: String?): String {
-        val cleanMessage = userMessage.trim()
+        val cleanMessage = sanitizeUserInput(userMessage)
         if (diagnostics.isNullOrBlank()) {
             return cleanMessage
         }
         return buildString {
             appendLine(cleanMessage)
             appendLine()
-            appendLine("--- Diagnostics ---")
+            appendLine(DIAGNOSTICS_MARKER)
             append(diagnostics.trimEnd())
         }
     }
@@ -189,6 +371,12 @@ object CrashReportHelper {
         var conn: HttpURLConnection? = null
         TrafficStats.setThreadStatsTag(0xC8A5)
         try {
+            val sanitizedPayload = stripForbiddenControls(reportText)
+            val boundedReport = if (sanitizedPayload.length > MAX_REMOTE_REPORT_CHARS) {
+                sanitizedPayload.take(MAX_REMOTE_REPORT_CHARS) + "\n… [truncated]"
+            } else {
+                sanitizedPayload
+            }
             val payload = JSONObject().apply {
                 put("access_key", accessKey)
                 put("subject", "$subjectPrefix v${BuildConfig.VERSION_NAME}")
@@ -196,7 +384,7 @@ object CrashReportHelper {
                 put("report_type", typeLabel)
                 put("app_version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                 put("device", "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                put("report", reportText)
+                put("report", boundedReport)
             }.toString()
 
             conn = (URL(WEB3FORMS_URL).openConnection() as HttpURLConnection).apply {

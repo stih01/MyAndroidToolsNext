@@ -306,11 +306,27 @@
     <string name="feedback_hide_diagnostics">Hide</string>
     <string name="feedback_loading_diagnostics">Collecting diagnostics…</string>
     <string name="feedback_validation_too_short">Please enter at least %d characters</string>
+    <string name="feedback_validation_meaningless">Please describe the issue more clearly without repeated characters</string>
     <string name="feedback_cooldown_wait">Please wait %d s before sending another report</string>
+    <string name="feedback_cooldown_wait_min">Please wait %d min before sending another report</string>
+    <string name="feedback_daily_limit_reached">Daily report limit reached (%d per day). Please try again tomorrow or copy the report.</string>
     <string name="feedback_sent">Report sent. Thank you!</string>
     <string name="feedback_share_subject">MyAndroidTools bug report v%s</string>
     <string name="feedback_share_chooser">Share bug report</string>
     <string name="report_retry">Retry</string>
+
+    <string name="update_check_button">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_available_title">Version %s available</string>
+    <string name="update_available_message">A new version is available in the 4PDA forum topic.</string>
+    <string name="update_whats_new">What’s new</string>
+    <string name="update_open_4pda">Open 4PDA</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip_version">Skip</string>
+    <string name="update_up_to_date">You are using the latest version</string>
+    <string name="update_check_failed">Failed to check for updates</string>
+    <string name="update_not_configured">Update source URL is not configured yet</string>
+    <string name="update_open_failed">No browser found to open the link</string>
 
     <string name="appearance_category">Appearance</string>
     <string name="theme_accent_label">Accent color</string>

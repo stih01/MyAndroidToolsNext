@@ -32,11 +32,15 @@ import myandroidtools.next.helper.registerStoragePermissionLauncher
 import myandroidtools.next.helper.IfwUtil.copySysIfwToTempDir
 import myandroidtools.next.helper.IfwUtil.copyToIfwDir
 import myandroidtools.next.helper.ShizukuUtil
+import myandroidtools.next.helper.UpdateCheckerHelper
+import myandroidtools.next.helper.UpdateCheckerHelper.UpdateCheckResult
+import myandroidtools.next.helper.UpdateCheckerHelper.UpdateInfo
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.helper.ZipUtil
 import myandroidtools.next.helper.ZipUtil.unzip
 import myandroidtools.next.recyclerview.fragment.CustomProgressDialogFragment
 import myandroidtools.next.recyclerview.fragment.ReportDialogFragment
+import myandroidtools.next.recyclerview.fragment.UpdateDialogFragment
 import myandroidtools.next.recyclerview.toolbar.BaseFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -66,6 +70,8 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
     private var isOnly3rd = false
     private var mContext: Context? = null
     private var restoreBtn: Button? = null
+    private var checkUpdatesBtn: Button? = null
+    private var isCheckingUpdates = false
 
     private val storagePermissionLauncher = registerStoragePermissionLauncher()
 
@@ -130,9 +136,11 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
 
         val backupBtn = rootView.findViewById<Button>(R.id.backup)
         restoreBtn = rootView.findViewById(R.id.restore)
+        checkUpdatesBtn = rootView.findViewById(R.id.check_updates)
 
         backupBtn.setOnClickListener(this)
         restoreBtn!!.setOnClickListener(this)
+        checkUpdatesBtn?.setOnClickListener(this)
         rootView.findViewById<Button>(R.id.report_issue)?.setOnClickListener(this)
 
         // Иконка в шапке: зависит и от системного ночного режима, и от выбранного
@@ -209,6 +217,68 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
             showChooseDialog(false)
         } else if (id == R.id.report_issue) {
             showReportDialog()
+        } else if (id == R.id.check_updates) {
+            checkForUpdatesManually()
+        }
+    }
+
+    private fun checkForUpdatesManually() {
+        val ctx = mContext ?: return
+        if (isCheckingUpdates) return
+        if (!UpdateCheckerHelper.isConfigured()) {
+            Toast.makeText(ctx, R.string.update_not_configured, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        isCheckingUpdates = true
+        checkUpdatesBtn?.isEnabled = false
+        checkUpdatesBtn?.setText(R.string.update_checking)
+
+        val appCtx = ctx.applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val result = UpdateCheckerHelper.checkForUpdate(appCtx, manual = true)
+                if (!isAdded) return@launch
+                when (result) {
+                    is UpdateCheckResult.UpdateAvailable -> showUpdateDialog(result.info)
+                    UpdateCheckResult.UpToDate -> Toast.makeText(
+                        requireContext(),
+                        R.string.update_up_to_date,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    is UpdateCheckResult.Error -> Toast.makeText(
+                        requireContext(),
+                        R.string.update_check_failed,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    UpdateCheckResult.Disabled -> Toast.makeText(
+                        requireContext(),
+                        R.string.update_not_configured,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Manual update check failed", e)
+                if (isAdded) {
+                    Toast.makeText(requireContext(), R.string.update_check_failed, Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                isCheckingUpdates = false
+                checkUpdatesBtn?.isEnabled = true
+                checkUpdatesBtn?.setText(R.string.update_check_button)
+            }
+        }
+    }
+
+    private fun showUpdateDialog(info: UpdateInfo) {
+        val ctx = context ?: return
+        val fm = parentFragmentManager
+        if (!isAdded || fm.isStateSaved) return
+        if (fm.findFragmentByTag(TAG_UPDATE_DIALOG) == null) {
+            val changelog = info.localizedChangelog(ctx)
+            UpdateDialogFragment.newInstance(info, changelog).show(fm, TAG_UPDATE_DIALOG)
         }
     }
 
@@ -537,6 +607,12 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         return false
     }
 
+    override fun onDestroyView() {
+        checkUpdatesBtn = null
+        restoreBtn = null
+        super.onDestroyView()
+    }
+
     override fun onDestroy() {
         super.onDestroy()
         dialog = null
@@ -545,5 +621,6 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
     companion object {
         private const val TAG = "AboutFragment"
         private const val TAG_REPORT_DIALOG = "feedback_report_dialog"
+        private const val TAG_UPDATE_DIALOG = "update_available_dialog"
     }
 }

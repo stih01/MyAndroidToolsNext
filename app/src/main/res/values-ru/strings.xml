@@ -288,11 +288,27 @@
     <string name="feedback_hide_diagnostics">Скрыть</string>
     <string name="feedback_loading_diagnostics">Сбор диагностики…</string>
     <string name="feedback_validation_too_short">Введите минимум %d симв.</string>
+    <string name="feedback_validation_meaningless">Опишите проблему подробнее, без повторяющихся символов</string>
     <string name="feedback_cooldown_wait">Подождите %d с перед повторной отправкой</string>
+    <string name="feedback_cooldown_wait_min">Подождите %d мин перед повторной отправкой</string>
+    <string name="feedback_daily_limit_reached">Достигнут суточный лимит отчётов (%d в день). Попробуйте завтра или скопируйте текст.</string>
     <string name="feedback_sent">Сообщение отправлено. Спасибо!</string>
     <string name="feedback_share_subject">Отчёт о проблеме MyAndroidTools v%s</string>
     <string name="feedback_share_chooser">Поделиться отчётом</string>
     <string name="report_retry">Повторить</string>
+
+    <string name="update_check_button">Проверить обновления</string>
+    <string name="update_checking">Проверка…</string>
+    <string name="update_available_title">Доступна версия %s</string>
+    <string name="update_available_message">На форуме 4PDA доступна новая версия приложения.</string>
+    <string name="update_whats_new">Что нового</string>
+    <string name="update_open_4pda">Открыть 4PDA</string>
+    <string name="update_later">Позже</string>
+    <string name="update_skip_version">Пропустить</string>
+    <string name="update_up_to_date">Установлена последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_not_configured">Источник обновлений ещё не настроен</string>
+    <string name="update_open_failed">Не найден браузер для открытия ссылки</string>
 
     <string name="appearance_category">Оформление</string>
     <string name="theme_accent_label">Цветовой акцент</string>

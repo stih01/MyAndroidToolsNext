@@ -19,10 +19,12 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import myandroidtools.next.helper.CrashReportHelper
 import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.ToolbarStyleHelper
+import myandroidtools.next.helper.UpdateCheckerHelper
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.recyclerview.fragment.AppListForDataFragment
 import myandroidtools.next.recyclerview.fragment.AppManageParentFragment
@@ -32,6 +34,7 @@ import myandroidtools.next.recyclerview.fragment.ProcessFragment
 import myandroidtools.next.recyclerview.fragment.ReceiverParentFragment
 import myandroidtools.next.recyclerview.fragment.ReportDialogFragment
 import myandroidtools.next.recyclerview.fragment.UidFragment
+import myandroidtools.next.recyclerview.fragment.UpdateDialogFragment
 import myandroidtools.next.recyclerview.fragment.about.AboutFragment
 import myandroidtools.next.recyclerview.fragment.current.CurrentFragment
 import myandroidtools.next.navigationview.DrawerMenu
@@ -123,6 +126,7 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
 
         if (savedInstanceState == null) {
             checkPendingCrashReport()
+            checkForAppUpdateSilently()
         }
     }
 
@@ -293,6 +297,30 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         }
     }
 
+    private fun checkForAppUpdateSilently() {
+        if (!UpdateCheckerHelper.isConfigured()) return
+        lifecycleScope.launch {
+            try {
+                val result = UpdateCheckerHelper.checkForUpdate(applicationContext, manual = false)
+                if (result is UpdateCheckerHelper.UpdateCheckResult.UpdateAvailable &&
+                    !isFinishing && !isDestroyed && !supportFragmentManager.isStateSaved
+                ) {
+                    val crashShown = supportFragmentManager.findFragmentByTag(TAG_CRASH_DIALOG) != null
+                    val updateShown = supportFragmentManager.findFragmentByTag(TAG_UPDATE_DIALOG) != null
+                    if (!crashShown && !updateShown) {
+                        val changelog = result.info.localizedChangelog(this@MainActivity)
+                        UpdateDialogFragment.newInstance(result.info, changelog)
+                            .show(supportFragmentManager, TAG_UPDATE_DIALOG)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Silent update check failed", e)
+            }
+        }
+    }
+
     fun addOnBackListener(l: OnBackListener?) {
         onBackListener = l
     }
@@ -309,5 +337,6 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         private const val TAG = "MainActivity"
         private const val NAV_ITEM_ID = "navItemId"
         private const val TAG_CRASH_DIALOG = "crash_report_dialog"
+        private const val TAG_UPDATE_DIALOG = "update_available_dialog"
     }
 }
