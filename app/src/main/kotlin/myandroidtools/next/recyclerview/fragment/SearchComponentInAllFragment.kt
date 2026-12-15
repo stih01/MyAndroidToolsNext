@@ -159,20 +159,30 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
             if (aInfo == null) {
                 continue
             }
-            if (isIfw && (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) > 0) {
+            val isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            if (isIfw && isSystem) {
                 continue
             }
-            val models = Utils.getComponentModels(mContext!!, aInfo.packageName, type)
-            var entry: CnEntry?
+            val models = Utils.getComponentModels(
+                mContext!!,
+                aInfo.packageName,
+                type,
+                aInfo.sourceDir,
+                sort = false
+            )
+            if (models.isEmpty()) {
+                continue
+            }
+            val appLabel = Utils.getAppLabel(pm, aInfo)
             for (model in models) {
                 if (model == null) {
                     continue
                 }
-                entry = CnEntry()
-                entry.isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) > 0
+                val entry = CnEntry()
+                entry.isSystem = isSystem
                 entry.packageName = aInfo.packageName
                 entry.className = model.className
-                entry.label = Utils.getAppLabel(pm, aInfo)
+                entry.label = appLabel
                 if (isIfw) {
                     entry.isIfwed = IfwUtil.isComponentInIfw(
                         entry.packageName!!,
@@ -190,11 +200,7 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         result.sortWith(Comparator { lhs: CnEntry?, rhs: CnEntry? ->
             var result1 = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)
             if (result1 == 0) {
-                val l = lhs.className!!
-                    .substring(lhs.className!!.lastIndexOf(".") + 1)
-                val r = rhs.className!!
-                    .substring(rhs.className!!.lastIndexOf(".") + 1)
-                result1 = l.compareTo(r)
+                result1 = Utils.compareSimpleClassNames(lhs.className!!, rhs.className!!)
             }
             result1
         })

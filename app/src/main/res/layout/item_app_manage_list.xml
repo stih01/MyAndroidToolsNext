@@ -44,7 +44,7 @@
             android:fontFamily="monospace"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12.5sp"
+            android:textSize="13.5sp"
             tools:text="com.android.system" />
     </LinearLayout>
 

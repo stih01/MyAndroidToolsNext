@@ -422,7 +422,8 @@ class FragmentWatchingService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun initActivityUI() {
         mParamsActivity = initParams()
-        mParamsActivity!!.x = sharedPreferences!!.getInt("current_activity_x", 0)
+        val defaultX = resources.displayMetrics.widthPixels
+        mParamsActivity!!.x = sharedPreferences!!.getInt("current_activity_x", defaultX)
         mParamsActivity!!.y = sharedPreferences!!.getInt("current_activity_y", 0)
 
 

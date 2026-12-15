@@ -46,7 +46,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12.5sp"
+            android:textSize="14sp"
             tools:text="56600200 (5.66.2.44246.release)" />
     </LinearLayout>
 

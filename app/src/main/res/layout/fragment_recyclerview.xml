@@ -18,7 +18,7 @@
         android:paddingVertical="7dp"
         android:singleLine="true"
         android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="11.5sp"
+        android:textSize="13sp"
         tools:text="/storage/emulated/0/Download" />
 
     <View

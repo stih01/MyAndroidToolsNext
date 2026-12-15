@@ -26,8 +26,8 @@ import androidx.annotation.ColorInt
 import androidx.core.content.ContextCompat
 import androidx.core.database.sqlite.transaction
 import androidx.core.net.toUri
-import androidx.preference.PreferenceManager
 import myandroidtools.next.BaseActivity
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.helper.DBHelper.Companion.getInstance
 import myandroidtools.next.helper.Utils.runMultiPmDisableCommand
@@ -38,6 +38,7 @@ import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.lang.reflect.Method
 import java.text.Collator
 import java.util.regex.Pattern
 
@@ -57,6 +58,10 @@ object Utils {
     private val SERVICE_RECORD_PATTERN: Pattern = Pattern.compile("\\w+ \\w+ ([\\w.]+)/(\\S+)")
     private val SERVICE_APP_PATTERN: Pattern =
         Pattern.compile(" +app=ProcessRecord\\{\\w+ (\\d+):\\S+")
+
+    private val addAssetPathMethod: Method by lazy {
+        AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+    }
 
     private const val COMMAND_GET_RUNNING_SERVICE_FOR_ALL = "dumpsys activity services"
     private const val COMMAND_GET_RUNNING_SERVICE_FOR_SINGLE = "dumpsys activity services %s"
@@ -270,7 +275,12 @@ object Utils {
         componentType: Int
     ): MutableList<AppEntry?> {
         val isService = componentType == 0
-        val runningServiceInfos = if (isService) getRunningServiceInfos(context, null) else null
+        val runningCounts = if (isService) {
+            buildRunningServiceCounts(getRunningServiceInfos(context, null))
+        } else {
+            emptyMap()
+        }
+        val checkDisabled = componentType != 3 && !isPmByIfw(context)
 
         val pm = context.packageManager
         val aInfos = pm.getInstalledApplications(0)
@@ -288,20 +298,23 @@ object Utils {
                     continue
                 }
                 if (isSystemApp == ((aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)) {
-                    val models = getComponentModels(context, aInfo.packageName, componentType)
+                    val models = getComponentModels(
+                        context,
+                        aInfo.packageName,
+                        componentType,
+                        aInfo.sourceDir,
+                        sort = false
+                    )
                     if (models.isEmpty()) continue
 
                     val entry = AppEntry()
                     entry.totalNum = models.size
                     entry.label = getAppLabel(pm, aInfo)
-                    if (componentType != 3 && !isPmByIfw(context)) {
+                    if (checkDisabled) {
                         entry.disabledNum = getComponentDisabledNum(models, pm)
                     }
                     if (isService) {
-                        entry.runningNum = getRunningNum(
-                            aInfo.packageName,
-                            runningServiceInfos
-                        )
+                        entry.runningNum = runningCounts[aInfo.packageName] ?: 0
                     }
                     entry.packageName = aInfo.packageName
                     result.add(entry)
@@ -328,7 +341,7 @@ object Utils {
         val locale = context.resources.configuration.locales[0]
         val collator = Collator.getInstance(locale)
         if (isService) {
-            val sp = PreferenceManager.getDefaultSharedPreferences(context)
+            val sp = MatApp.getPrefs(context)
             val sortType = sp.getInt("sort_service", 0)
             result.sortWith { left: AppEntry?, right: AppEntry? ->
                 if (sortType == 1
@@ -375,14 +388,14 @@ object Utils {
     }
 
     fun isPmByShizuku(context: Context): Boolean {
-        return PreferenceManager.getDefaultSharedPreferences(context).getInt(
+        return MatApp.getPrefs(context).getInt(
             BaseActivity.PREFERENCE_PM_CHANNER,
             BaseActivity.PM_CHANNEL_ROOT_COMMAND
         ) == BaseActivity.PM_CHANNEL_SHIZUKU
     }
 
     fun isPmByIfw(context: Context): Boolean {
-        return PreferenceManager.getDefaultSharedPreferences(context).getInt(
+        return MatApp.getPrefs(context).getInt(
             BaseActivity.PREFERENCE_PM_CHANNER,
             BaseActivity.PM_CHANNEL_ROOT_COMMAND
         ) == BaseActivity.PM_CHANNEL_IFW
@@ -483,59 +496,94 @@ object Utils {
     }
 
 
+    @JvmOverloads
     fun getComponentModels(
         context: Context,
         packageName: String,
-        componentType: Int
+        componentType: Int,
+        sourceDir: String? = null,
+        sort: Boolean = true
     ): MutableList<ComponentModel?> {
         val result: MutableList<ComponentModel?> = ArrayList()
+        var parser: XmlResourceParser? = null
         try {
             val targetContext = context.createPackageContext(packageName, 0)
             val assetManager = targetContext.assets
-
-            val addAssetPath =
-                AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-            val sourceDir = context.packageManager.getApplicationInfo(packageName, 0).sourceDir
-            val cookie = addAssetPath.invoke(assetManager, sourceDir) as Int
-            val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
+            val apkPath = sourceDir ?: context.packageManager.getApplicationInfo(packageName, 0).sourceDir
+            val cookie = addAssetPathMethod.invoke(assetManager, apkPath) as Int
+            parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
             val resources = targetContext.resources
 
             var type: Int
             while ((parser.next().also { type = it }) != XmlResourceParser.END_DOCUMENT) {
-                if (type == XmlResourceParser.START_TAG) {
-                    if ((componentType == 0 || componentType == 4) && "service" == parser.name || (componentType == 1 || componentType == 4) && "receiver" == parser.name || (componentType == 2 || componentType == 4) && ("activity" == parser.name || "activity-alias" == parser.name) || (componentType == 3 || componentType == 4) and ("provider" == parser.name)) {
-                        val name = getAttributeValueByName(parser, resources, "name") ?: continue
+                if (type != XmlResourceParser.START_TAG) continue
+                val tagName = parser.name ?: continue
+                if (!matchesComponentTag(tagName, componentType)) continue
 
-                        val component = ComponentModel()
-                        if (!name.contains(".")) {
-                            component.className = "$packageName.$name"
-                        } else if (name.startsWith(".")) {
-                            component.className =
-                                if (name.startsWith(".")) packageName + name else name
-                        } else {
-                            component.className = name
-                        }
-                        component.packageName = packageName
-
-                        component.enabledInManifest = parser.getAttributeBooleanValue(
-                            ANDROID_NAMESPACE, "enabled", true
-                        )
-
-                        result.add(component)
-                    }
+                val name = getAttributeValueByName(parser, resources, "name") ?: continue
+                val component = ComponentModel()
+                component.className = when {
+                    !name.contains('.') -> "$packageName.$name"
+                    name.startsWith('.') -> "$packageName$name"
+                    else -> name
                 }
+                component.packageName = packageName
+                component.enabledInManifest = parser.getAttributeBooleanValue(
+                    ANDROID_NAMESPACE, "enabled", true
+                )
+                result.add(component)
             }
         } catch (e: Exception) {
             Log.e(TAG, "getComponentModels error, package=$packageName", e)
+        } finally {
+            try {
+                parser?.close()
+            } catch (_: Exception) {
+            }
         }
-        result.sortWith { lhs: ComponentModel?, rhs: ComponentModel? ->
-            val l = lhs!!.className!!
-                .substring(lhs.className!!.lastIndexOf(".") + 1)
-            val r = rhs!!.className!!
-                .substring(rhs.className!!.lastIndexOf(".") + 1)
-            l.compareTo(r)
+        if (sort && result.size > 1) {
+            result.sortWith { lhs: ComponentModel?, rhs: ComponentModel? ->
+                compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
+            }
         }
         return result
+    }
+
+    private fun matchesComponentTag(tagName: String, componentType: Int): Boolean =
+        when (tagName) {
+            "service" -> componentType == 0 || componentType == 4
+            "receiver" -> componentType == 1 || componentType == 4
+            "activity", "activity-alias" -> componentType == 2 || componentType == 4
+            "provider" -> componentType == 3 || componentType == 4
+            else -> false
+        }
+
+    /** Сравнение имён классов по простому имени (после последней точки) без аллокации подстрок. */
+    @JvmStatic
+    fun compareSimpleClassNames(a: String, b: String): Int {
+        val aStart = a.lastIndexOf('.') + 1
+        val bStart = b.lastIndexOf('.') + 1
+        val aLen = a.length - aStart
+        val bLen = b.length - bStart
+        val minLen = minOf(aLen, bLen)
+        for (i in 0 until minLen) {
+            val diff = a[aStart + i].code - b[bStart + i].code
+            if (diff != 0) return diff
+        }
+        return aLen - bLen
+    }
+
+    private fun buildRunningServiceCounts(
+        runningServiceInfos: List<ActivityManager.RunningServiceInfo>?
+    ): Map<String, Int> {
+        if (runningServiceInfos.isNullOrEmpty()) return emptyMap()
+        val counts = HashMap<String, Int>()
+        for (rInfo in runningServiceInfos) {
+            if (rInfo.restarting != 0L || rInfo.pid == 0) continue
+            val pkg = rInfo.service?.packageName ?: continue
+            counts[pkg] = (counts[pkg] ?: 0) + 1
+        }
+        return counts
     }
 
     fun getAttributeValueByName(

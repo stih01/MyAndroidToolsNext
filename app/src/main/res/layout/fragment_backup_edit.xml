@@ -32,7 +32,7 @@
             android:paddingHorizontal="7dp"
             android:paddingVertical="1.5dp"
             android:textColor="?attr/matTintTextColor"
-            android:textSize="10.5sp"
+            android:textSize="12sp"
             tools:text="PM" />
 
         <TextView
@@ -46,7 +46,7 @@
             android:maxLines="1"
             android:singleLine="true"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="11.5sp"
+            android:textSize="13sp"
             tools:text="/storage/emulated/0/MyAndroidTools/backup_1412_123015" />
 
         <TextView
@@ -58,7 +58,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTintTextColor"
-            android:textSize="11.5sp"
+            android:textSize="13sp"
             tools:text="Компонентов: 24" />
     </LinearLayout>
 

@@ -37,4 +37,4 @@
     android:paddingBottom="4dp"
     android:textAppearance="@style/TextAppearance.AppCompat.Body2"
     android:textColor="?attr/matTextSecondaryColor"
-    android:textSize="13sp" />
+    android:textSize="14sp" />

@@ -33,7 +33,7 @@
             android:maxLines="1"
             android:singleLine="true"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="11.5sp"
+            android:textSize="13sp"
             tools:text="/data/user/0/myandroidtools.next/databases/app.db" />
 
         <TextView
@@ -45,7 +45,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTintTextColor"
-            android:textSize="11.5sp"
+            android:textSize="13sp"
             tools:text="8 табл." />
     </LinearLayout>
 

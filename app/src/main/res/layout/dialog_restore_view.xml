@@ -20,7 +20,7 @@
             android:layout_marginBottom="6dp"
             android:text="@string/backup_restore_mode_label"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -43,7 +43,7 @@
                     android:layout_weight="1"
                     android:text="@string/disable"
                     android:textColor="?attr/matTextPrimaryColor"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
 
                 <RadioButton
                     android:id="@+id/enable"
@@ -52,7 +52,7 @@
                     android:layout_weight="1"
                     android:text="@string/enable"
                     android:textColor="?attr/matTextPrimaryColor"
-                    android:textSize="14sp" />
+                    android:textSize="15sp" />
             </RadioGroup>
         </LinearLayout>
 
@@ -66,7 +66,7 @@
             android:paddingVertical="8dp"
             android:text="@string/restore_mode_hint"
             android:textColor="?attr/matTintTextColor"
-            android:textSize="12sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -83,7 +83,7 @@
             android:layout_weight="1"
             android:text="@string/backup_restore_files_label"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12sp" />
+            android:textSize="13sp" />
 
         <TextView
             android:id="@+id/files_count"
@@ -92,7 +92,7 @@
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
             android:textColor="?attr/matTintTextColor"
-            android:textSize="12sp"
+            android:textSize="13sp"
             android:visibility="gone"
             tools:text="Файлов: 4"
             tools:visibility="visible" />
@@ -123,7 +123,7 @@
             android:padding="24dp"
             android:text="@string/restore_empty"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="13.5sp"
+            android:textSize="14sp"
             android:visibility="gone" />
 
         <ProgressBar

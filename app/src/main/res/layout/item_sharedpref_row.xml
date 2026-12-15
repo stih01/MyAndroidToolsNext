@@ -37,7 +37,7 @@
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
             android:textColor="?attr/matTintTextColor"
-            android:textSize="11sp"
+            android:textSize="12sp"
             tools:text="boolean" />
     </LinearLayout>
 
@@ -51,7 +51,7 @@
         android:fontFeatureSettings="tnum"
         android:maxLines="4"
         android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="13sp"
+        android:textSize="14sp"
         tools:text="true" />
 
 </LinearLayout>

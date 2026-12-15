@@ -42,7 +42,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:textColor="?attr/matTextSecondaryColor"
-                android:textSize="12.5sp" />
+                android:textSize="13.5sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -66,7 +66,7 @@
             android:layout_weight="1"
             android:text="@string/drawer_control_channel"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/drawer_channel_badge"
@@ -77,7 +77,7 @@
             android:gravity="center_vertical"
             android:maxLines="1"
             android:textColor="?attr/matTextPrimaryColor"
-            android:textSize="13sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
     <View

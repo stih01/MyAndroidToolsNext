@@ -228,7 +228,6 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
         levelChips += LEVEL_INFO_INT to root.findViewById(R.id.chip_level_info)
         levelChips += LEVEL_WARN_INT to root.findViewById(R.id.chip_level_warn)
         levelChips += LEVEL_ERROR_INT to root.findViewById(R.id.chip_level_error)
-        levelChips += LEVEL_ASSERT_INT to root.findViewById(R.id.chip_level_fatal)
 
         for ((level, chip) in levelChips) {
             chip.setOnClickListener {

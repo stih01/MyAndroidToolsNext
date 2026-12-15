@@ -17,7 +17,7 @@
             android:layout_marginBottom="6dp"
             android:text="@string/backup_types_label"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12sp" />
+            android:textSize="13.5sp" />
 
         <LinearLayout
             android:id="@+id/types_container"
@@ -61,7 +61,7 @@
                     android:layout_marginTop="2dp"
                     android:text="@string/backup_only_3rd_party_summary"
                     android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="12sp" />
+                    android:textSize="13.5sp" />
             </LinearLayout>
 
             <androidx.appcompat.widget.SwitchCompat

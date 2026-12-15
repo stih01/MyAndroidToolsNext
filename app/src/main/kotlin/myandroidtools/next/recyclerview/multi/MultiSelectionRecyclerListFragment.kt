@@ -21,9 +21,9 @@ import androidx.core.view.MenuProvider
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.BaseActivity
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.helper.IfwUtil
 import myandroidtools.next.helper.IfwUtil.IfwEntry
@@ -122,8 +122,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                 setListShown(shown = true, animate = true)
                 mAdapter!!.setData(list)
 
-                val sharedPreferences =
-                    PreferenceManager.getDefaultSharedPreferences(mContext!!)
+                val sharedPreferences = MatApp.getPrefs(mContext!!)
                 if (!sharedPreferences.getBoolean("first_toast", false) && isAdded
                     && activity != null && !requireActivity().isFinishing
                 ) {
@@ -349,7 +348,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     private fun executeDisableTask(positions: Array<Int?>) {
         val parallelThreshold = 8
-        val pmChannel = PreferenceManager.getDefaultSharedPreferences(mContext!!)
+        val pmChannel = MatApp.getPrefs(mContext!!)
             .getInt(BaseActivity.PREFERENCE_PM_CHANNER, BaseActivity.PM_CHANNEL_ROOT_COMMAND)
 
         val concurrency =

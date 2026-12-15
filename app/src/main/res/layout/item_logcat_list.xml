@@ -20,7 +20,7 @@
             android:layout_height="20dp"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
-            android:textSize="11sp"
+            android:textSize="12.5sp"
             tools:text="I" />
 
         <TextView
@@ -34,7 +34,7 @@
             android:fontFamily="sans-serif-medium"
             android:maxLines="1"
             android:textColor="?attr/matTextPrimaryColor"
-            android:textSize="13sp"
+            android:textSize="14sp"
             tools:text="WindowManager" />
 
         <TextView
@@ -45,7 +45,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="11.5sp"
+            android:textSize="13sp"
             tools:text="· 2582" />
 
         <TextView
@@ -55,7 +55,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="11.5sp"
+            android:textSize="13sp"
             tools:text="21:19:54.055" />
     </LinearLayout>
 
@@ -68,7 +68,7 @@
         android:lineSpacingExtra="1.5dp"
         android:maxLines="4"
         android:textColor="?attr/matTextPrimaryColor"
-        android:textSize="12sp"
+        android:textSize="13.5sp"
         android:typeface="monospace"
         tools:text="wms.Input focus has changed to Window{6005c41 u0 myandroidtools.next/myandroidtools.next.MainActivity}" />
 

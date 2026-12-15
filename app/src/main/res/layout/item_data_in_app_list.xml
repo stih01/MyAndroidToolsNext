@@ -44,7 +44,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12sp"
+            android:textSize="13.5sp"
             tools:text="/data/user/0/myandroidtools.next/shared_prefs" />
     </LinearLayout>
 
@@ -58,7 +58,7 @@
         android:paddingHorizontal="8dp"
         android:paddingVertical="2dp"
         android:textColor="?attr/matTintTextColor"
-        android:textSize="11sp"
+        android:textSize="12.5sp"
         android:visibility="gone"
         tools:text="WAL"
         tools:visibility="visible" />

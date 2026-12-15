@@ -42,7 +42,6 @@
     <string name="log_chip_info">Info</string>
     <string name="log_chip_warn">Warn</string>
     <string name="log_chip_error">Error</string>
-    <string name="log_chip_fatal">Fatal</string>
     <string name="format_save_path">Saved in %s</string>
     <string name="need_external_storage">Don\'t find external storage!</string>
 
@@ -76,8 +75,7 @@
     <string name="detail">Detail</string>
     <string name="sort_by">Sort by</string>
     <string name="copy">Copy</string>
-    <string name="copy_short">Copy</string>
-    <string name="copy_toast">Text copied to clipboard.</string>
+    <string name="copy_toast">Copied to clipboard</string>
     <string name="delete">Delete</string>
     <string name="uid">Uid</string>
     <string name="stop">Stop</string>
@@ -85,9 +83,10 @@
     <string name="hint_app_manage_search">search by app/package name</string>
 
     <string name="installed_time">Installed</string>
+    <string name="package_label">Package</string>
     <string name="package_name">Package name:</string>
-    <string name="package_name_system">Package · System</string>
-    <string name="package_name_third_party">Package · Third-party</string>
+    <string name="package_name_system">System</string>
+    <string name="package_name_third_party">Third-party</string>
     <string name="apk_path">APK path</string>
     <string name="enable">Enable</string>
     <string name="disable">Disable</string>
@@ -180,11 +179,10 @@
     <string name="accessibility_dialog_title">Hint</string>
     <string name="accessibility_dialog_message_enable">You have to enable the accessibility service named \"Current Activity(MAT)\" in the system settings.\r\n\r\nClick OK to enable it.</string>
     <string name="accessibility_dialog_message_disable">You have to disable the accessibility service named \"Current Activity(MAT)\" in the system settings.\r\n\r\nClick OK to disable it.</string>
-    <string name="process_root_default">Use root privilege by default</string>
     <string name="current_activity_move_title">Move mode</string>
     <string name="current_activity_move_summary">In move mode,you can drag the floating view.</string>
     <string name="current_fragment_empty">*Not found fragment currentlly*</string>
-    <string name="current_floating_hint">1. Grant the \"Display over other apps\" permission when prompted.\n2. On custom ROMs (MIUI / HyperOS, ColorOS, etc.), you may also need to enable \"Display pop-up windows\" in the app\'s system settings.</string>
+    <string name="current_floating_hint">1. Grant the \"Display over other apps\" permission when prompted.\n\n2. On custom ROMs (MIUI / HyperOS, ColorOS, etc.), you may also need to enable \"Display pop-up windows\" in the app\'s system settings.</string>
     <string name="floating_permission_hint">You need to grant the permission to let this app to draw on top of other apps.</string>
     <string name="textsize">Text size</string>
     <!-- current root -->

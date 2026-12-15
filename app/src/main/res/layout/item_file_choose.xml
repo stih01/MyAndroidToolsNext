@@ -38,7 +38,7 @@
         android:fontFamily="monospace"
         android:fontFeatureSettings="tnum"
         android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="11.5sp"
+        android:textSize="13sp"
         android:visibility="gone"
         tools:text="1.4 МБ"
         tools:visibility="visible" />

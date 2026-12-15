@@ -12,7 +12,7 @@
         android:layout_height="wrap_content"
         android:text="@string/backup_rename_hint"
         android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="12sp" />
+        android:textSize="13.5sp" />
 
     <EditText
         android:id="@+id/edittext"

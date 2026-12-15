@@ -25,7 +25,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/spref_type_label"
                 android:textColor="?attr/matTextSecondaryColor"
-                android:textSize="12sp" />
+                android:textSize="13.5sp" />
 
             <FrameLayout
                 android:layout_width="match_parent"
@@ -58,7 +58,7 @@
                 android:layout_marginTop="12dp"
                 android:text="@string/spref_name_label"
                 android:textColor="?attr/matTextSecondaryColor"
-                android:textSize="12sp" />
+                android:textSize="13.5sp" />
 
             <EditText
                 android:id="@+id/name"
@@ -76,7 +76,7 @@
                 android:paddingVertical="8dp"
                 android:textColor="?attr/matTextPrimaryColor"
                 android:textColorHint="?attr/matTextSecondaryColor"
-                android:textSize="13.5sp" />
+                android:textSize="15sp" />
         </LinearLayout>
 
         <!-- Значение нового ключа -->
@@ -93,7 +93,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/spref_value_label"
                 android:textColor="?attr/matTextSecondaryColor"
-                android:textSize="12sp" />
+                android:textSize="13.5sp" />
 
             <TextView
                 android:id="@+id/set_hint"
@@ -102,7 +102,7 @@
                 android:layout_marginTop="2dp"
                 android:text="@string/spref_set_hint"
                 android:textColor="?attr/matTextSecondaryColor"
-                android:textSize="11.5sp"
+                android:textSize="13sp"
                 android:visibility="gone" />
 
             <EditText
@@ -123,7 +123,7 @@
                 android:paddingVertical="9dp"
                 android:textColor="?attr/matTextPrimaryColor"
                 android:textColorHint="?attr/matTextSecondaryColor"
-                android:textSize="13.5sp" />
+                android:textSize="15sp" />
 
             <RadioGroup
                 android:id="@+id/boolChoose"

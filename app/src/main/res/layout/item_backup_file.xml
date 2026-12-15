@@ -50,7 +50,7 @@
             android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12sp"
+            android:textSize="13.5sp"
             tools:text="14.12.2026 12:30 · 14 KB" />
     </LinearLayout>
 

@@ -59,7 +59,7 @@
                             android:maxLines="4"
                             android:text="@string/current_activity_summary_root"
                             android:textColor="?attr/matTextSecondaryColor"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                     <androidx.appcompat.widget.SwitchCompat
@@ -193,7 +193,7 @@
                         android:layout_marginTop="3dp"
                         android:maxLines="4"
                         android:textColor="?attr/matTextSecondaryColor"
-                        android:textSize="13sp"
+                        android:textSize="14sp"
                         tools:text="1500" />
                 </LinearLayout>
 
@@ -246,7 +246,7 @@
                             android:maxLines="4"
                             android:text="@string/current_activity_move_summary"
                             android:textColor="?attr/matTextSecondaryColor"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
                     </LinearLayout>
 
                     <androidx.appcompat.widget.SwitchCompat
@@ -277,7 +277,7 @@
                     android:layout_marginBottom="6dp"
                     android:text="@string/hint_first_time"
                     android:textColor="?attr/matAccentColor"
-                    android:textSize="13sp"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
 
                 <TextView
@@ -286,7 +286,7 @@
                     android:lineSpacingMultiplier="1.2"
                     android:text="@string/current_floating_hint"
                     android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="13.5sp" />
+                    android:textSize="14.5sp" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

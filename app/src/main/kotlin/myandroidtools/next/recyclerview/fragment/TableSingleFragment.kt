@@ -280,7 +280,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                     val dataResult = DataResult()
                     val density = resources.displayMetrics.density
                     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                        textSize = 13.5f * density
+                        textSize = 15f * density
                         fontFeatureSettings = "tnum"
                     }
                     val textPadding = (10 * density).toInt()
@@ -582,7 +582,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 }
                 val tv = TextView(ctx).apply {
                     text = sql
-                    textSize = 13f
+                    textSize = 14f
                     typeface = android.graphics.Typeface.MONOSPACE
                     setTextColor(Utils.getColorFromAttr(ctx, R.attr.matTextPrimaryColor))
                     setTextIsSelectable(true)

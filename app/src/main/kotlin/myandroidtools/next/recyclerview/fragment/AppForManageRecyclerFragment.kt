@@ -33,9 +33,9 @@ import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.helper.ApkIconLoader
 import myandroidtools.next.helper.DBHelper.Companion.getInstance
@@ -118,7 +118,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     private fun loadAppsFromDb(): MutableList<LocalAppEntry?> {
         val db = getInstance(mContext?.applicationContext).readableDatabase
         db.transaction {
-            val sp = PreferenceManager.getDefaultSharedPreferences(mContext!!)
+            val sp = MatApp.getPrefs(mContext!!)
             val sortType = sp.getInt("sort_app", 1)
             val result: MutableList<LocalAppEntry?> = ArrayList()
 
@@ -256,7 +256,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
 
     class SortDialogFragment : DialogFragment() {
         override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            val sp = MatApp.getPrefs(requireContext())
             return AlertDialog.Builder(requireContext())
                 .setTitle(R.string.sort_by)
                 .setSingleChoiceItems(

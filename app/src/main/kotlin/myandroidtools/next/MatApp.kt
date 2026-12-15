@@ -68,7 +68,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
             Utils.getTempDBPath(this)
             Utils.getTempDBWalPath(this)
             Utils.getTempSPfrefsPath(this)
-            PreferenceManager.getDefaultSharedPreferences(this).all
+            defaultPrefs.all
         }
 
 
@@ -163,5 +163,14 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
 
         // Процессный scope для фоновой очистки/коротких задач вне жизненного цикла экрана.
         val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+        @JvmStatic
+        fun getPrefs(context: Context): SharedPreferences {
+            if (::defaultPrefs.isInitialized) return defaultPrefs
+            val appCtx = context.applicationContext ?: context
+            return PreferenceManager.getDefaultSharedPreferences(appCtx).also {
+                defaultPrefs = it
+            }
+        }
     }
 }

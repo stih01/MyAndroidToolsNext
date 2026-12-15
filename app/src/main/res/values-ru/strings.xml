@@ -22,8 +22,7 @@
     <string name="component_info">КОМПОНЕНТЫ</string>
     <string name="content_provider">Провайдеры</string>
     <string name="copy">Копировать текст</string>
-    <string name="copy_short">Копировать</string>
-    <string name="copy_toast">Текст скопирован в буфер обмена.</string>
+    <string name="copy_toast">Скопировано в буфер</string>
     <string name="data">Данные</string>
     <string name="data_info">ДАННЫЕ</string>
     <string name="database">Базы данных</string>
@@ -59,9 +58,10 @@
     <string name="operation_done">Выполнено!</string>
     <string name="operation_failed">Ошибка операции!</string>
     <string name="other_info">ПРОЧЕЕ</string>
+    <string name="package_label">Пакет</string>
     <string name="package_name">Имя пакета:</string>
-    <string name="package_name_system">Пакет · системное</string>
-    <string name="package_name_third_party">Пакет · стороннее</string>
+    <string name="package_name_system">Системное</string>
+    <string name="package_name_third_party">Стороннее</string>
     <string name="permission_request_failed">Нет разрешения на доступ к файлам</string>
     <string name="log_detail_tag">Тег</string>
     <string name="log_detail_level">Уровень</string>
@@ -143,7 +143,6 @@
     <string name="log_chip_info">Инфо</string>
     <string name="log_chip_warn">Предупр.</string>
     <string name="log_chip_error">Ошибки</string>
-    <string name="log_chip_fatal">Критич.</string>
     <string name="pre_pid">PID %d</string>
     <string name="pre_rss_memory">RSS %.1f МБ</string>
     <string name="pre_uid">UID %d</string>
@@ -160,12 +159,11 @@
     <string name="current_activity_move_title">Режим перемещения</string>
     <string name="current_activity_summary_root">Необходим корневой доступ</string>
     <string name="current_activity_title">Показ текущей активности</string>
-    <string name="current_floating_hint">"1. Разрешите приложению показ поверх других окон — окно запроса откроется автоматически, если доступ не выдан.\n2. На оболочках MIUI / HyperOS, ColorOS и др. может потребоваться дополнительно включить «Отображать всплывающие окна» в настройках приложения."</string>
+    <string name="current_floating_hint">"1. Разрешите приложению показ поверх других окон — окно запроса откроется автоматически, если доступ не выдан.\n\n2. На оболочках MIUI / HyperOS, ColorOS и др. может потребоваться дополнительно включить «Отображать всплывающие окна» в настройках приложения."</string>
     <string name="current_fragment_empty">*Текущий фрагмент не найден*</string>
     <string name="current_fragment_time_title">Интервал времени (миллисекунды)</string>
     <string name="current_fragment_title">Показ текущего фрагмента</string>
     <string name="floating_permission_hint">Вы должны предоставить разрешение, позволяющее этому приложению отображение поверх других приложений.</string>
-    <string name="process_root_default">Использовать привилегии ROOT по умолчанию</string>
     <string name="accessibility_dialog_message_disable">"Вы должны отключить службу доступа с именем «Текущая активность (MAT)» в системных настройках.
 
 Нажмите «ОК» для продолжения."</string>

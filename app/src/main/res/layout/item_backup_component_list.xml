@@ -55,7 +55,7 @@
                 android:paddingHorizontal="6dp"
                 android:paddingVertical="1dp"
                 android:textColor="?attr/matTintTextColor"
-                android:textSize="10.5sp"
+                android:textSize="12sp"
                 android:visibility="gone"
                 tools:text="S"
                 tools:visibility="visible" />
@@ -70,7 +70,7 @@
             android:fontFamily="monospace"
             android:maxLines="2"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12.5sp"
+            android:textSize="13.5sp"
             tools:text="com.google.android.gms.measurement.AppMeasurementService" />
     </LinearLayout>
 

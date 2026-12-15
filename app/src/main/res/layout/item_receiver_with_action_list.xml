@@ -41,7 +41,7 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="12.5sp" />
+            android:textSize="13.5sp" />
 
         <TextView
             android:id="@+id/receiver_name"
@@ -64,6 +64,6 @@
         android:layout_marginTop="4dp"
         android:lineSpacingExtra="2dp"
         android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="12.5sp" />
+        android:textSize="13.5sp" />
 
 </LinearLayout>

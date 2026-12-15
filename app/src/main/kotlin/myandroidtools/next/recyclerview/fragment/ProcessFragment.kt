@@ -1,7 +1,6 @@
 package myandroidtools.next.recyclerview.fragment
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Bundle
@@ -19,9 +18,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.core.content.edit
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.helper.ApkIconLoader
@@ -43,11 +40,7 @@ import java.util.regex.Pattern
 
 class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private var adapter: ProcessAdapter? = null
-    private var sharedPreferences: SharedPreferences? = null
     private var loadProcessesJob: Job? = null
-
-    /** Флаг «использовать root по умолчанию»; синхронизирован с SharedPreferences. */
-    private var isUseRoot = false
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -60,9 +53,6 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
 
         initActionbar(0, getString(R.string.process))
 
-        sharedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
-        isUseRoot = sharedPreferences!!.getBoolean(PROCESS_KEY, true)
-
         startLoadProcesses()
     }
 
@@ -70,30 +60,14 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         super.onCreateMenu(menu, inflater)
         setSearchHint(getString(R.string.hint_process_search))
 
-        val menuItem = menu.add(0, R.id.process_root_default, 1, R.string.process_root_default)
-        menuItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
-        menuItem.isCheckable = true
-        menuItem.isChecked = isUseRoot
-
-        val refreshItem = menu.add(0, R.id.process_refresh, 2, R.string.refresh)
+        val refreshItem = menu.add(0, R.id.process_refresh, 1, R.string.refresh)
         refreshItem.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
         refreshItem.setIcon(R.drawable.ic_refresh_white)
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
-        val itemId = item.itemId
-        if (itemId == R.id.process_refresh) {
+        if (item.itemId == R.id.process_refresh) {
             scrollToPosition(0)
-            startLoadProcesses()
-            return true
-        } else if (itemId == R.id.process_root_default) {
-            // Не полагаемся на то, переключил ли фреймворк isChecked до вызова
-            // обработчика: новое значение считаем от текущей настройки, а не
-            // инвертируя item.isChecked.
-            val newValue = !isUseRoot
-            isUseRoot = newValue
-            sharedPreferences!!.edit { putBoolean(PROCESS_KEY, newValue) }
-            item.isChecked = newValue
             startLoadProcesses()
             return true
         }
@@ -252,16 +226,14 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private enum class KillOutcome { SUCCESS, ALREADY_GONE, NO_PRIVILEGES, FAILED }
 
     /**
-     * Выполняет `ps` выбранным каналом (Shizuku → root → обычный shell).
+     * Выполняет `ps` выбранным каналом (Shizuku → root).
      * null — канал недоступен (права не получены / поток оборван).
      */
     private fun runPs(): MutableList<String?>? {
         return if (Utils.isPmByShizuku(requireContext()) && Shizuku.pingBinder()) {
             ShizukuUtil.runShizukuCommandForAllResult("ps")
-        } else if (isUseRoot) {
-            Utils.runRootCommandForResult("ps")
         } else {
-            Utils.runCommandWithoutRootForResult("ps")
+            Utils.runRootCommandForResult("ps")
         }
     }
 
@@ -292,16 +264,14 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         return false
     }
 
-    /** Есть ли привилегии для остановки процессов (для канала «без root» они не нужны). */
+    /** Есть ли привилегии для остановки процессов. */
     private fun hasKillPrivileges(): Boolean {
         return if (Utils.isPmByShizuku(requireContext())) {
             Shizuku.pingBinder() && runCatching {
                 Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
             }.getOrDefault(false)
-        } else if (isUseRoot) {
-            Utils.isRootGrantedOrInit()
         } else {
-            true
+            Utils.isRootGrantedOrInit()
         }
     }
 
@@ -321,10 +291,8 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         val cmd = if (signal == null) "kill $pid" else "kill -$signal $pid"
         return if (Utils.isPmByShizuku(requireContext()) && Shizuku.pingBinder()) {
             ShizukuUtil.newShizukuProcess(cmd).waitFor() == 0
-        } else if (isUseRoot) {
-            Utils.runRootCommand(cmd)
         } else {
-            Utils.runCommandWithoutRoot(cmd)
+            Utils.runRootCommand(cmd)
         }
     }
 
@@ -448,11 +416,6 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
 
     companion object {
         private const val TAG = "ProcessFragment"
-
-        // Ключ намеренно содержит опечатку («proceess», с двумя e) — так он уже
-        // сохранён в SharedPreferences у пользователей. «Исправлять» ключ нельзя
-        // без миграции, иначе настройка «root по умолчанию» будет потеряна.
-        private const val PROCESS_KEY = "proceess_root_default"
 
         /**
          * Основной формат вывода `ps` (MIUI): USER PID PPID VSIZE RSS WCHAN PC STAT NAME

@@ -34,7 +34,7 @@
                     android:layout_marginEnd="12dp"
                     android:text="@string/log_detail_level"
                     android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="12.5sp" />
+                    android:textSize="14sp" />
 
                 <View
                     android:layout_width="0dp"
@@ -48,7 +48,7 @@
                     android:layout_marginEnd="8dp"
                     android:fontFamily="sans-serif-medium"
                     android:gravity="center"
-                    android:textSize="11sp"
+                    android:textSize="12.5sp"
                     tools:text="E" />
 
                 <TextView
@@ -57,7 +57,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:textColor="?attr/matTextPrimaryColor"
-                    android:textSize="13sp"
+                    android:textSize="14.5sp"
                     tools:text="Ошибки" />
             </LinearLayout>
 
@@ -80,7 +80,7 @@
                     android:layout_marginEnd="12dp"
                     android:text="@string/log_detail_tag"
                     android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="12.5sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tag"
@@ -90,7 +90,7 @@
                     android:gravity="end"
                     android:textColor="?attr/matTextPrimaryColor"
                     android:textIsSelectable="true"
-                    android:textSize="13sp"
+                    android:textSize="14.5sp"
                     tools:text="SurfaceFlinger" />
             </LinearLayout>
 
@@ -113,7 +113,7 @@
                     android:layout_marginEnd="12dp"
                     android:text="PID"
                     android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="12.5sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/pid"
@@ -124,7 +124,7 @@
                     android:gravity="end"
                     android:textColor="?attr/matTextPrimaryColor"
                     android:textIsSelectable="true"
-                    android:textSize="13sp"
+                    android:textSize="14.5sp"
                     tools:text="1496" />
             </LinearLayout>
 
@@ -155,7 +155,7 @@
                         android:layout_marginEnd="12dp"
                         android:text="@string/log_detail_process"
                         android:textColor="?attr/matTextSecondaryColor"
-                        android:textSize="12.5sp" />
+                        android:textSize="14sp" />
 
                     <TextView
                         android:id="@+id/application"
@@ -165,7 +165,7 @@
                         android:gravity="end"
                         android:textColor="?attr/matTextPrimaryColor"
                         android:textIsSelectable="true"
-                        android:textSize="12.5sp"
+                        android:textSize="14sp"
                         tools:text="myandroidtools.next" />
                 </LinearLayout>
             </LinearLayout>
@@ -189,7 +189,7 @@
                     android:layout_marginEnd="12dp"
                     android:text="@string/log_detail_time"
                     android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="12.5sp" />
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/time"
@@ -199,7 +199,7 @@
                     android:fontFeatureSettings="tnum"
                     android:gravity="end"
                     android:textColor="?attr/matTextPrimaryColor"
-                    android:textSize="13sp"
+                    android:textSize="14.5sp"
                     tools:text="12-13 21:19:54.066" />
             </LinearLayout>
         </LinearLayout>
@@ -218,7 +218,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/log_detail_message"
                 android:textColor="?attr/matTextSecondaryColor"
-                android:textSize="12sp" />
+                android:textSize="13.5sp" />
 
             <TextView
                 android:id="@+id/log"
@@ -228,7 +228,7 @@
                 android:lineSpacingExtra="2dp"
                 android:textColor="?attr/matTextPrimaryColor"
                 android:textIsSelectable="true"
-                android:textSize="12sp"
+                android:textSize="13.5sp"
                 android:typeface="monospace"
                 tools:text="MiSurfaceFlingerStub isAnimationScene" />
         </LinearLayout>
@@ -255,7 +255,7 @@
                 android:text="@string/log_filter_tag"
                 android:textAllCaps="false"
                 android:textColor="?attr/matTintTextColor"
-                android:textSize="13sp" />
+                android:textSize="14.5sp" />
 
             <androidx.appcompat.widget.AppCompatButton
                 android:id="@+id/btn_filter_pid"
@@ -272,7 +272,7 @@
                 android:text="@string/log_filter_pid"
                 android:textAllCaps="false"
                 android:textColor="?attr/matTintTextColor"
-                android:textSize="13sp" />
+                android:textSize="14.5sp" />
         </LinearLayout>
 
     </LinearLayout>
