@@ -36,6 +36,7 @@ import myandroidtools.next.helper.Utils
 import myandroidtools.next.helper.ZipUtil
 import myandroidtools.next.helper.ZipUtil.unzip
 import myandroidtools.next.recyclerview.fragment.CustomProgressDialogFragment
+import myandroidtools.next.recyclerview.fragment.ReportDialogFragment
 import myandroidtools.next.recyclerview.toolbar.BaseFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -132,6 +133,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
 
         backupBtn.setOnClickListener(this)
         restoreBtn!!.setOnClickListener(this)
+        rootView.findViewById<Button>(R.id.report_issue)?.setOnClickListener(this)
 
         // Иконка в шапке: зависит и от системного ночного режима, и от выбранного
         // цветового акцента (Мятный / Синий). Иконку лаунчера держим единой,
@@ -205,6 +207,16 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 return
             }
             showChooseDialog(false)
+        } else if (id == R.id.report_issue) {
+            showReportDialog()
+        }
+    }
+
+    private fun showReportDialog() {
+        val fm = parentFragmentManager
+        if (!isAdded || fm.isStateSaved) return
+        if (fm.findFragmentByTag(TAG_REPORT_DIALOG) == null) {
+            ReportDialogFragment.newFeedbackInstance().show(fm, TAG_REPORT_DIALOG)
         }
     }
 
@@ -532,5 +544,6 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
 
     companion object {
         private const val TAG = "AboutFragment"
+        private const val TAG_REPORT_DIALOG = "feedback_report_dialog"
     }
 }

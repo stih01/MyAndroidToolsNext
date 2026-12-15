@@ -1,7 +1,6 @@
 package myandroidtools.next
 
 import android.app.ActivityManager.TaskDescription
-import android.content.ActivityNotFoundException
 import android.os.Build
 import android.os.Bundle
 import android.os.StrictMode
@@ -12,9 +11,7 @@ import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
 import androidx.drawerlayout.widget.DrawerLayout
@@ -33,6 +30,7 @@ import myandroidtools.next.recyclerview.fragment.ComponentParentFragment
 import myandroidtools.next.recyclerview.fragment.LogFragment
 import myandroidtools.next.recyclerview.fragment.ProcessFragment
 import myandroidtools.next.recyclerview.fragment.ReceiverParentFragment
+import myandroidtools.next.recyclerview.fragment.ReportDialogFragment
 import myandroidtools.next.recyclerview.fragment.UidFragment
 import myandroidtools.next.recyclerview.fragment.about.AboutFragment
 import myandroidtools.next.recyclerview.fragment.current.CurrentFragment
@@ -286,86 +284,11 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
     private fun checkPendingCrashReport() {
         lifecycleScope.launch {
             val reportText = CrashReportHelper.readPendingCrash(applicationContext) ?: return@launch
-            if (!isFinishing && !isDestroyed) {
-                showCrashReportDialog(reportText)
-            }
-        }
-    }
-
-    private fun showCrashReportDialog(reportText: String) {
-        val view = layoutInflater.inflate(R.layout.dialog_crash_report, null)
-        val preview = view.findViewById<TextView>(R.id.crash_preview)
-        val shareLink = view.findViewById<TextView>(R.id.btn_share_report)
-        preview.text = reportText
-
-        val remoteEnabled = CrashReportHelper.isRemoteSubmitEnabled()
-        val builder = AlertDialog.Builder(this)
-            .setTitle(R.string.crash_report_title)
-            .setView(view)
-            .setPositiveButton(
-                if (remoteEnabled) R.string.crash_report_send else R.string.crash_report_share,
-                null
-            )
-            .setNeutralButton(R.string.crash_report_copy, null)
-            .setNegativeButton(R.string.crash_report_close) { _, _ ->
-                lifecycleScope.launch {
-                    CrashReportHelper.clearPendingCrash(applicationContext)
+            if (!isFinishing && !isDestroyed && !supportFragmentManager.isStateSaved) {
+                if (supportFragmentManager.findFragmentByTag(TAG_CRASH_DIALOG) == null) {
+                    ReportDialogFragment.newCrashInstance(reportText)
+                        .show(supportFragmentManager, TAG_CRASH_DIALOG)
                 }
-            }
-
-        val dialog = builder.create()
-        dialog.show()
-
-        if (remoteEnabled) {
-            shareLink.visibility = View.VISIBLE
-            shareLink.setOnClickListener {
-                shareCrashReport(reportText)
-            }
-        }
-
-        dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
-            CrashReportHelper.copyToClipboard(this, reportText)
-            Toast.makeText(this, R.string.crash_report_copied, Toast.LENGTH_SHORT).show()
-        }
-
-        val positiveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
-        positiveButton?.setOnClickListener {
-            if (!remoteEnabled) {
-                shareCrashReport(reportText)
-                return@setOnClickListener
-            }
-
-            positiveButton.isEnabled = false
-            positiveButton.setText(R.string.crash_report_sending)
-            lifecycleScope.launch {
-                val result = CrashReportHelper.sendToRemote(reportText)
-                if (result.isSuccess) {
-                    CrashReportHelper.clearPendingCrash(applicationContext)
-                    if (!isFinishing && !isDestroyed) {
-                        Toast.makeText(this@MainActivity, R.string.crash_report_sent, Toast.LENGTH_SHORT).show()
-                        dialog.dismiss()
-                    }
-                } else {
-                    if (!isFinishing && !isDestroyed) {
-                        positiveButton.isEnabled = true
-                        positiveButton.setText(R.string.crash_report_send)
-                        Toast.makeText(this@MainActivity, R.string.crash_report_send_failed, Toast.LENGTH_LONG).show()
-                    }
-                }
-            }
-        }
-    }
-
-    private fun shareCrashReport(reportText: String) {
-        lifecycleScope.launch {
-            try {
-                val chooser = CrashReportHelper.createShareIntent(applicationContext, reportText)
-                if (!isFinishing && !isDestroyed) {
-                    startActivity(chooser)
-                }
-            } catch (_: ActivityNotFoundException) {
-                CrashReportHelper.copyToClipboard(this@MainActivity, reportText)
-                Toast.makeText(this@MainActivity, R.string.crash_report_copied, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -385,5 +308,6 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
     companion object {
         private const val TAG = "MainActivity"
         private const val NAV_ITEM_ID = "navItemId"
+        private const val TAG_CRASH_DIALOG = "crash_report_dialog"
     }
 }

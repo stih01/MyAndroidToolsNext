@@ -1,50 +1,130 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingHorizontal="20dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="4dp">
+    android:fillViewport="true">
 
-    <TextView
-        android:id="@+id/crash_message"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:text="@string/crash_report_message"
-        android:textColor="?attr/matTextSecondaryColor"
-        android:textSize="15sp" />
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="220dp"
-        android:background="@drawable/bg_subcard_obsidian"
-        android:clipToOutline="true"
-        android:padding="12dp">
+        android:orientation="vertical"
+        android:paddingHorizontal="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="4dp">
 
         <TextView
-            android:id="@+id/crash_preview"
+            android:id="@+id/crash_message"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:fontFamily="monospace"
-            android:textColor="?attr/matTextPrimaryColor"
-            android:textIsSelectable="true"
-            android:textSize="13sp" />
-    </ScrollView>
+            android:layout_marginBottom="10dp"
+            android:text="@string/crash_report_message"
+            android:textColor="?attr/matTextSecondaryColor"
+            android:textSize="15sp" />
 
-    <TextView
-        android:id="@+id/btn_share_report"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="end"
-        android:layout_marginTop="8dp"
-        android:background="?attr/selectableItemBackground"
-        android:fontFamily="sans-serif-medium"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="6dp"
-        android:text="@string/crash_report_share_file"
-        android:textColor="?attr/matAccentColor"
-        android:textSize="14sp"
-        android:visibility="gone" />
-</LinearLayout>
+        <LinearLayout
+            android:id="@+id/feedback_input_container"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="4dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <EditText
+                android:id="@+id/feedback_input"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_subcard_obsidian"
+                android:gravity="top|start"
+                android:hint="@string/feedback_input_hint"
+                android:importantForAutofill="no"
+                android:inputType="textMultiLine|textCapSentences"
+                android:maxLength="2000"
+                android:maxLines="6"
+                android:minLines="3"
+                android:paddingHorizontal="12dp"
+                android:paddingVertical="10dp"
+                android:textColor="?attr/matTextPrimaryColor"
+                android:textColorHint="?attr/matTextSecondaryColor"
+                android:textSize="14.5sp" />
+
+            <TextView
+                android:id="@+id/feedback_validation_error"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="?attr/matDangerTextColor"
+                android:textSize="13sp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/diagnostics_toggle_row"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+
+            <CheckBox
+                android:id="@+id/checkbox_diagnostics"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="?attr/matAccentColor"
+                android:checked="true"
+                android:text="@string/feedback_include_diagnostics"
+                android:textColor="?attr/matTextPrimaryColor"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/btn_toggle_diagnostics"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp"
+                android:text="@string/feedback_show_diagnostics"
+                android:textColor="?attr/matAccentColor"
+                android:textSize="14sp" />
+        </LinearLayout>
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/preview_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="200dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_subcard_obsidian"
+            android:clipToOutline="true"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/crash_preview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:fontFamily="monospace"
+                android:textColor="?attr/matTextPrimaryColor"
+                android:textIsSelectable="true"
+                android:textSize="12.5sp" />
+        </androidx.core.widget.NestedScrollView>
+
+        <LinearLayout
+            android:id="@+id/report_error_banner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_subcard_obsidian"
+            android:orientation="vertical"
+            android:padding="10dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/report_error_text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="?attr/matDangerTextColor"
+                android:textSize="13.5sp" />
+        </LinearLayout>
+    </LinearLayout>
+</androidx.core.widget.NestedScrollView>

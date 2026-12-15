@@ -269,14 +269,30 @@
     <string name="crash_report_send">Отправить</string>
     <string name="crash_report_sending">Отправка…</string>
     <string name="crash_report_sent">Отчёт отправлен</string>
-    <string name="crash_report_send_failed">Не удалось отправить отчёт. Попробуйте «Поделиться» или «Скопировать».</string>
+    <string name="crash_report_send_failed">Не удалось отправить отчёт. Повторите попытку, поделитесь им или скопируйте.</string>
     <string name="crash_report_copy">Скопировать</string>
     <string name="crash_report_copied">Отчёт скопирован в буфер</string>
     <string name="crash_report_share">Поделиться</string>
-    <string name="crash_report_share_file">Поделиться файлом (.txt)</string>
     <string name="crash_report_close">Закрыть</string>
     <string name="crash_report_share_subject">Отчёт о сбое MyAndroidTools v%s</string>
     <string name="crash_report_share_chooser">Поделиться отчётом о сбое</string>
+
+    <string name="support_category">Поддержка</string>
+    <string name="feedback_card_summary">Нашли ошибку, сбой команды или проблему в интерфейсе? Отправьте отчёт разработчику.</string>
+    <string name="feedback_button">Сообщить о неисправности</string>
+    <string name="feedback_title">Сообщить о неисправности</string>
+    <string name="feedback_message">Опишите, что работает не так и при каких действиях возникает проблема.</string>
+    <string name="feedback_input_hint">Опишите неисправность…</string>
+    <string name="feedback_include_diagnostics">Приложить диагностику</string>
+    <string name="feedback_show_diagnostics">Показать</string>
+    <string name="feedback_hide_diagnostics">Скрыть</string>
+    <string name="feedback_loading_diagnostics">Сбор диагностики…</string>
+    <string name="feedback_validation_too_short">Введите минимум %d симв.</string>
+    <string name="feedback_cooldown_wait">Подождите %d с перед повторной отправкой</string>
+    <string name="feedback_sent">Сообщение отправлено. Спасибо!</string>
+    <string name="feedback_share_subject">Отчёт о проблеме MyAndroidTools v%s</string>
+    <string name="feedback_share_chooser">Поделиться отчётом</string>
+    <string name="report_retry">Повторить</string>
 
     <string name="appearance_category">Оформление</string>
     <string name="theme_accent_label">Цветовой акцент</string>
