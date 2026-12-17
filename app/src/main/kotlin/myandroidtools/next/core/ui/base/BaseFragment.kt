@@ -1,0 +1,75 @@
+package myandroidtools.next.core.ui.base
+
+import android.os.Bundle
+import android.view.View
+import androidx.appcompat.app.ActionBar
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.Toolbar
+import androidx.fragment.app.Fragment
+import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+
+open class BaseFragment : Fragment() {
+    private var mActionBar: ActionBar? = null
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        val toolbar = view.findViewById<Toolbar?>(R.id.toolbar)
+        if (toolbar != null) {
+            val activity = activity as AppCompatActivity?
+            if (activity != null) {
+                activity.setSupportActionBar(toolbar)
+                mActionBar = activity.supportActionBar
+            }
+            if (mActionBar != null) {
+                mActionBar!!.setDisplayHomeAsUpEnabled(true)
+            }
+            ToolbarStyleHelper.setup(toolbar)
+        }
+    }
+
+
+    override fun onDestroyView() {
+        mActionBar = null
+        super.onDestroyView()
+    }
+
+
+    protected fun initActionbar(iconType: Int, title: String?) {
+        if (mActionBar == null) {
+            return
+        }
+        if (title == null) {
+            mActionBar!!.setTitle(R.string.app_name)
+        } else {
+            mActionBar!!.title = title
+        }
+
+        when (iconType) {
+            1 -> {
+                mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_arrow_back_white_24dp)
+            }
+
+            2 -> {
+                mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_close_white_24dp)
+            }
+
+            else -> {
+                mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_menu_white)
+            }
+        }
+        ToolbarStyleHelper.tintToolbarIcons(view?.findViewById(R.id.toolbar))
+    }
+
+    protected fun setToolbarLogo(packageName: String?) {
+        if (mActionBar == null) {
+            return
+        }
+        ToolbarStyleHelper.setToolbarLogo(view?.findViewById(R.id.toolbar), packageName)
+    }
+
+    companion object {
+        private const val TAG = "BaseFragment"
+    }
+}

@@ -60,18 +60,18 @@
         </receiver>
 
         <activity
-            android:name=".AppInfoActivity"
+            android:name=".feature.apps.AppInfoActivity"
             android:configChanges="orientation|keyboardHidden|screenSize"
             android:excludeFromRecents="true"
             android:exported="false"
             android:noHistory="true" />
 
         <activity
-            android:name=".ViewManifestActivity2"
+            android:name=".feature.apps.ViewManifestActivity"
             android:exported="false" />
 
         <service
-            android:name=".recyclerview.fragment.current.FragmentWatchingService"
+            android:name=".feature.runtime.current.FragmentWatchingService"
             android:exported="false" />
 
         <!-- Провайдер Shizuku: через него Shizuku-сервер передаёт binder процессу

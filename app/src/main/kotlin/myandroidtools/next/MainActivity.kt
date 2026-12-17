@@ -23,26 +23,29 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
-import myandroidtools.next.helper.CrashReportHelper
-import myandroidtools.next.helper.ThemeHelper
-import myandroidtools.next.helper.ToolbarStyleHelper
-import myandroidtools.next.helper.UpdateCheckerHelper
-import myandroidtools.next.helper.Utils
-import myandroidtools.next.recyclerview.fragment.AppListForDataFragment
-import myandroidtools.next.recyclerview.fragment.AppManageParentFragment
-import myandroidtools.next.recyclerview.fragment.ComponentParentFragment
-import myandroidtools.next.recyclerview.fragment.LogFragment
-import myandroidtools.next.recyclerview.fragment.ProcessFragment
-import myandroidtools.next.recyclerview.fragment.ReceiverParentFragment
-import myandroidtools.next.recyclerview.fragment.ReportDialogFragment
-import myandroidtools.next.recyclerview.fragment.UidFragment
-import myandroidtools.next.recyclerview.fragment.UpdateDialogFragment
-import myandroidtools.next.recyclerview.fragment.about.AboutFragment
-import myandroidtools.next.recyclerview.fragment.current.CurrentFragment
-import myandroidtools.next.navigationview.DrawerMenu
-import myandroidtools.next.navigationview.GridNavigationView
+import myandroidtools.next.core.system.CrashReportHelper
+import myandroidtools.next.core.ui.theme.ThemeHelper
+import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.system.UpdateCheckerHelper
+import myandroidtools.next.feature.data.AppListForDataFragment
+import myandroidtools.next.feature.apps.AppManageParentFragment
+import myandroidtools.next.feature.components.ComponentParentFragment
+import myandroidtools.next.feature.runtime.LogFragment
+import myandroidtools.next.feature.runtime.ProcessFragment
+import myandroidtools.next.feature.components.ReceiverParentFragment
+import myandroidtools.next.core.ui.dialog.ReportDialogFragment
+import myandroidtools.next.feature.runtime.UidFragment
+import myandroidtools.next.core.ui.dialog.UpdateDialogFragment
+import myandroidtools.next.feature.about.AboutFragment
+import myandroidtools.next.feature.runtime.current.CurrentFragment
+import myandroidtools.next.core.ui.navigation.DrawerMenu
+import myandroidtools.next.core.ui.navigation.GridNavigationView
 import java.io.File
 import kotlin.concurrent.thread
+import myandroidtools.next.core.ui.base.BaseActivity
+import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.ui.theme.UiUtils
 
 open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSelectedListener {
     private var mDrawerLayout: DrawerLayout? = null
@@ -52,16 +55,17 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
     private var onBackListener: OnBackListener? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        val dark = Utils.isSystemNightMode(this)
+        val dark = UiUtils.isSystemNightMode(this)
         setTheme(ThemeHelper.getMainThemeRes(dark))
 
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.activity_main)
+        UiUtils.syncSystemBarAppearance(this, dark)
 
         mDrawerLayout = findViewById(R.id.drawer_layout)
         mDrawerLayout!!.setStatusBarBackgroundColor(
-            Utils.getColorFromAttr(this, R.attr.matHeaderGradStartColor)
+            UiUtils.getColorFromAttr(this, R.attr.matHeaderGradStartColor)
         )
         mNavigationView = findViewById(R.id.navigationView)
         mNavigationView!!.setNavigationItemSelectedListener(this)
@@ -190,12 +194,12 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         super.onDestroy()
         // Удаление временных файлов выносим на фоновый поток: проверка exists() и
         // delete() обращаются к диску и на главном потоке дают StrictMode
-        // DiskReadViolation (пути уже прогреты в кэш Utils в MatApp.onCreate).
+        // DiskReadViolation (пути уже прогреты в кэш DataFileHelper в MatApp.onCreate).
         thread(start = true) {
             try {
-                val tempDB = File(Utils.getTempDBPath(this))
-                val tempDBwal = File(Utils.getTempDBWalPath(this))
-                val tempSPrefs = File(Utils.getTempSPfrefsPath(this))
+                val tempDB = File(DataFileHelper.getTempDBPath(this))
+                val tempDBwal = File(DataFileHelper.getTempDBWalPath(this))
+                val tempSPrefs = File(DataFileHelper.getTempSPfrefsPath(this))
                 if (tempDB.exists() && !tempDB.delete()) {
                     Log.w(TAG, "Failed to delete temp DB: $tempDB")
                 }
@@ -229,7 +233,7 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         })
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                Utils.rootStateFlow.collect {
+                RootUtil.rootStateFlow.collect {
                     ToolbarStyleHelper.updateChannelBadge(drawerBadge, R.drawable.ic_swap_vert_small)
                 }
             }

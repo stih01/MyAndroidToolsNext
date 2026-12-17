@@ -13,7 +13,7 @@
   ~ See the License for the specific language governing permissions and
   ~ limitations under the License.
 -->
-<myandroidtools.next.navigationview.NavigationMenuView xmlns:android="http://schemas.android.com/apk/res/android"
+<myandroidtools.next.core.ui.navigation.NavigationMenuView xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/design_navigation_view"
     android:layout_width="match_parent"
     android:layout_height="match_parent"

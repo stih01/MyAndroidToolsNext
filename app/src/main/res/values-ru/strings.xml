@@ -104,7 +104,7 @@
     <string name="uninstall">Удалить</string>
     <string name="wait">Ожидание&#8230;</string>
     <string name="backup_delete_failed">Пожалуйста, сначала выберите файл и убедитесь, что он существует.</string>
-    <string name="backup_disabled_of_an_app">"Резерв отключенных компонентов приложения"</string>
+    <string name="backup_disabled_of_an_app">Резерв отключённых</string>
     <string name="backup_file_exists">Файл с таким именем уже существует.</string>
     <string name="backup_file_name_empty">Имя файла не должно быть пустым</string>
     <string name="backup_file_rename_failed">Ошибка переименования.</string>

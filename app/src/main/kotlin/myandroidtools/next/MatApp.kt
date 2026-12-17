@@ -17,13 +17,15 @@ import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import myandroidtools.next.helper.CrashReportHelper
-import myandroidtools.next.helper.LanguageUtils
-import myandroidtools.next.helper.ThemeHelper
-import myandroidtools.next.helper.Utils
+import myandroidtools.next.core.system.CrashReportHelper
+import myandroidtools.next.core.ui.theme.LanguageUtils
+import myandroidtools.next.core.ui.theme.ThemeHelper
 import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.system.exitProcess
+import myandroidtools.next.core.ui.base.BaseActivity
+import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.privileges.RootUtil
 
 class MatApp : Application(), Thread.UncaughtExceptionHandler {
     private var mDefaultHandler: Thread.UncaughtExceptionHandler? = null
@@ -65,10 +67,10 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // вызывает дисковые StrictMode-нарушения и тормозит старт Activity (~290 мс
         // на чтение темы). Прогреваем кеши в фоновом потоке при старте процесса.
         thread(start = true) {
-            Utils.getExternalCachePath(this)
-            Utils.getTempDBPath(this)
-            Utils.getTempDBWalPath(this)
-            Utils.getTempSPfrefsPath(this)
+            DataFileHelper.getExternalCachePath(this)
+            DataFileHelper.getTempDBPath(this)
+            DataFileHelper.getTempDBWalPath(this)
+            DataFileHelper.getTempSPfrefsPath(this)
             defaultPrefs.all
         }
 
@@ -115,7 +117,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
                 startedActivityCount++
                 if (hasStoppedInBackground && returningFromBackground) {
                     hasStoppedInBackground = false
-                    Utils.onAppReturnedToForeground(appScope)
+                    RootUtil.onAppReturnedToForeground(appScope)
                 }
             }
 

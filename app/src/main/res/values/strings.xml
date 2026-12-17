@@ -60,7 +60,7 @@
 
     <string name="backup">Backup</string>
     <string name="backup_only_3rd_party">Only third party apps</string>
-    <string name="backup_disabled_of_an_app">Backup the disabled components of this app</string>
+    <string name="backup_disabled_of_an_app">Backup disabled</string>
     <string name="restore">Restore</string>
     <string name="backup_edit">Edit</string>
     <string name="media_not_mounted">Media not mounted!</string>

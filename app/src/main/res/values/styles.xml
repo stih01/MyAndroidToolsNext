@@ -228,6 +228,12 @@
 
     <style name="ToolbarTitleCompact" parent="TextAppearance.Widget.AppCompat.Toolbar.Title">
         <item name="android:textSize">18sp</item>
+        <item name="android:textColor">?attr/matTextPrimaryColor</item>
+    </style>
+
+    <style name="ToolbarSubtitleCompact" parent="TextAppearance.Widget.AppCompat.Toolbar.Subtitle">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">?attr/matTextSecondaryColor</item>
     </style>
 
     <style name="ObsidianActionModeTitle" parent="ToolbarTitleCompact">

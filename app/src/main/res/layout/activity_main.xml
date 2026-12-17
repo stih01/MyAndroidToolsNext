@@ -19,7 +19,7 @@
 
     </LinearLayout>
 
-    <myandroidtools.next.navigationview.GridNavigationView
+    <myandroidtools.next.core.ui.navigation.GridNavigationView
         android:id="@+id/navigationView"
         android:layout_width="wrap_content"
         android:layout_height="match_parent"

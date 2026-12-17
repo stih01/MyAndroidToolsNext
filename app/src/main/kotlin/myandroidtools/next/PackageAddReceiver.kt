@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
+import myandroidtools.next.feature.apps.AppInfoActivity
 
 class PackageAddReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, data: Intent) {

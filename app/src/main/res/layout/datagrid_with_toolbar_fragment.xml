@@ -197,7 +197,7 @@
                 android:visibility="gone"
                 tools:visibility="visible" />
 
-            <myandroidtools.next.views.DataGrid
+            <myandroidtools.next.feature.data.DataGrid
                 android:id="@+id/datagrid"
                 android:layout_width="match_parent"
                 android:layout_height="0dp"
