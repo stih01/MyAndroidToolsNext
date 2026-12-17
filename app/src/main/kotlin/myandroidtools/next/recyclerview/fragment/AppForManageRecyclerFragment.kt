@@ -26,6 +26,7 @@ import android.widget.Filter
 import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import androidx.core.view.MenuProvider
@@ -199,19 +200,24 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 0) {
             if (resultCode == Activity.RESULT_OK) {
-                mAdapter!!.delete(clicked_pos)
+                mAdapter?.delete(clicked_pos)
                 if (data != null && data.getBooleanExtra("isDisabled", false)) {
-                    val pkg = data.getStringExtra("packageName")
-                    if (pkg != null) {
-                        val startIntent =
-                            mContext!!.getPackageManager().getLaunchIntentForPackage(pkg)
-                        if (startIntent != null) {
+                    val pkg = data.getStringExtra("packageName") ?: return
+                    val ctx = mContext ?: context ?: return
+                    val startIntent = ctx.packageManager.getLaunchIntentForPackage(pkg)
+                    if (startIntent != null) {
+                        try {
                             startActivity(startIntent)
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to start enabled package $pkg", e)
+                            Toast.makeText(ctx, R.string.operation_failed, Toast.LENGTH_SHORT).show()
                         }
+                    } else {
+                        Toast.makeText(ctx, R.string.operation_failed, Toast.LENGTH_SHORT).show()
                     }
                 }
             } else if (resultCode == Activity.RESULT_FIRST_USER) {
-                mAdapter!!.delete(clicked_pos)
+                mAdapter?.delete(clicked_pos)
             }
         }
     }

@@ -169,6 +169,11 @@
     <string name="uninstall_system_title">System app</string>
     <string name="uninstall_system_message">Uninstall for the user? %1$s (%2$s). The APK stays in the system, the app will be hidden and its data removed.</string>
     <string name="uninstall_mode_confirm">Uninstall for user</string>
+    <string name="clear_data_confirm_title">Clear app data?</string>
+    <string name="clear_data_confirm_message">All data, settings, accounts, and databases for %1$s (%2$s) will be permanently deleted.</string>
+    <string name="clear_data_self_confirm_message">All data, settings, and history for %1$s (%2$s) will be permanently deleted and the app will close.</string>
+    <string name="disable_self_confirm_title">Disable this app?</string>
+    <string name="disable_self_confirm_message">%1$s (%2$s) will be disabled and closed immediately. You will only be able to re-enable it from system settings or ADB.</string>
 
     <!-- current -->
     <string name="current">Current</string>

@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -15,7 +17,6 @@ import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
 import android.os.Message
-import android.text.ClipboardManager
 import android.text.TextUtils
 import android.util.Log
 import android.view.Display
@@ -23,6 +24,7 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.View.OnTouchListener
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
 import android.widget.Toast
@@ -44,6 +46,7 @@ import kotlin.Float
 import kotlin.Int
 import kotlin.Long
 import kotlin.String
+import kotlin.math.abs
 import kotlin.toString
 
 class FragmentWatchingService : Service() {
@@ -67,6 +70,7 @@ class FragmentWatchingService : Service() {
     private var mActivityTv: TextView? = null
     private var mParamsActivity: WindowManager.LayoutParams? = null
     private var isShowFragment = false
+    private var isMoveEnabled = true
 
     override fun onBind(intent: Intent?): IBinder? {
         return null
@@ -189,7 +193,7 @@ class FragmentWatchingService : Service() {
 
                         mHandler!!.sendEmptyMessageDelayed(0, delayTime.toLong())
                         val sBuilder = StringBuilder()
-                        if (exitCode < 0) {
+                        if (exitCode != 0 && output.isEmpty()) {
                             Log.e(TAG, "Current Fragment err exitCode:$exitCode")
                         } else {
                             var currentSpace = -1
@@ -198,7 +202,7 @@ class FragmentWatchingService : Service() {
                             var firstSpace = -1
 
                             val size = output.size
-                            var curActivityLine = 0
+                            var curActivityLine = -1
                             // Для API 30+ порядок Activity всегда обратный в dumpsys
                             for (i in size - 1 downTo 0) {
                                 val line = output[i].trim { it <= ' ' }
@@ -208,62 +212,61 @@ class FragmentWatchingService : Service() {
                                 }
                             }
 
-                            for (i in curActivityLine..<size) {
-                                val line = output[i]
-                                if (curActivityLine == i) {
-                                    val aLabel = parseLine(line)
-                                    if ("" == aLabel) {
-                                        Log.e(
-                                            TAG,
-                                            "$i,First line not match activity, isShowF:$isShowFragment,line:$line"
-                                        )
+                            if (curActivityLine >= 0) {
+                                val numPattern = Pattern.compile(PATTERN_FOR_NUM)
+                                val statePattern = Pattern.compile(PATTERN_FOR_STATE)
+
+                                for (i in curActivityLine..<size) {
+                                    val line = output[i]
+                                    if (curActivityLine == i) {
+                                        val aLabel = parseLine(line)
+                                        if ("" == aLabel) {
+                                            Log.e(
+                                                TAG,
+                                                "$i,First line not match activity, isShowF:$isShowFragment,line:$line"
+                                            )
+                                        }
+
+                                        val message = mUIHandler!!.obtainMessage(MSG_ACTIVITY)
+                                        message.obj = aLabel
+                                        mUIHandler!!.sendMessage(message)
+
+                                        if (!isShowFragment) {
+                                            break
+                                        }
+                                        continue
                                     }
 
-                                    val message = mUIHandler!!.obtainMessage(MSG_ACTIVITY)
-                                    message.obj = aLabel
-                                    mUIHandler!!.sendMessage(message)
-
-                                    if (!isShowFragment) {
-                                        break
-                                    }
-                                    continue
-                                }
-
-                                if (line.trim { it <= ' ' }.startsWith("#")) {
-                                    val matcher = Pattern.compile(PATTERN_FOR_NUM).matcher(line)
-                                    if (matcher.matches()) {
+                                    val numMatcher = numPattern.matcher(line)
+                                    if (numMatcher.matches()) {
                                         currentSpace =
-                                            Objects.requireNonNull(matcher.group(1)).length
+                                            Objects.requireNonNull(numMatcher.group(1)).length
                                         if (firstSpace < 0) {
                                             firstSpace = currentSpace
                                         }
 
                                         foundNum = true
-                                        currentString = matcher.group(3)
-                                    }
-                                } else {
-                                    if (!foundNum) {
-                                        continue
-                                    }
+                                        currentString = numMatcher.group(2)
+                                    } else if (foundNum) {
+                                        val stateMatcher = statePattern.matcher(line)
+                                        if (stateMatcher.matches()) {
+                                            val state =
+                                                Objects.requireNonNull(stateMatcher.group(1))
+                                                    .toInt()
 
-                                    val matcher = Pattern.compile(PATTERN_FOR_STATE).matcher(line)
-                                    if (matcher.matches()) {
-                                        val state =
-                                            Objects.requireNonNull(matcher.group(1))
-                                                .toInt()
-
-                                        if (state > 1) {
-                                            if (!TextUtils.isEmpty(sBuilder)) {
-                                                sBuilder.append("\r\n")
-                                            }
-                                            if (!TextUtils.isEmpty(currentString)) {
-                                                for (j in 0..<currentSpace - firstSpace) {
-                                                    sBuilder.append(" ")
+                                            if (state > 1) {
+                                                if (!TextUtils.isEmpty(sBuilder)) {
+                                                    sBuilder.append("\r\n")
                                                 }
-                                                sBuilder.append(currentString)
+                                                if (!TextUtils.isEmpty(currentString)) {
+                                                    for (j in 0..<currentSpace - firstSpace) {
+                                                        sBuilder.append(" ")
+                                                    }
+                                                    sBuilder.append(currentString)
+                                                }
                                             }
+                                            foundNum = false
                                         }
-                                        foundNum = false
                                     }
                                 }
                             }
@@ -377,28 +380,7 @@ class FragmentWatchingService : Service() {
             sharedPreferences!!.getInt("current_activity_textsize", 14).toFloat()
         mFragmentTv!!.text = EMPTY_MESSAGE
 
-        mFragmentTv!!.setOnTouchListener(object : OnTouchListener {
-            var lastX: Float = 0f
-            var lastY: Float = 0f
-
-            override fun onTouch(v: View?, event: MotionEvent): kotlin.Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        lastX = event.x
-                        lastY = event.y
-                    }
-
-                    MotionEvent.ACTION_MOVE -> {
-                        mParamsFragment!!.x = (event.rawX - lastX).toInt()
-                        mParamsFragment!!.y = (event.rawY - lastY - mStatusbarHeight).toInt()
-                        mWindowManager!!.updateViewLayout(mFragmentTv, mParamsFragment)
-                    }
-
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {}
-                }
-                return false
-            }
-        })
+        attachFloatingTouchAndCopy(mFragmentTv!!, mParamsFragment!!)
 
         mWindowManager!!.addView(mFragmentTv, mParamsFragment)
     }
@@ -413,8 +395,7 @@ class FragmentWatchingService : Service() {
         mParams.gravity = Gravity.START or Gravity.TOP
         mParams.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
 
-        val moveEnable = sharedPreferences!!.getBoolean("current_move", true)
-        updateParamsForMove(moveEnable, mParams)
+        isMoveEnabled = sharedPreferences!!.getBoolean("current_move", true)
 
         return mParams
     }
@@ -422,10 +403,8 @@ class FragmentWatchingService : Service() {
     @SuppressLint("ClickableViewAccessibility")
     private fun initActivityUI() {
         mParamsActivity = initParams()
-        val defaultX = resources.displayMetrics.widthPixels
-        mParamsActivity!!.x = sharedPreferences!!.getInt("current_activity_x", defaultX)
+        mParamsActivity!!.x = sharedPreferences!!.getInt("current_activity_x", 0)
         mParamsActivity!!.y = sharedPreferences!!.getInt("current_activity_y", 0)
-
 
         mActivityTv = TextView(mWindowContext)
         mActivityTv!!.setBackgroundResource(R.drawable.floating_round_bg)
@@ -436,65 +415,78 @@ class FragmentWatchingService : Service() {
             ContextCompat.getColor(applicationContext, android.R.color.white)
         )
 
-        mActivityTv!!.setOnTouchListener(object : OnTouchListener {
-            var lastX: Float = 0f
-            var lastY: Float = 0f
-
-            override fun onTouch(v: View?, event: MotionEvent): kotlin.Boolean {
-                when (event.action) {
-                    MotionEvent.ACTION_DOWN -> {
-                        lastX = event.x
-                        lastY = event.y
-                    }
-
-                    MotionEvent.ACTION_MOVE -> {
-                        mParamsActivity!!.x = (event.rawX - lastX).toInt()
-                        mParamsActivity!!.y = (event.rawY - lastY - mStatusbarHeight).toInt()
-                        mWindowManager!!.updateViewLayout(mActivityTv, mParamsActivity)
-                    }
-
-                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {}
-                }
-                return false
-            }
-        })
-        mActivityTv!!.setOnClickListener(object : View.OnClickListener {
-            private var count = 2
-            private var lastTime: Long = 0
-
-            override fun onClick(v: View?) {
-                val current = System.currentTimeMillis()
-                if (current - lastTime < 500) {
-                    count--
-                    if (count <= 0) {
-                        val clipboardManager =
-                            getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-                        var text: String?
-                        if (!TextUtils.isEmpty(mActivityTv!!.getText())) {
-                            text = mActivityTv!!.getText().toString()
-                            text = text.replace("\r\n", "")
-                        } else {
-                            text = ""
-                        }
-
-                        clipboardManager.text = text
-                        Toast.makeText(
-                            applicationContext,
-                            R.string.copy_toast,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        count = 2
-                    }
-                } else if (count != 2) {
-                    count = 2
-                }
-                lastTime = current
-            }
-        })
+        attachFloatingTouchAndCopy(mActivityTv!!, mParamsActivity!!)
 
         mWindowManager!!.addView(mActivityTv, mParamsActivity)
 
         registerReceivers()
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachFloatingTouchAndCopy(view: TextView, params: WindowManager.LayoutParams) {
+        val touchSlop = ViewConfiguration.get(view.context).scaledTouchSlop
+        view.setOnTouchListener(object : OnTouchListener {
+            var lastX: Float = 0f
+            var lastY: Float = 0f
+            var downRawX: Float = 0f
+            var downRawY: Float = 0f
+            var isDragging: kotlin.Boolean = false
+
+            override fun onTouch(v: View?, event: MotionEvent): kotlin.Boolean {
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        lastX = event.x
+                        lastY = event.y
+                        downRawX = event.rawX
+                        downRawY = event.rawY
+                        isDragging = false
+                        return true
+                    }
+
+                    MotionEvent.ACTION_MOVE -> {
+                        if (!isMoveEnabled) return true
+                        if (!isDragging &&
+                            (abs(event.rawX - downRawX) > touchSlop ||
+                                abs(event.rawY - downRawY) > touchSlop)
+                        ) {
+                            isDragging = true
+                        }
+                        if (isDragging) {
+                            params.x = (event.rawX - lastX).toInt()
+                            params.y = (event.rawY - lastY - mStatusbarHeight).toInt()
+                            mWindowManager?.updateViewLayout(view, params)
+                        }
+                        return true
+                    }
+
+                    MotionEvent.ACTION_UP -> {
+                        if (!isDragging) {
+                            copyFloatingText(view.text)
+                        }
+                        isDragging = false
+                        return true
+                    }
+
+                    MotionEvent.ACTION_CANCEL -> {
+                        isDragging = false
+                        return true
+                    }
+                }
+                return false
+            }
+        })
+    }
+
+    private fun copyFloatingText(rawText: CharSequence?) {
+        val text = rawText?.toString()
+            ?.replace("/\r\n", "/")
+            ?.replace("\r\n", "\n")
+            ?.trim()
+            .orEmpty()
+        if (text.isEmpty() || text == EMPTY_MESSAGE) return
+        val clipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+        clipboardManager.setPrimaryClip(ClipData.newPlainText("current_info", text))
+        Toast.makeText(applicationContext, R.string.copy_toast, Toast.LENGTH_SHORT).show()
     }
 
     private fun registerReceivers() {
@@ -553,15 +545,7 @@ class FragmentWatchingService : Service() {
         moveReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent) {
                 val enable = intent.getBooleanExtra("enable", false)
-                if (mParamsActivity != null) {
-                    updateParamsForMove(enable, mParamsActivity!!)
-                    mWindowManager!!.updateViewLayout(mActivityTv, mParamsActivity)
-                }
-
-                if (mParamsFragment != null) {
-                    updateParamsForMove(enable, mParamsFragment!!)
-                    mWindowManager!!.updateViewLayout(mFragmentTv, mParamsFragment)
-                }
+                isMoveEnabled = enable
                 if (!enable) {
                     savePosition()
                 }
@@ -571,17 +555,6 @@ class FragmentWatchingService : Service() {
             moveReceiver!!,
             IntentFilter(Utils.ACTION_ACTIVITY_MOVE)
         )
-    }
-
-    private fun updateParamsForMove(moveable: kotlin.Boolean, params: WindowManager.LayoutParams) {
-        if (moveable) {
-            params.flags =
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        } else {
-            params.flags =
-                (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                        or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
-        }
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -662,11 +635,11 @@ class FragmentWatchingService : Service() {
         const val ACTION_FRAGMENT_TIME: String = "ACTION_FRAGMENT_TIME"
         private const val TAG = "FragmentWatchingService"
         private const val COMMAND_FRAGMENT_ACTIVITY =
-            "dumpsys activity top | grep -E \" *ACTIVITY +([^ ]+)\""
+            "dumpsys activity top | grep -E ' *ACTIVITY +([^ ]+)'"
         private const val COMMAND_FRAGMENT_ALL =
-            "dumpsys activity top | grep -E \" *ACTIVITY +([^ ]+)|#[0-9]{1,}: .+{|mState=[0-9]\""
-        private const val PATTERN_FOR_NUM = "( +)#(\\d+): +(\\w+)\\{\\w+ #\\d+ .+\\}"
-        private const val PATTERN_FOR_STATE = " +mState=(\\d)+ [\\S ]+"
+            "dumpsys activity top | grep -E ' *ACTIVITY +([^ ]+)|#[0-9]+: .+[{]|^ +[^ ]+[{][0-9a-fA-F]+([}]| #[0-9])|mState=-?[0-9]'"
+        private const val PATTERN_FOR_NUM = "( +)(?:#\\d+: +)?([^\\s{]+)\\{.*"
+        private const val PATTERN_FOR_STATE = " +mState=(-?\\d+)(?: .*)?"
         private const val SEPERATE_MARK = "/\r\n"
         private const val MSG_FAILED_ROOT = 1
         private const val MSG_ACTIVITY = 2

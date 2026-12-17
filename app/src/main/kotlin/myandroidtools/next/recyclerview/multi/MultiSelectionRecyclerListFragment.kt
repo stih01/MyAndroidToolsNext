@@ -21,6 +21,7 @@ import androidx.core.view.MenuProvider
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.BaseActivity
 import myandroidtools.next.MatApp
@@ -39,7 +40,6 @@ import myandroidtools.next.recyclerview.base.RecyclerListView.OnRecyclerItemClic
 import myandroidtools.next.recyclerview.fragment.AppInfoForManageFragment2
 import myandroidtools.next.recyclerview.fragment.CustomProgressDialogFragment
 import myandroidtools.next.recyclerview.multi.MultiSelectionUtils.attach
-import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -70,6 +70,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     protected var mIfwEntry: IfwEntry? = null
     protected var hasLoadIfw: Boolean = false
     protected var useParentIfw: Boolean = false
+    private var loadedWithoutRootInIfw: Boolean = false
     var multiController: MultiSelectionUtils.Controller? = null
         private set
     private var mAdapter: AbstractComponentAdapter<T?>? = null
@@ -106,6 +107,26 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         multiController!!.restoreInstanceState(savedInstanceState)
 
         startLoadData()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                Utils.rootStateFlow.collect { granted ->
+                    if (granted == true && isSupportIfw && !useParentIfw && loadedWithoutRootInIfw
+                        && mContext != null && Utils.isPmByIfw(mContext!!)
+                    ) {
+                        loadedWithoutRootInIfw = false
+                        hasLoadIfw = false
+                        startLoadData()
+                    }
+                }
+            }
+        }
+    }
+
+    internal fun reloadFromParentIfw() {
+        if (!isAdded) return
+        hasLoadIfw = false
+        startLoadData()
     }
 
     fun closeActionMode() {
@@ -121,6 +142,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                 val list = withContext(Dispatchers.IO) { loadData() }
                 setListShown(shown = true, animate = true)
                 mAdapter!!.setData(list)
+                loadedWithoutRootInIfw = isSupportIfw && !useParentIfw
+                    && Utils.isPmByIfw(mContext!!)
+                    && (!hasLoadIfw || mIfwEntry == null || mIfwEntry === IfwEntry.ROOT_ERROR)
 
                 val sharedPreferences = MatApp.getPrefs(mContext!!)
                 if (!sharedPreferences.getBoolean("first_toast", false) && isAdded
@@ -133,7 +157,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                     }
                     sharedPreferences.edit { putBoolean("first_toast", true) }
                 }
-                if (Utils.isPmByIfw(mContext!!) && !hasLoadIfw && mIfwEntry != null && mIfwEntry!!.status < 0) {
+                if (!useParentIfw && Utils.isPmByIfw(mContext!!) && !hasLoadIfw && mIfwEntry != null && mIfwEntry!!.status < 0) {
                     Toast.makeText(
                         mContext,
                         R.string.load_ifw_by_root_failed,
@@ -219,7 +243,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     protected fun loadDataForIfw(packageName: String) {
         if (useParentIfw) {
-            mIfwEntry = AppInfoForManageFragment2.mIfwEntry
+            mIfwEntry = (parentFragment as? AppInfoForManageFragment2)?.mIfwEntry
         } else {
             try {
                 mIfwEntry = IfwUtil.loadIfwFileForPkg(
@@ -231,9 +255,52 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             } catch (e: Exception) {
                 Log.e(TAG, "loadDataForIfw error", e)
             }
-            if (mIfwEntry != null && mIfwEntry != IfwEntry.ROOT_ERROR) {
+            if (mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR) {
                 hasLoadIfw = true
             }
+        }
+    }
+
+    /**
+     * Возвращает актуальный изменяемый [IfwEntry] для сохранения.
+     * Если начальная загрузка завершилась с [IfwEntry.ROOT_ERROR], пытается
+     * перечитать системный файл перед записью, чтобы не затереть существующие правила.
+     */
+    protected fun getOrReloadIfwEntry(packageName: String): IfwEntry? {
+        val parent = if (useParentIfw) parentFragment as? AppInfoForManageFragment2 else null
+        var current = parent?.mIfwEntry ?: mIfwEntry
+        if (current == null || current === IfwEntry.ROOT_ERROR) {
+            val loaded = try {
+                IfwUtil.loadIfwFileForPkg(
+                    mContext!!,
+                    packageName,
+                    IfwUtil.COMPONENT_FLAG_ALL,
+                    false
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Reload IFW entry before save failed", e)
+                null
+            }
+            if (loaded == null || loaded === IfwEntry.ROOT_ERROR) {
+                return null
+            }
+            current = loaded
+            mIfwEntry = current
+            hasLoadIfw = true
+            parent?.mIfwEntry = current
+        } else if (current === IfwEntry.EMPTY) {
+            current = IfwEntry()
+            mIfwEntry = current
+            parent?.mIfwEntry = current
+        }
+        return current
+    }
+
+    protected fun reapplySearchFilterIfExpanded() {
+        val item = searchMenuItem
+        val sv = searchView
+        if (item != null && sv != null && item.isActionViewExpanded) {
+            mAdapter?.filter?.filter(sv.query)
         }
     }
 
@@ -243,16 +310,17 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         } catch (e: Exception) {
             Log.e(TAG, "loadAllMyIfw error", e)
         }
-        if (mIfwEntry != null && mIfwEntry != IfwEntry.ROOT_ERROR) {
+        if (mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR) {
             hasLoadIfw = true
         }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (mIfwEntry != null) {
+        if (!useParentIfw && mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR && mIfwEntry !== IfwEntry.EMPTY) {
             mIfwEntry!!.clear()
         }
+        mIfwEntry = null
     }
 
     protected abstract fun loadData(): MutableList<T?>?
@@ -355,8 +423,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             if (positions.size <= parallelThreshold || pmChannel == BaseActivity.PM_CHANNEL_IFW) 1 else Runtime.getRuntime()
                 .availableProcessors() + 1
 
+        val dialogFm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
         viewLifecycleOwner.lifecycleScope.launch {
-            setProgressDialogVisibility(true)
+            CustomProgressDialogFragment.showProgressDialog(PROGRESS_DIALOG_TAG, dialogFm)
             try {
                 val chunkSize = max(1, positions.size / concurrency)
                 val chunks = positions.toList().chunked(chunkSize)
@@ -377,22 +446,27 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                         }
                     }.awaitAll()
                 }
+                var needReload = false
+                var missingComponentCount = 0
                 for (result in results) {
-                    if (result!!.success || result.errorType == 2) {
-                        reloadData(*mSelectedItems)
-                        if (searchMenuItem!!.isActionViewExpanded) {
-                            mAdapter!!.getFilter().filter(searchView!!.query)
-                        }
+                    if (result.success || result.errorType == 2) {
+                        needReload = true
                         if (result.errorType == 2) {
-                            Toast.makeText(
-                                mContext,
-                                if (positions.size == 1) R.string.component_not_exist else R.string.a_component_not_exist,
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            missingComponentCount++
                         }
                     } else {
                         handleDisableError(result)
                     }
+                }
+                if (needReload) {
+                    reloadData(*mSelectedItems)
+                }
+                if (missingComponentCount > 0) {
+                    Toast.makeText(
+                        mContext,
+                        if (positions.size == 1) R.string.component_not_exist else R.string.a_component_not_exist,
+                        Toast.LENGTH_SHORT
+                    ).show()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -400,7 +474,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                 Log.e(TAG, "Disable task failed", e)
                 Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
             } finally {
-                setProgressDialogVisibility(false)
+                CustomProgressDialogFragment.hideProgressDialog(PROGRESS_DIALOG_TAG, dialogFm)
             }
         }
     }
@@ -411,7 +485,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             return disableByShizuku(params)
         } else if (pmChannel == BaseActivity.PM_CHANNEL_IFW && this.isSupportIfw) {
             result.success = disableByIfw(*params)
-            if (!result.success) result.errorType = 4
+            if (!result.success) {
+                result.errorType = if (!Utils.isRootGrantedOrInit()) 0 else 4
+            }
         } else {
             result = disableByPm(params)
         }
@@ -486,8 +562,11 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             val r = Utils.runMultiPmDisableCommand(builder.toString())
             if (r == -2) result.errorType = 2
             result.success = r > 0
+            if (!result.success && r != -2) {
+                Utils.refreshRootAccess(force = true)
+            }
         } else {
-            result.success = Shell.cmd(builder.toString()).exec().isSuccess
+            result.success = false
         }
         return result
     }
@@ -499,25 +578,6 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     override fun onQueryTextSubmit(query: String?): Boolean {
         return true
-    }
-
-    private fun setProgressDialogVisibility(visible: Boolean) {
-        if (activity == null || requireActivity().isFinishing) return
-        var dialog = requireActivity().supportFragmentManager
-            .findFragmentByTag("dialog") as CustomProgressDialogFragment?
-        if (visible) {
-            if (dialog == null) {
-                dialog = CustomProgressDialogFragment()
-                dialog.setStyle(DialogFragment.STYLE_NO_TITLE, 0)
-                dialog.setCancelable(false)
-            }
-            if (!dialog.isVisible) {
-                try {
-                    dialog.show(requireActivity().supportFragmentManager, "dialog")
-                } catch (ignored: Exception) {
-                }
-            }
-        } else dialog?.dismissAllowingStateLoss()
     }
 
     override fun onItemClick(position: Int, v: View?) {
@@ -549,5 +609,6 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     companion object {
         private const val TAG = "MultiSelRecyclerLF"
+        private const val PROGRESS_DIALOG_TAG = "dialog"
     }
 }

@@ -27,6 +27,8 @@ import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.helper.DBHelper
 import myandroidtools.next.helper.DBHelper.Companion.getInstance
+import myandroidtools.next.helper.IfwUtil
+import myandroidtools.next.helper.IfwUtil.IfwEntry
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.model.ActionEntry
 import myandroidtools.next.model.ReceiverEntry
@@ -37,7 +39,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
+import java.io.File
 import java.io.IOException
+import java.util.UUID
 
 class ActionRecyclerListFragment : RecyclerListFragment() {
     private val allActions = arrayOf<String?>(
@@ -96,25 +100,25 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
     }
 
     private fun updateSingleLine(position: Int) {
-        val entry = actionAdapter!!.getItem(position) as ActionEntry
+        val adapter = actionAdapter ?: return
+        if (position < 0 || position >= adapter.itemCount) return
+        val entry = adapter.getItem(position) as ActionEntry
+        val actionName = entry.actionName ?: return
+        val ctx = mContext?.applicationContext ?: return
+        clickedPos = -1
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val updatedEntry = withContext(Dispatchers.IO) {
-                    val db = getInstance(mContext?.applicationContext).readableDatabase
-                    val sql = "select sum(enabled) from receiver where _id in " +
-                            "(select receiver_id from a_r where action_id= " +
-                            "(select _id from `action` where action_name=?))"
-                    db.rawQuery(sql, arrayOf(entry.actionName)).use { cursor ->
-                        if (cursor.moveToFirst()) {
-                            entry.disabledNum = entry.totalNum - cursor.getInt(0)
-                        }
-                    }
-                    entry
+                val (totalCount, disabledCount) = withContext(Dispatchers.IO) {
+                    val isIfw = Utils.isPmByIfw(ctx)
+                    val ifwEntry = if (isIfw) loadIfwReceiversForCount(ctx) else null
+                    val db = getInstance(ctx).readableDatabase
+                    countReceiversForAction(db, actionName, isIfw, ifwEntry)
                 }
-                actionAdapter!!.updateLine(
-                    position,
-                    updatedEntry
-                )
+                entry.totalNum = totalCount
+                entry.disabledNum = disabledCount
+                if (isAdded) {
+                    actionAdapter?.updateLine(position, entry)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -125,6 +129,57 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
                 )
             }
         }
+    }
+
+    private fun loadIfwReceiversForCount(ctx: Context): IfwEntry? {
+        val cacheBase = Utils.getExternalCachePath(ctx) ?: ctx.cacheDir.absolutePath
+        val tempDir = File(cacheBase, "action_ifw_${UUID.randomUUID()}")
+        return try {
+            IfwUtil.loadAllIfwFile(IfwUtil.COMPONENT_FLAG_RECEIVER, tempDir, false)
+        } catch (e: Exception) {
+            Log.e(TAG, "loadIfwReceiversForCount failed", e)
+            null
+        } finally {
+            try {
+                Utils.deleteFile(tempDir)
+            } catch (_: Throwable) {
+                // игнорируем ошибку очистки временной папки
+            }
+        }
+    }
+
+    private fun countReceiversForAction(
+        db: SQLiteDatabase,
+        actionName: String,
+        isIfw: Boolean,
+        ifwEntry: IfwEntry?
+    ): Pair<Int, Int> {
+        var total = 0
+        var disabled = 0
+        val sql = "select package_name, class_name, enabled from receiver where _id in " +
+            "(select receiver_id from a_r where action_id = " +
+            "(select _id from `action` where action_name=?))"
+        db.rawQuery(sql, arrayOf(actionName)).use { cursor ->
+            while (cursor.moveToNext()) {
+                total++
+                if (isIfw) {
+                    val pkg = cursor.getString(0)
+                    val cls = cursor.getString(1)
+                    if (pkg != null && IfwUtil.isComponentInIfw(
+                            pkg,
+                            cls,
+                            IfwUtil.COMPONENT_FLAG_RECEIVER,
+                            ifwEntry
+                        )
+                    ) {
+                        disabled++
+                    }
+                } else if (cursor.getInt(2) != 1) {
+                    disabled++
+                }
+            }
+        }
+        return total to disabled
     }
 
     private fun startLoadActions() {
@@ -147,37 +202,75 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
 
     @Throws(Exception::class)
     private fun loadActionsInternal(): MutableList<ActionEntry?> {
-        val db = getInstance(mContext?.applicationContext).writableDatabase
+        val ctx = mContext ?: return ArrayList()
+        val isIfw = Utils.isPmByIfw(ctx)
+        // Загружаем IFW-правила до открытия транзакции SQLite, чтобы не держать write-lock во время root-команды.
+        val ifwEntry = if (isIfw) loadIfwReceiversForCount(ctx) else null
+        val db = getInstance(ctx.applicationContext).writableDatabase
         return db.transaction {
-            try {
-                delete(DBHelper.RECEIVER_TABLE_NAME, null, null)
-                delete(DBHelper.ACTION_TABLE_NAME, null, null)
-                delete(DBHelper.A_R_TABLE_NAME, null, null)
+            delete(DBHelper.RECEIVER_TABLE_NAME, null, null)
+            delete(DBHelper.ACTION_TABLE_NAME, null, null)
+            delete(DBHelper.A_R_TABLE_NAME, null, null)
 
-                val pm = mContext!!.getPackageManager()
-                query(
-                    DBHelper.APPS_TABLE_NAME,
-                    DBHelper.APPS_TABLE_COLUMNS,
-                    null,
-                    null,
-                    null,
-                    null,
-                    null
-                ).use { cursor ->
-                    val nameIdx = cursor.getColumnIndex(DBHelper.APPS_TABLE_COLUMNS[1])
-                    val pkgIdx = cursor.getColumnIndex(DBHelper.APPS_TABLE_COLUMNS[2])
-                    while (cursor.moveToNext()) {
-                        val appName = cursor.getString(nameIdx)
-                        val packageName = cursor.getString(pkgIdx)
-                        processPackageManifest(this, pm, packageName, appName)
-                    }
+            val pm = ctx.getPackageManager()
+            query(
+                DBHelper.APPS_TABLE_NAME,
+                DBHelper.APPS_TABLE_COLUMNS,
+                null,
+                null,
+                null,
+                null,
+                null
+            ).use { cursor ->
+                val nameIdx = cursor.getColumnIndex(DBHelper.APPS_TABLE_COLUMNS[1])
+                val pkgIdx = cursor.getColumnIndex(DBHelper.APPS_TABLE_COLUMNS[2])
+                while (cursor.moveToNext()) {
+                    val appName = cursor.getString(nameIdx)
+                    val packageName = cursor.getString(pkgIdx)
+                    processPackageManifest(this, pm, packageName, appName)
                 }
-                val result: MutableList<ActionEntry?> = ArrayList()
-                if (IS_ALL_SHOWN) {
+            }
+            val result: MutableList<ActionEntry?> = ArrayList()
+            if (IS_ALL_SHOWN) {
+                if (isIfw) {
+                    val sql =
+                        "select receiver.package_name, receiver.class_name, `action`.action_name " +
+                            "from receiver, `action`, a_r where receiver._id=a_r.receiver_id and a_r.action_id=`action`._id"
+                    val counts = HashMap<String, IntArray>()
+                    rawQuery(sql, null).use { c ->
+                        while (c.moveToNext()) {
+                            val pkg = c.getString(0)
+                            val cls = c.getString(1)
+                            val actionName = c.getString(2) ?: continue
+                            val stat = counts.getOrPut(actionName) { intArrayOf(0, 0) }
+                            stat[0]++
+                            if (pkg != null && IfwUtil.isComponentInIfw(
+                                    pkg,
+                                    cls,
+                                    IfwUtil.COMPONENT_FLAG_RECEIVER,
+                                    ifwEntry
+                                )
+                            ) {
+                                stat[1]++
+                            }
+                        }
+                    }
+                    for ((actionName, stat) in counts) {
+                        val entry = ActionEntry()
+                        entry.totalNum = stat[0]
+                        entry.disabledNum = stat[1]
+                        entry.actionName = actionName
+                        result.add(entry)
+                    }
+                    result.sortWith { a, b ->
+                        val cmp = (b?.totalNum ?: 0).compareTo(a?.totalNum ?: 0)
+                        if (cmp != 0) cmp else (b?.disabledNum ?: 0).compareTo(a?.disabledNum ?: 0)
+                    }
+                } else {
                     val sql =
                         "select count(receiver._id) as total, sum(receiver.enabled) as enable_num, `action`.action_name " +
-                                "from receiver, `action`, a_r where receiver._id=a_r.receiver_id and a_r.action_id=`action`._id " +
-                                "group by a_r.action_id order by total desc, total-enable_num desc"
+                            "from receiver, `action`, a_r where receiver._id=a_r.receiver_id and a_r.action_id=`action`._id " +
+                            "group by a_r.action_id order by total desc, total-enable_num desc"
                     rawQuery(sql, null).use { c ->
                         while (c.moveToNext()) {
                             val entry = ActionEntry()
@@ -187,25 +280,19 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
                             result.add(entry)
                         }
                     }
-                } else {
-                    for (action in allActions) {
-                        val sql = "select count(_id), sum(enabled) from receiver where _id in " +
-                                "(select receiver_id from a_r where action_id =" +
-                                "(select _id from `action` where action_name=?))"
-                        rawQuery(sql, arrayOf(action)).use { c ->
-                            if (c.moveToFirst()) {
-                                val entry = ActionEntry()
-                                entry.actionName = action
-                                entry.totalNum = c.getInt(0)
-                                entry.disabledNum = c.getInt(0) - c.getInt(1)
-                                result.add(entry)
-                            }
-                        }
-                    }
                 }
-                return@transaction result
-            } finally {
+            } else {
+                for (action in allActions) {
+                    val actionName = action ?: continue
+                    val (total, disabled) = countReceiversForAction(this, actionName, isIfw, ifwEntry)
+                    val entry = ActionEntry()
+                    entry.actionName = actionName
+                    entry.totalNum = total
+                    entry.disabledNum = disabled
+                    result.add(entry)
+                }
             }
+            return@transaction result
         }
     }
 

@@ -2,21 +2,20 @@ package myandroidtools.next.helper
 
 import android.content.ComponentName
 import android.content.Context
-import android.os.Environment
 import android.text.TextUtils
 import android.util.Log
 import android.util.Xml
 import androidx.collection.ArrayMap
+import com.topjohnwu.superuser.Shell
 import myandroidtools.next.model.BackupEntry
 import myandroidtools.next.model.ComponentEntry
 import myandroidtools.next.recyclerview.adapter.AbstractComponentAdapter
-import myandroidtools.next.recyclerview.fragment.AppInfoForManageFragment2
 import org.xmlpull.v1.XmlPullParser
+import org.xmlpull.v1.XmlPullParserException
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileWriter
 import java.io.IOException
-import java.util.Objects
 
 object IfwUtil {
     const val COMPONENT_FLAG_ACTIVITY: Int = 0x01
@@ -24,10 +23,10 @@ object IfwUtil {
     const val COMPONENT_FLAG_SERVICE: Int = 0x100
     const val COMPONENT_FLAG_ALL: Int = 0x111
     const val BACKUP_LOCAL_FILE_EXT: String = ".ifw"
-    const val BACKUP_SYSTEM_FILE_EXT_OF_STANDARD: String = ".xml" //标准ifw备份后缀
+    const val BACKUP_SYSTEM_FILE_EXT_OF_STANDARD: String = ".xml" // стандартный суффикс IFW-правил
 
     const val BACKUP_SYSTEM_FILE_EXT_OF_MINE: String =
-        "$$BACKUP_SYSTEM_FILE_EXT_OF_STANDARD" //本App备份ifw使用的后缀
+        "\$$BACKUP_SYSTEM_FILE_EXT_OF_STANDARD" // суффикс IFW-файлов этого приложения ($.xml)
     private const val TAG = "IfwUtil"
     private const val SYSTEM_PROPERTY_EFS_ENABLED = "persist.security.efs.enabled"
 
@@ -37,7 +36,6 @@ object IfwUtil {
         ifwEntry: IfwEntry?,
         adapter: AbstractComponentAdapter<out ComponentEntry?>,
         cType: Int,
-        useParentIfw: Boolean,
         vararg positions: Int
     ): Boolean {
         return saveComponentIfw(
@@ -46,12 +44,10 @@ object IfwUtil {
             ifwEntry,
             adapter,
             cType,
-            useParentIfw,
             null,
             *positions
         )
     }
-
 
     fun saveComponentIfw(
         context: Context,
@@ -59,43 +55,75 @@ object IfwUtil {
         ifwEntry: IfwEntry?,
         adapter: AbstractComponentAdapter<out ComponentEntry?>,
         cType: Int,
-        useParentIfw: Boolean,
         localTempDir: File?,
         vararg positions: Int
     ): Boolean {
-        var ifwEntry = ifwEntry
         if (positions.isEmpty()) {
             return true
         }
-        if (ifwEntry == null || ifwEntry === IfwEntry.EMPTY) {
-            ifwEntry = IfwEntry()
-            if (useParentIfw) {
-                AppInfoForManageFragment2.mIfwEntry = ifwEntry
-            }
+        // Не перезаписываем /data/system/ifw, если не удалось прочитать существующие правила.
+        if (ifwEntry == null || ifwEntry === IfwEntry.ROOT_ERROR || ifwEntry === IfwEntry.EMPTY) {
+            return false
         }
-        val componentMap = getComponentMapInIfw(cType, ifwEntry)
-        var entry: ComponentEntry?
+        val componentMap = getComponentMapInIfwOrNull(cType, ifwEntry) ?: return false
+
+        // Готовим изменённый снимок для пакета до записи на диск, чтобы при ошибке
+        // сохранения состояние в памяти и локальный кэш не расходились с /data/system/ifw.
+        val existingSet = componentMap[packageName]
+        val updatedSet: MutableSet<String?> =
+            if (existingSet != null) HashSet(existingSet) else HashSet()
+        var changed = false
         for (pos in positions) {
-            entry = adapter.getItem(pos)
-            if (entry == null) {
+            if (pos < 0 || pos >= adapter.itemCount) {
                 continue
             }
-            var cls = entry.className
-            if (cls!!.startsWith(".")) {
-                cls = entry.packageName + cls
-            }
-            val componentSet: MutableSet<String?> =
-                componentMap.computeIfAbsent(packageName) { _: String? -> HashSet() }
+            val entry = adapter.getItem(pos) ?: continue
+            val cls = normalizeClassName(entry.packageName ?: packageName, entry.className)
+                ?: continue
             if (entry.isIfwed) {
-                componentSet.remove(cls)
+                if (updatedSet.remove(cls)) changed = true
             } else {
-                componentSet.add(cls)
+                if (updatedSet.add(cls)) changed = true
+            }
+        }
+        if (!changed) {
+            return true
+        }
+
+        val stagedEntry = IfwEntry().apply {
+            copyPackageSet(ifwEntry.activityMap, activityMap, packageName)
+            copyPackageSet(ifwEntry.receiverMap, receiverMap, packageName)
+            copyPackageSet(ifwEntry.serviceMap, serviceMap, packageName)
+            val targetMap = getComponentMapInIfwOrNull(cType, this)!!
+            if (updatedSet.isEmpty()) {
+                targetMap.remove(packageName)
+            } else {
+                targetMap[packageName] = updatedSet
             }
         }
 
-        return saveIfwEntryToSystemFile(context, packageName, ifwEntry, localTempDir)
+        if (!saveIfwEntryToSystemFile(context, packageName, stagedEntry, localTempDir)) {
+            return false
+        }
+
+        if (updatedSet.isEmpty()) {
+            componentMap.remove(packageName)
+        } else {
+            componentMap[packageName] = updatedSet
+        }
+        return true
     }
 
+    private fun copyPackageSet(
+        source: Map<String, MutableSet<String?>>,
+        target: MutableMap<String, MutableSet<String?>>,
+        packageName: String
+    ) {
+        val set = source[packageName]
+        if (!set.isNullOrEmpty()) {
+            target[packageName] = HashSet(set)
+        }
+    }
 
     @Throws(IOException::class)
     fun saveComponentIfwToLocal(
@@ -108,12 +136,15 @@ object IfwUtil {
         }
         val ifwEntry = IfwEntry()
         for (entry in list) {
-            val componentMap = getComponentMapInIfw(entry.cType, ifwEntry)
+            val componentMap = getComponentMapInIfwOrNull(entry.cType, ifwEntry) ?: continue
+            val cls = normalizeClassName(packageName, entry.className) ?: continue
             val componentSet: MutableSet<String?> =
                 componentMap.computeIfAbsent(packageName) { _: String? -> HashSet() }
-            componentSet.add(entry.className)
+            componentSet.add(cls)
         }
-        saveIfwEntryToLocalFile(packageName, ifwEntry, tempDir)
+        if (!isPackageIfwEmpty(packageName, ifwEntry)) {
+            saveIfwEntryToLocalFile(packageName, ifwEntry, tempDir)
+        }
     }
 
     private fun buildIfwEntryToString(
@@ -135,16 +166,20 @@ object IfwUtil {
         if (!componentMap.isNullOrEmpty()) {
             val set = componentMap[packageName]
             if (!set.isNullOrEmpty()) {
+                val escapedPkg = escapeXmlAttr(packageName)
+                val pkgPrefix = "$packageName."
                 sBuilder.append("  <").append(tagName).append(" block=\"true\" log=\"false\">\n")
                 for (className in set) {
-                    var cls: String? = className
-                    if (className != null && className.startsWith(packageName)) {
-                        cls = "." + className.substring(packageName.length + 1)
+                    val rawCls = className ?: continue
+                    val shortOrFull = if (rawCls.startsWith(pkgPrefix)) {
+                        rawCls.substring(packageName.length)
+                    } else {
+                        rawCls
                     }
                     sBuilder.append("    <component-filter name=\"")
-                        .append(packageName)
+                        .append(escapedPkg)
                         .append("/")
-                        .append(cls)
+                        .append(escapeXmlAttr(shortOrFull))
                         .append("\" />\n")
                 }
                 sBuilder.append("  </").append(tagName).append(">\n")
@@ -152,6 +187,26 @@ object IfwUtil {
         }
     }
 
+    private fun escapeXmlAttr(value: String): String {
+        val sb = StringBuilder(value.length)
+        for (ch in value) {
+            when (ch) {
+                '&' -> sb.append("&amp;")
+                '<' -> sb.append("&lt;")
+                '>' -> sb.append("&gt;")
+                '"' -> sb.append("&quot;")
+                '\'' -> sb.append("&apos;")
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun isPackageIfwEmpty(packageName: String, ifwEntry: IfwEntry): Boolean {
+        return ifwEntry.serviceMap[packageName].isNullOrEmpty() &&
+            ifwEntry.activityMap[packageName].isNullOrEmpty() &&
+            ifwEntry.receiverMap[packageName].isNullOrEmpty()
+    }
 
     private fun saveIfwEntryToSystemFile(
         context: Context,
@@ -159,6 +214,9 @@ object IfwUtil {
         ifwEntry: IfwEntry,
         localTempDir: File?
     ): Boolean {
+        if (isPackageIfwEmpty(packageName, ifwEntry)) {
+            return removePackageIfwFromSystem(context, packageName, localTempDir)
+        }
         val sBuilder = StringBuilder("<rules>\n")
         buildIfwEntryToString(sBuilder, packageName, ifwEntry)
         sBuilder.append("</rules>\n")
@@ -166,6 +224,23 @@ object IfwUtil {
         return saveIfwStringToSystemFile(context, sBuilder.toString(), packageName, localTempDir)
     }
 
+    private fun removePackageIfwFromSystem(
+        context: Context,
+        packageName: String,
+        localTempDir: File?
+    ): Boolean {
+        val destPath = "$systemIfwDir${File.separator}$packageName$BACKUP_SYSTEM_FILE_EXT_OF_MINE"
+        val cmd = Utils.wrapRootFsCommand("rm -f ${Utils.quoteSh(destPath)}")
+        if (!Utils.runRootCommand(cmd)) {
+            Utils.refreshRootAccess(force = true)
+            return false
+        }
+        val tempFile = getLocalTempIfwFile(context, packageName, localTempDir)
+        if (tempFile.exists()) {
+            tempFile.delete()
+        }
+        return true
+    }
 
     @JvmStatic
     fun saveIfwEntryToMySystemFile(context: Context, ifwEntry: IfwEntry): Boolean {
@@ -186,7 +261,6 @@ object IfwUtil {
         return true
     }
 
-
     @Throws(IOException::class)
     private fun saveIfwEntryToLocalFile(
         packageName: String,
@@ -202,33 +276,41 @@ object IfwUtil {
 
     private fun saveIfwStringToSystemFile(
         context: Context,
-        content: String?,
+        content: String,
         pkgName: String,
         localTempDir: File?
     ): Boolean {
-        val tempRelativePath = getLocalRelativeTempIfwPath(context, pkgName, localTempDir)
-        val tempFile = File(Environment.getExternalStorageDirectory(), tempRelativePath)
-        val destPath: String =
-            systemIfwDir + File.separator + pkgName + BACKUP_SYSTEM_FILE_EXT_OF_MINE
+        val tempFile = getLocalTempIfwFile(context, pkgName, localTempDir)
+        val parentDir = tempFile.parentFile
+        if (parentDir != null && !parentDir.exists() && !parentDir.mkdirs()) {
+            Log.e(TAG, "Failed to create IFW cache dir: ${parentDir.absolutePath}")
+            return false
+        }
+        val stagingFile = File(parentDir, "${tempFile.name}.tmp")
+        val destPath = "$systemIfwDir${File.separator}$pkgName$BACKUP_SYSTEM_FILE_EXT_OF_MINE"
         try {
-            FileWriter(tempFile, false).use { writer ->
+            stagingFile.bufferedWriter(Charsets.UTF_8).use { writer ->
                 writer.write(content)
-                writer.flush()
-                writer.close()
-                val result = copy(tempRelativePath, destPath)
-                if (result) {
-                    return true
-                }
             }
+            if (!copy(stagingFile, destPath)) {
+                return false
+            }
+            if (tempFile.exists()) {
+                tempFile.delete()
+            }
+            if (!stagingFile.renameTo(tempFile)) {
+                stagingFile.copyTo(tempFile, overwrite = true)
+            }
+            return true
         } catch (e: Exception) {
             Log.e(TAG, "saveIfwStringToSystemFile error", e)
             Utils.err(TAG, "saveIfwStringToSystemFile error", e)
+            return false
+        } finally {
+            if (stagingFile.exists()) {
+                stagingFile.delete()
+            }
         }
-
-        if (tempFile.exists()) {
-            tempFile.delete()
-        }
-        return false
     }
 
     @Throws(IOException::class)
@@ -240,36 +322,79 @@ object IfwUtil {
         }
     }
 
-    private fun copy(srcRelativePath: String?, destPath: String?): Boolean {
-        val cpResult =
-            Utils.runRootCommand($$"cp -f $EXTERNAL_STORAGE/$$srcRelativePath $$destPath \n")
-                    || Utils.runRootCommand($$"cat $EXTERNAL_STORAGE/$$srcRelativePath > $$destPath \n")
-        if (!cpResult) {
-            return false
+    private fun copy(srcFile: File, destPath: String): Boolean {
+        val qSrc = Utils.quoteSh(srcFile.absolutePath)
+        val qDir = Utils.quoteSh(systemIfwDir)
+        val qDest = Utils.quoteSh(destPath)
+        val rawCmd =
+            "if [ ! -d $qDir ]; then mkdir -p $qDir && chmod 700 $qDir || exit 1; fi; " +
+                "(cp -f $qSrc $qDest || cat $qSrc > $qDest) && chmod 644 $qDest"
+        val success = Utils.runRootCommand(Utils.wrapRootFsCommand(rawCmd))
+        if (!success) {
+            Utils.refreshRootAccess(force = true)
         }
-        return Utils.runRootCommand("chmod 644 $destPath")
+        return success
     }
 
-
+    /**
+     * Копирует содержимое системного каталога IFW в [destDir].
+     * Возвращает `true` при успехе (включая случай, когда системный каталог IFW ещё не создан),
+     * и `false` при отсутствии root-прав или ошибке копирования.
+     */
     @JvmStatic
     fun copySysIfwToTempDir(destDir: File): Boolean {
-        val srcDir: String = systemIfwDir
-        val tempRelativePath = getLocalRelativeTempIfwPath(destDir)
-        return !Utils.runRootCommand($$"cp -fR $$srcDir/. $EXTERNAL_STORAGE/$$tempRelativePath")
+        if (!destDir.exists() && !destDir.mkdirs()) {
+            return false
+        }
+        if (!Utils.isRootGrantedOrInit()) {
+            return false
+        }
+        val qSysDir = Utils.quoteSh(systemIfwDir)
+        val qDestDir = Utils.quoteSh(destDir.absolutePath)
+        val rawCmd =
+            "if [ -d $qSysDir ]; then " +
+                "cp -fR $qSysDir/. $qDestDir || exit 1; " +
+                "find $qDestDir -type f -exec chmod 666 {} + 2>/dev/null; " +
+                "fi; exit 0"
+        val success = Utils.runRootCommand(Utils.wrapRootFsCommand(rawCmd))
+        if (!success) {
+            Utils.refreshRootAccess(force = true)
+        }
+        return success
     }
 
     @JvmStatic
     fun copyToIfwDir(srcDir: File): Boolean {
-        val destDir: String = systemIfwDir
-        val tempRelativePath = getLocalRelativeTempIfwPath(srcDir)
-        if (!Utils.runRootCommand($$"cp -fR $EXTERNAL_STORAGE/$$tempRelativePath/. $$destDir")) {
+        if (!Utils.isRootGrantedOrInit()) {
             return false
         }
-        val chmodCmd = String.format(
-            "find %s -name '*%s'|xargs chmod 644",
-            destDir, BACKUP_SYSTEM_FILE_EXT_OF_MINE
-        )
-        return Utils.runRootCommand(chmodCmd)
+        val files = srcDir.listFiles { file ->
+            file.isFile && (
+                file.name.endsWith(BACKUP_SYSTEM_FILE_EXT_OF_MINE) ||
+                    file.name.endsWith(BACKUP_SYSTEM_FILE_EXT_OF_STANDARD)
+                )
+        } ?: return false
+        if (files.isEmpty()) {
+            return true
+        }
+        val qDestDir = Utils.quoteSh(systemIfwDir)
+        val rawCmd = buildString {
+            append("if [ ! -d ").append(qDestDir).append(" ]; then ")
+            append("mkdir -p ").append(qDestDir).append(" && chmod 700 ").append(qDestDir)
+            append(" || exit 1; fi; ")
+            for (f in files) {
+                val qSrcFile = Utils.quoteSh(f.absolutePath)
+                val qTarget = Utils.quoteSh("$systemIfwDir${File.separator}${f.name}")
+                append("(cp -f ").append(qSrcFile).append(' ').append(qTarget)
+                append(" || cat ").append(qSrcFile).append(" > ").append(qTarget)
+                append(") && chmod 644 ").append(qTarget).append(" || exit 1; ")
+            }
+        }
+        val success = Utils.runRootCommand(Utils.wrapRootFsCommand(rawCmd))
+        if (!success) {
+            Utils.refreshRootAccess(force = true)
+        }
+        return success
     }
 
     private val isEncryptedFilesystemEnabled: Boolean
@@ -312,63 +437,81 @@ object IfwUtil {
         cType: Int,
         loadLocalFirst: Boolean
     ): IfwEntry {
-        val tempRelativePath = getLocalRelativeTempIfwPath(context, packageName)
+        val tempFile = getLocalTempIfwFile(context, packageName, null)
         if (!loadLocalFirst) {
-            val command = String.format(
-                $$"find %s -name '%s' | xargs cat > $EXTERNAL_STORAGE/%s",
-                systemIfwDir,
-                packageName + "\\" + BACKUP_SYSTEM_FILE_EXT_OF_MINE,
-                tempRelativePath
-            )
-            if (!Utils.runRootCommand(command)) {
+            if (!Utils.isRootGrantedOrInit()) {
                 return IfwEntry.ROOT_ERROR
+            }
+            val sysPath = "$systemIfwDir${File.separator}$packageName$BACKUP_SYSTEM_FILE_EXT_OF_MINE"
+            val qSys = Utils.quoteSh(sysPath)
+            val readCmd = Utils.wrapRootFsCommand("if [ -f $qSys ]; then cat $qSys; fi")
+            val shellResult = Shell.cmd(readCmd).exec()
+            if (!shellResult.isSuccess) {
+                Utils.refreshRootAccess(force = true)
+                return IfwEntry.ROOT_ERROR
+            }
+            val lines = shellResult.out
+            tempFile.parentFile?.mkdirs()
+            if (lines.isEmpty()) {
+                if (tempFile.exists()) {
+                    tempFile.delete()
+                }
+                return IfwEntry()
+            }
+            tempFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+                for (line in lines) {
+                    if (line != null) {
+                        writer.write(line)
+                        writer.newLine()
+                    }
+                }
             }
         }
 
-        return parseIfwFile(
-            cType,
-            packageName,
-            File(Environment.getExternalStorageDirectory(), tempRelativePath)
-        )
+        return parseIfwFile(cType, packageName, tempFile)
     }
 
     @JvmStatic
     @Throws(Exception::class)
     fun loadAllIfwFile(cType: Int, ifwTempDir: File, loadLocalFirst: Boolean): IfwEntry {
-        if (!ifwTempDir.exists()) {
-            ifwTempDir.mkdirs()
+        if (!ifwTempDir.exists() && !ifwTempDir.mkdirs()) {
+            throw IOException("Failed to create temp dir: ${ifwTempDir.absolutePath}")
         }
 
         if (!loadLocalFirst) {
-            if (copySysIfwToTempDir(ifwTempDir)) {
+            if (!copySysIfwToTempDir(ifwTempDir)) {
                 return IfwEntry.ROOT_ERROR
             }
         }
 
         val ifw = IfwEntry()
-        for (f in Objects.requireNonNull(ifwTempDir.listFiles())) {
-            if (f.isDirectory()) {
-                f.delete()
+        val files = ifwTempDir.listFiles() ?: return ifw
+        for (f in files) {
+            if (f.isDirectory) {
+                Utils.deleteFile(f)
                 continue
             }
 
             if (!loadLocalFirst) {
-                if (!f.getName().endsWith(BACKUP_SYSTEM_FILE_EXT_OF_MINE)) {
+                if (!f.name.endsWith(BACKUP_SYSTEM_FILE_EXT_OF_MINE)) {
                     f.delete()
                 } else {
-                    val name = f.getName().substring(
+                    val name = f.name.substring(
                         0,
-                        f.getName().length - BACKUP_SYSTEM_FILE_EXT_OF_MINE.length
+                        f.name.length - BACKUP_SYSTEM_FILE_EXT_OF_MINE.length
                     ) + BACKUP_LOCAL_FILE_EXT
-                    val newF = File(f.getParent(), name)
+                    val newF = File(f.parentFile, name)
                     if (newF.exists()) {
                         newF.delete()
                     }
-                    f.renameTo(newF)
+                    if (!f.renameTo(newF)) {
+                        f.copyTo(newF, overwrite = true)
+                        f.delete()
+                    }
                     parseIfwFile(ifw, cType, null, newF)
                 }
             } else {
-                if (!f.getName().endsWith(BACKUP_LOCAL_FILE_EXT)) {
+                if (!f.name.endsWith(BACKUP_LOCAL_FILE_EXT)) {
                     f.delete()
                 } else {
                     parseIfwFile(ifw, cType, null, f)
@@ -379,25 +522,25 @@ object IfwUtil {
         return ifw
     }
 
-    private fun getComponentMapInIfw(
+    private fun getComponentMapInIfwOrNull(
         cType: Int,
         ifwEntry: IfwEntry
-    ): MutableMap<String, MutableSet<String?>> {
-        var componentMap: MutableMap<String, MutableSet<String?>>? = null
-        when (cType) {
-            COMPONENT_FLAG_SERVICE -> {
-                componentMap = ifwEntry.serviceMap
-            }
-
-            COMPONENT_FLAG_ACTIVITY -> {
-                componentMap = ifwEntry.activityMap
-            }
-
-            COMPONENT_FLAG_RECEIVER -> {
-                componentMap = ifwEntry.receiverMap
-            }
+    ): MutableMap<String, MutableSet<String?>>? {
+        return when (cType) {
+            COMPONENT_FLAG_SERVICE -> ifwEntry.serviceMap
+            COMPONENT_FLAG_ACTIVITY -> ifwEntry.activityMap
+            COMPONENT_FLAG_RECEIVER -> ifwEntry.receiverMap
+            else -> null
         }
-        return componentMap!!
+    }
+
+    private fun normalizeClassName(packageName: String, className: String?): String? {
+        if (className.isNullOrEmpty()) return null
+        return when {
+            className.startsWith(".") -> packageName + className
+            !className.contains('.') -> "$packageName.$className"
+            else -> className
+        }
     }
 
     fun isComponentInIfw(
@@ -410,32 +553,20 @@ object IfwUtil {
             return false
         }
 
-        val componentMap = getComponentMapInIfw(cType, ifwEntry)
-
-        return componentMap[packageName] != null && Objects.requireNonNull<MutableSet<String?>>(
-            componentMap[packageName]
-        ).contains(className)
+        val componentMap = getComponentMapInIfwOrNull(cType, ifwEntry) ?: return false
+        val normalized = normalizeClassName(packageName, className) ?: return false
+        val set = componentMap[packageName] ?: return false
+        return set.contains(normalized) || set.contains(className)
     }
 
-    private fun getLocalRelativeTempIfwPath(context: Context, packageName: String): String {
-        return getLocalRelativeTempIfwPath(context, packageName, null)
-    }
-
-    private fun getLocalRelativeTempIfwPath(
+    private fun getLocalTempIfwFile(
         context: Context,
         packageName: String,
         localTempDir: File?
-    ): String {
-        var dir = localTempDir
-        if (localTempDir == null) {
-            dir = context.externalCacheDir
-        }
-        val full = File(dir, packageName + BACKUP_LOCAL_FILE_EXT)
-        return getLocalRelativeTempIfwPath(full)
-    }
-
-    private fun getLocalRelativeTempIfwPath(file: File): String {
-        return Environment.getExternalStorageDirectory().toURI().relativize(file.toURI()).getPath()
+    ): File {
+        val dir = localTempDir
+            ?: (Utils.getExternalCachePath(context)?.let(::File) ?: context.cacheDir)
+        return File(dir, packageName + BACKUP_LOCAL_FILE_EXT)
     }
 
     @Throws(Exception::class)
@@ -446,27 +577,38 @@ object IfwUtil {
     @JvmStatic
     @Throws(Exception::class)
     fun parseIfwFile(ifw: IfwEntry?, cType: Int, packageName: String?, tempPath: File): IfwEntry {
-        var ifw = ifw
-        if (ifw == null) {
-            ifw = IfwEntry()
+        val result = ifw ?: IfwEntry()
+        if (!tempPath.exists() || tempPath.length() == 0L) {
+            return result
         }
         val parser = Xml.newPullParser()
-        val `in` = FileInputStream(tempPath)
-        parser.setInput(`in`, "UTF-8")
-        var type: Int
-        while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
-            if (type == XmlPullParser.START_TAG && "rules" != parser.name) {
-                if (((cType and COMPONENT_FLAG_ACTIVITY) > 0) && ("activity" == parser.name)) {
-                    parseComponent(parser, packageName, ifw.activityMap)
-                } else if (((cType and COMPONENT_FLAG_RECEIVER) > 0) && ("broadcast" == parser.name)) {
-                    parseComponent(parser, packageName, ifw.receiverMap)
-                } else if (((cType and COMPONENT_FLAG_SERVICE) > 0) && ("service" == parser.name)) {
-                    parseComponent(parser, packageName, ifw.serviceMap)
+        FileInputStream(tempPath).use { input ->
+            parser.setInput(input, "UTF-8")
+            var type: Int
+            while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
+                if (type == XmlPullParser.START_TAG && "rules" != parser.name) {
+                    if (((cType and COMPONENT_FLAG_ACTIVITY) > 0) && ("activity" == parser.name)) {
+                        parseComponent(parser, packageName, result.activityMap)
+                    } else if (((cType and COMPONENT_FLAG_RECEIVER) > 0) && ("broadcast" == parser.name)) {
+                        parseComponent(parser, packageName, result.receiverMap)
+                    } else if (((cType and COMPONENT_FLAG_SERVICE) > 0) && ("service" == parser.name)) {
+                        parseComponent(parser, packageName, result.serviceMap)
+                    }
                 }
             }
         }
-        `in`.close()
-        return ifw
+        return result
+    }
+
+    @Throws(XmlPullParserException::class, IOException::class)
+    private fun skipCurrentTag(parser: XmlPullParser) {
+        val depth = parser.depth
+        var type: Int
+        while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
+            if (type == XmlPullParser.END_TAG && parser.depth <= depth) {
+                return
+            }
+        }
     }
 
     private fun parseComponent(
@@ -475,6 +617,11 @@ object IfwUtil {
         map: MutableMap<String, MutableSet<String?>>
     ) {
         if ("true" != parser.getAttributeValue(null, "block")) {
+            try {
+                skipCurrentTag(parser)
+            } catch (e: Exception) {
+                Log.e(TAG, "skipCurrentTag error", e)
+            }
             return
         }
         val depth = parser.depth
@@ -492,9 +639,10 @@ object IfwUtil {
                     if (c != null && (TextUtils.isEmpty(packageName)
                                 || (TextUtils.equals(c.packageName, packageName)))
                     ) {
+                        val normalized = normalizeClassName(c.packageName, c.className) ?: continue
                         val set: MutableSet<String?> =
                             map.computeIfAbsent(c.packageName) { _: String? -> HashSet() }
-                        set.add(c.className)
+                        set.add(normalized)
                     }
                 }
             }
@@ -502,7 +650,6 @@ object IfwUtil {
             Log.e(TAG, "parseComponent error", e)
         }
     }
-
 
     class IfwEntry {
         val activityMap: MutableMap<String, MutableSet<String?>> =

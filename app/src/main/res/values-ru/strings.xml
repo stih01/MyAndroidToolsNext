@@ -152,6 +152,11 @@
     <string name="uninstall_system_title">Системное приложение</string>
     <string name="uninstall_system_message">Удалить для пользователя? %1$s (%2$s). APK останется в системе, приложение будет скрыто и его данные удалены.</string>
     <string name="uninstall_mode_confirm">Удалить для пользователя</string>
+    <string name="clear_data_confirm_title">Сбросить данные?</string>
+    <string name="clear_data_confirm_message">Все данные, настройки, аккаунты и базы данных приложения %1$s (%2$s) будут безвозвратно удалены.</string>
+    <string name="clear_data_self_confirm_message">Все данные, настройки и история приложения %1$s (%2$s) будут безвозвратно удалены, а само приложение закроется.</string>
+    <string name="disable_self_confirm_title">Отключить это приложение?</string>
+    <string name="disable_self_confirm_message">Приложение %1$s (%2$s) будет немедленно отключено и закрыто. Включить его обратно можно будет только через системные настройки или ADB.</string>
     <string name="accessibility_dialog_title">Совет</string>
     <string name="current">Текущие</string>
     <string name="current_accessibility_service_summary">Это нужно MyAndroidTools для показа текущей активности.</string>

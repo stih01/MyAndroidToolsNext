@@ -316,10 +316,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                     Toast.makeText(requireContext(), R.string.operation_failed, Toast.LENGTH_SHORT).show()
                 }
             } finally {
-                CustomProgressDialogFragment.hideProgressDialog(
-                    "saveToIfw",
-                    if (isAdded) parentFragmentManager else null
-                )
+                CustomProgressDialogFragment.hideProgressDialog("saveToIfw", fm)
             }
         }
     }
@@ -504,7 +501,8 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                         }
                     }
 
-                    val dir = File(appContext.externalCacheDir, UUID.randomUUID().toString())
+                    val cacheBase = appContext.externalCacheDir ?: appContext.cacheDir
+                    val dir = File(cacheBase, UUID.randomUUID().toString())
                     if (!dir.exists() && !dir.mkdirs()) {
                         throw IOException("Failed to create temp dir: ${dir.absolutePath}")
                     }
@@ -613,10 +611,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                     Toast.makeText(requireContext(), R.string.operation_failed, Toast.LENGTH_SHORT).show()
                 }
             } finally {
-                CustomProgressDialogFragment.hideProgressDialog(
-                    "save",
-                    if (isAdded) parentFragmentManager else null
-                )
+                CustomProgressDialogFragment.hideProgressDialog("save", fm)
             }
         }
     }
@@ -624,7 +619,8 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
     @Throws(Exception::class)
     private fun saveToIfwFormat(destIfwPath: String, entries: List<BackupEntry>) {
         val appContext = requireContext().applicationContext
-        val dir = File(appContext.externalCacheDir, UUID.randomUUID().toString())
+        val cacheBase = appContext.externalCacheDir ?: appContext.cacheDir
+        val dir = File(cacheBase, UUID.randomUUID().toString())
         if (!dir.exists() && !dir.mkdirs()) {
             throw IOException("Failed to create temp dir: ${dir.absolutePath}")
         }

@@ -14,10 +14,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentPagerAdapter
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
 import myandroidtools.next.AppInfoActivity
@@ -49,8 +50,10 @@ class AppInfoForManageFragment2 : BaseFragment() {
     private var mViewPager: ViewPager? = null
     private var mTabLayout: TabLayout? = null
     private var packageName: String? = null
-    private var dialog: CustomProgressDialogFragment? = null
     private var mContext: Context? = null
+    private var loadedWithoutRootInIfw: Boolean = false
+    private var viewsInitialized: Boolean = false
+    var mIfwEntry: IfwEntry? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -63,13 +66,89 @@ class AppInfoForManageFragment2 : BaseFragment() {
 
         initActionbar(2, Objects.requireNonNull<Bundle?>(data).getString("title"))
         setToolbarLogo(packageName)
+
+        if (!Utils.isPmByIfw(mContext!!)) {
+            initViews(view)
+            viewsInitialized = true
+        } else {
+            loadIfwAndInitViews(view, isReload = false)
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                Utils.rootStateFlow.collect { granted ->
+                    if (granted == true && loadedWithoutRootInIfw
+                        && mContext != null && Utils.isPmByIfw(mContext!!)
+                    ) {
+                        loadedWithoutRootInIfw = false
+                        loadIfwAndInitViews(view, isReload = true)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun loadIfwAndInitViews(rootView: View, isReload: Boolean) {
+        val ctx = mContext ?: return
+        val pkg = packageName ?: return
+        val appCtx = ctx.applicationContext
+        val fm = if (isAdded) parentFragmentManager else null
+        viewLifecycleOwner.lifecycleScope.launch {
+            showProgressDialog("loadIfw", fm)
+            try {
+                val ifwEntry = withContext(Dispatchers.IO) {
+                    IfwUtil.loadIfwFileForPkg(
+                        appCtx,
+                        pkg,
+                        IfwUtil.COMPONENT_FLAG_ALL,
+                        false
+                    )
+                }
+                mIfwEntry = ifwEntry
+                loadedWithoutRootInIfw = (ifwEntry === IfwEntry.ROOT_ERROR)
+                if (!isAdded) return@launch
+                if (mIfwEntry === IfwEntry.ROOT_ERROR && !isReload) {
+                    Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
+                        .show()
+                }
+                if (!viewsInitialized) {
+                    initViews(rootView)
+                    viewsInitialized = true
+                } else if (isReload) {
+                    for (i in 0 until 4) {
+                        getFragment(i)?.reloadFromParentIfw()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "loadIfwFileForPkg error", e)
+                loadedWithoutRootInIfw = true
+                if (isAdded) {
+                    if (!isReload) {
+                        Toast.makeText(
+                            mContext,
+                            R.string.load_ifw_by_root_failed,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    if (!viewsInitialized) {
+                        initViews(rootView)
+                        viewsInitialized = true
+                    }
+                }
+            } finally {
+                hideProgressDialog("loadIfw", fm)
+            }
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        if (mIfwEntry != null) {
+        if (mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR && mIfwEntry !== IfwEntry.EMPTY) {
             mIfwEntry!!.clear()
         }
+        mIfwEntry = null
     }
 
     override fun onCreateView(
@@ -83,47 +162,7 @@ class AppInfoForManageFragment2 : BaseFragment() {
             packageName = data.getString("packageName")
         }
 
-        val root = inflater.inflate(R.layout.fragment_component_parent, container, false)
-        if (!Utils.isPmByIfw(mContext!!)) {
-            initViews(root)
-        } else {
-            lifecycleScope.launch {
-                showProgressDialog("loadIfw", fragmentManager)
-                try {
-                    val ifwEntry = withContext(Dispatchers.IO) {
-                        IfwUtil.loadIfwFileForPkg(
-                            mContext!!,
-                            packageName!!,
-                            IfwUtil.COMPONENT_FLAG_ALL,
-                            false
-                        )
-                    }
-                    mIfwEntry = ifwEntry
-                    if (mIfwEntry == null) {
-                        Toast.makeText(
-                            mContext,
-                            R.string.load_ifw_by_root_failed,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } else if (mIfwEntry === IfwEntry.ROOT_ERROR) {
-                        Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                            .show()
-                    } else {
-                        initViews(root)
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    e.printStackTrace()
-                    Log.e(TAG, "loadIfwFileForPkg error", e)
-                    Toast.makeText(mContext, R.string.load_ifw_by_root_failed, Toast.LENGTH_SHORT)
-                        .show()
-                } finally {
-                    hideProgressDialog("loadIfw", fragmentManager)
-                }
-            }
-        }
-        return root
+        return inflater.inflate(R.layout.fragment_component_parent, container, false)
     }
 
     private fun initViews(root: View) {
@@ -182,13 +221,14 @@ class AppInfoForManageFragment2 : BaseFragment() {
     }
 
     private fun backup() {
-        setProgressDialogVisibility(true)
-        val context = mContext!!
-        val pkg = packageName!!
+        val context = mContext ?: return
+        val pkg = packageName ?: return
+        val dialogFm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
 
         // Дисковые операции (чтение компонентов через pm, создание/запись файла)
         // выполняем на фоне, чтобы не ловить StrictMode DiskRead/DiskWriteViolation.
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
+            showProgressDialog("backup", dialogFm)
             try {
                 val path = withContext(Dispatchers.IO) {
                     val sb = StringBuilder()
@@ -220,7 +260,7 @@ class AppInfoForManageFragment2 : BaseFragment() {
                     writer.close()
                     path
                 }
-                setProgressDialogVisibility(false)
+                if (!isAdded) return@launch
                 val args = Bundle()
                 args.putString("path", path)
                 val renameDialog = RenameDialogFragment()
@@ -230,29 +270,11 @@ class AppInfoForManageFragment2 : BaseFragment() {
                 throw e
             } catch (e: Exception) {
                 e.printStackTrace()
-                setProgressDialogVisibility(false)
-                Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun setProgressDialogVisibility(visible: Boolean) {
-        if (visible) {
-            if (dialog == null) {
-                dialog = CustomProgressDialogFragment()
-                dialog!!.setStyle(DialogFragment.STYLE_NO_TITLE, 0)
-                dialog!!.setCancelable(false)
-            }
-
-            if (!dialog!!.isVisible && activity != null && !requireActivity().isFinishing) {
-                try {
-                    dialog!!.show(requireActivity().supportFragmentManager, "dialog")
-                } catch (ignored: Exception) {
+                if (isAdded) {
+                    Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
                 }
-            }
-        } else {
-            if (dialog != null && fragmentManager != null) {
-                dialog!!.dismissAllowingStateLoss()
+            } finally {
+                hideProgressDialog("backup", dialogFm)
             }
         }
     }
@@ -316,8 +338,6 @@ class AppInfoForManageFragment2 : BaseFragment() {
     companion object {
         private const val TAG = "AppInfoForManageFrag"
 
-        @JvmField
-        var mIfwEntry: IfwEntry? = null
         fun newInstance(args: Bundle?): AppInfoForManageFragment2 {
             val f = AppInfoForManageFragment2()
             f.setArguments(args)

@@ -22,7 +22,6 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
-import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
 import myandroidtools.next.helper.IfwUtil
@@ -64,7 +63,6 @@ import kotlin.math.max
 
 class AboutFragment : BaseFragment(), View.OnClickListener {
     private var pm: PackageManager? = null
-    private var dialog: CustomProgressDialogFragment? = null
     private var checkedItems: BooleanArray? = null
     private var backupFilePath: String? = null
     private var isOnly3rd = false
@@ -291,17 +289,20 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
     }
 
     private fun backupIfw() {
+        val fm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
         viewLifecycleOwner.lifecycleScope.launch {
-            showProgressDialog()
+            CustomProgressDialogFragment.showProgressDialog("dialog", fm)
+            var isSuccess = false
             try {
-                val success = withContext(Dispatchers.IO) {
-                    val destDir = File(mContext!!.externalCacheDir, UUID.randomUUID().toString())
+                isSuccess = withContext(Dispatchers.IO) {
+                    val cacheBase = mContext!!.externalCacheDir ?: mContext!!.cacheDir
+                    val destDir = File(cacheBase, UUID.randomUUID().toString())
                     if (!destDir.exists() && !destDir.mkdirs()) {
                         Log.e(TAG, "Не удалось создать директорию: " + destDir.absolutePath)
                         return@withContext false
                     }
                     try {
-                        if (copySysIfwToTempDir(destDir)) return@withContext false
+                        if (!copySysIfwToTempDir(destDir)) return@withContext false
                         val files = destDir.listFiles { _: File?, name: String? ->
                             name!!.endsWith(IfwUtil.BACKUP_SYSTEM_FILE_EXT_OF_MINE)
                         }
@@ -313,8 +314,8 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                         Utils.deleteFile(destDir)
                     }
                 }
-                if (success) {
-                    hideProgressDialog(true)
+                showOperationToast(isSuccess)
+                if (isSuccess) {
                     backupFilePath?.let { path ->
                         Toast.makeText(
                             mContext,
@@ -322,14 +323,14 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                             Toast.LENGTH_LONG
                         ).show()
                     }
-                } else {
-                    hideProgressDialog(false)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "backupIfw error", e)
-                hideProgressDialog(false)
+                showOperationToast(false)
+            } finally {
+                CustomProgressDialogFragment.hideProgressDialog("dialog", fm)
             }
         }
     }
@@ -368,8 +369,9 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
     private fun startRxBackup() {
         val aInfos = pm!!.getInstalledApplications(0)
         val maxConcurrency = Runtime.getRuntime().availableProcessors() + 1
+        val fm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
         viewLifecycleOwner.lifecycleScope.launch {
-            showProgressDialog()
+            CustomProgressDialogFragment.showProgressDialog("dialog", fm)
             try {
                 withContext(Dispatchers.IO) {
                     coroutineScope {
@@ -390,7 +392,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                         }.awaitAll()
                     }
                 }
-                hideProgressDialog(isSuccess = true)
+                showOperationToast(isSuccess = true)
                 backupFilePath?.let { path ->
                     Toast.makeText(
                         mContext,
@@ -402,7 +404,9 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Backup failed", e)
-                hideProgressDialog(isSuccess = false)
+                showOperationToast(isSuccess = false)
+            } finally {
+                CustomProgressDialogFragment.hideProgressDialog("dialog", fm)
             }
         }
     }
@@ -463,9 +467,10 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
     private fun startRxRestore(data: Intent) {
         val checkedItem = data.getIntExtra("checkedItem", 0)
         val filePath = data.getStringExtra("path") ?: return
+        val fm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
 
         viewLifecycleOwner.lifecycleScope.launch {
-            showProgressDialog()
+            CustomProgressDialogFragment.showProgressDialog("dialog", fm)
             try {
                 val fullCmd = withContext(Dispatchers.IO) {
                     val fullCmd = StringBuilder()
@@ -525,22 +530,26 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                         }.awaitAll()
                     }
                 }
-                hideProgressDialog(true)
+                showOperationToast(true)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Restore failed", e)
-                hideProgressDialog(isSuccess = false)
+                showOperationToast(isSuccess = false)
+            } finally {
+                CustomProgressDialogFragment.hideProgressDialog("dialog", fm)
             }
         }
     }
 
     private fun restoreForProByIfw(data: Intent) {
+        val fm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
         viewLifecycleOwner.lifecycleScope.launch {
-            showProgressDialog()
+            CustomProgressDialogFragment.showProgressDialog("dialog", fm)
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val dir = File(mContext!!.externalCacheDir, UUID.randomUUID().toString())
+                    val cacheBase = mContext!!.externalCacheDir ?: mContext!!.cacheDir
+                    val dir = File(cacheBase, UUID.randomUUID().toString())
                     if (!dir.exists() && !dir.mkdirs()) {
                         Log.e(TAG, "Не удалось создать директорию: " + dir.absolutePath)
                         return@withContext false
@@ -552,39 +561,25 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                         Utils.deleteFile(dir)
                     }
                 }
-                hideProgressDialog(result)
+                showOperationToast(result)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "restoreForProByIfw error", e)
-                hideProgressDialog(false)
+                showOperationToast(false)
+            } finally {
+                CustomProgressDialogFragment.hideProgressDialog("dialog", fm)
             }
         }
     }
 
-    private fun showProgressDialog() {
-        if (dialog == null) {
-            dialog = CustomProgressDialogFragment()
-            dialog!!.setStyle(DialogFragment.STYLE_NO_TITLE, 0)
-            dialog!!.setCancelable(false)
-        }
-        if (activity != null && !dialog!!.isAdded) {
-            dialog!!.show(requireActivity().supportFragmentManager, "dialog")
-        }
-    }
-
-    private fun hideProgressDialog(isSuccess: Boolean) {
-        if (dialog != null) {
-            dialog!!.dismissAllowingStateLoss()
-            dialog = null
-            val toast = Toast.makeText(
-                mContext,
-                if (isSuccess) R.string.operation_done else R.string.operation_failed,
-                Toast.LENGTH_SHORT
-            )
-            toast.show()
-
-        }
+    private fun showOperationToast(isSuccess: Boolean) {
+        val ctx = mContext ?: return
+        Toast.makeText(
+            ctx,
+            if (isSuccess) R.string.operation_done else R.string.operation_failed,
+            Toast.LENGTH_SHORT
+        ).show()
     }
 
     private fun restoreMultiComponents(cmd: String?): Boolean {
@@ -611,11 +606,6 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         checkUpdatesBtn = null
         restoreBtn = null
         super.onDestroyView()
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        dialog = null
     }
 
     companion object {

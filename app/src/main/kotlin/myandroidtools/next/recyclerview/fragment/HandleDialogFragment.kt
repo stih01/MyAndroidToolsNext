@@ -9,12 +9,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
+import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.os.storage.StorageManager
 import android.provider.Settings
-import android.text.TextUtils
 import android.text.format.Formatter
 import android.util.Log
 import android.view.View
@@ -30,6 +31,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import com.topjohnwu.superuser.Shell
 import myandroidtools.next.R
 import myandroidtools.next.helper.ApkIconLoader
 import myandroidtools.next.helper.DBHelper.Companion.getInstance
@@ -41,6 +43,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,14 +56,23 @@ class HandleDialogFragment : DialogFragment() {
     private var labelString: String? = null
     private var mContext: Context? = null
     private var sourceDir: String? = null
+    private var isSystemApp: Boolean? = null
+    private var cachedLaunchIntent: Intent? = null
     private var dataTv: TextView? = null
     private var cacheTv: TextView? = null
     private var apkPath: TextView? = null
     private var packageNameTitle: TextView? = null
     private var version: TextView? = null
+    private var disableBtn: Button? = null
+    private var openBtn: Button? = null
+    private var uninstallBtn: Button? = null
     private var clearDataBtn: Button? = null
     private var clearCacheBtn: Button? = null
     private var storageParent: View? = null
+    private var isClearingData = false
+    private var isClearingCache = false
+    private var isDisabling = false
+    private var isUninstalling = false
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
         mContext = requireContext()
@@ -91,34 +103,31 @@ class HandleDialogFragment : DialogFragment() {
 
         mIconLoader.load(mContext, packageNameString, icon)
 
-        lifecycleScope.launch {
-            try {
-                val pkgInfo = withContext(Dispatchers.IO) {
-                    val pm = mContext!!.packageManager
-                    val info = PkgInfo()
-                    val aInfo = pm.getApplicationInfo(packageNameString!!, 0)
-                    info.sourceDir = aInfo.sourceDir
-                    info.isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) > 0
-
-                    val pInfo = pm.getPackageInfo(packageNameString!!, 0)
-                    if (pInfo != null) {
-                        val versionCode: Long = pInfo.longVersionCode
-                        info.version = versionCode.toString() + " (" + pInfo.versionName + ")"
+        val appContext = mContext!!.applicationContext
+        val pkg = packageNameString
+        if (!pkg.isNullOrBlank()) {
+            lifecycleScope.launch {
+                try {
+                    val pkgInfo = withContext(Dispatchers.IO) {
+                        loadPkgInfo(appContext.packageManager, pkg)
                     }
-                    info
+                    if (!isAdded) return@launch
+                    apkPath?.text = pkgInfo.sourceDir
+                    sourceDir = pkgInfo.sourceDir
+                    isSystemApp = pkgInfo.isSystem
+                    cachedLaunchIntent = pkgInfo.launchIntent
+                    if (pkgInfo.isSystem) {
+                        packageNameTitle?.setText(R.string.package_name_system)
+                    } else {
+                        packageNameTitle?.setText(R.string.package_name_third_party)
+                    }
+                    version?.text = pkgInfo.version
+                    updateOpenButton(pkgInfo.canLaunch)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Failed to load package info for $pkg", e)
                 }
-                apkPath!!.text = pkgInfo.sourceDir
-                sourceDir = pkgInfo.sourceDir
-                if (pkgInfo.isSystem) {
-                    packageNameTitle!!.setText(R.string.package_name_system)
-                } else {
-                    packageNameTitle!!.setText(R.string.package_name_third_party)
-                }
-                version!!.text = pkgInfo.version
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e.printStackTrace()
             }
         }
 
@@ -134,91 +143,7 @@ class HandleDialogFragment : DialogFragment() {
             )
         }
 
-        val disableBtn = dialog_content.findViewById<Button>(R.id.disable)
-        val all_infos = dialog_content.findViewById<Button>(R.id.all_infos)
-        val uninstall = dialog_content.findViewById<Button>(R.id.uninstall)
-        val openBtn = dialog_content.findViewById<Button>(R.id.open)
-
-        disableBtn.setText(if (isDisabled) R.string.enable else R.string.disable)
-        disableBtn.setOnClickListener { _: View? -> disable(false) }
-
-        all_infos.setOnClickListener { _: View? ->
-            val targetFragment = getTargetFragment()
-            if (targetFragment is AppForManageRecyclerFragment) {
-                targetFragment.clearSearchViewFocus()
-            }
-
-            dismissAllowingStateLoss()
-
-            val args1 = Bundle()
-            args1.putString("packageName", packageNameString)
-            args1.putString("title", labelString)
-            args1.putBoolean("part", true)
-
-            val fragment = AppInfoForManageFragment2.newInstance(args1)
-
-            val activity = activity as AppCompatActivity?
-            if (activity != null) {
-                val ft = activity.supportFragmentManager
-                    .beginTransaction()
-                ft.replace(R.id.content, fragment)
-                ft.setTransition(FragmentTransaction.TRANSIT_NONE)
-                ft.addToBackStack(null)
-                ft.commit()
-            }
-        }
-
-        uninstall.setOnClickListener(View.OnClickListener { _: View? ->
-            Log.d(TAG, "Uninstall clicked, sourceDir=$sourceDir, package=$packageNameString")
-            if (sourceDir != null && !sourceDir!!.startsWith("/data/app")) {
-                // Системное приложение: APK лежит в /system и его физически
-                // не удаляем (SELinux/dm-verity). Показываем подтверждение
-                // удаления для пользователя 0 через pm uninstall --user 0.
-                showUninstallModeDialog()
-                return@OnClickListener
-            }
-            // Обычное приложение (из /data/app): удаляем полностью через
-            // системный диалог удаления Android (ACTION_DELETE) — стирает
-            // и APK, и данные. Список обновится по ACTION_PACKAGE_REMOVED
-            // (см. AppManageParentFragment).
-            val deleteIntent = Intent(
-                Intent.ACTION_DELETE,
-                ("package:$packageNameString").toUri()
-            )
-            try {
-                Log.d(TAG, "Starting ACTION_DELETE for $packageNameString")
-                // Закрываем наш диалог перед открытием системного окна удаления,
-                // иначе системный диалог может отображаться за нашим и быть невидимым.
-                dismiss()
-                requireActivity().startActivity(deleteIntent)
-            } catch (e: Exception) {
-                Log.e(
-                    TAG,
-                    "Failed to start uninstall dialog for $packageNameString", e
-                )
-                Toast.makeText(
-                    mContext, R.string.operation_failed, Toast.LENGTH_SHORT
-                ).show()
-            }
-        })
-
-
-        if (!isDisabled) {
-            val startIntent =
-                mContext!!.packageManager.getLaunchIntentForPackage(packageNameString!!)
-            if (startIntent != null) {
-                setActionButtonEnabled(openBtn, true)
-                openBtn.setOnClickListener { _: View? ->
-                    startActivity(
-                        startIntent
-                    )
-                }
-            } else {
-                setActionButtonEnabled(openBtn, false)
-            }
-        } else {
-            openBtn.setOnClickListener { _: View? -> disable(true) }
-        }
+        configureInitialActionButtons(dialog_content)
 
         dataTv = dialog_content.findViewById(R.id.data_size)
         cacheTv = dialog_content.findViewById(R.id.cache_size)
@@ -240,15 +165,17 @@ class HandleDialogFragment : DialogFragment() {
         scope.launch {
             try {
                 val dataModel = withContext(Dispatchers.IO) {
-                    val storageStatsManager = mContext!!.getSystemService(
+                    val appContext = mContext?.applicationContext ?: return@withContext null
+                    val pkg = packageNameString ?: return@withContext null
+                    val storageStatsManager = appContext.getSystemService(
                         Context.STORAGE_STATS_SERVICE
                     ) as StorageStatsManager?
                     val storageManager =
-                        mContext!!.getSystemService(Context.STORAGE_SERVICE) as StorageManager?
+                        appContext.getSystemService(Context.STORAGE_SERVICE) as StorageManager?
                     if (storageStatsManager == null || storageManager == null) {
                         return@withContext null
                     }
-                    val volumes = storageManager.getStorageVolumes()
+                    val volumes = storageManager.storageVolumes
                     var cacheBytes: Long = 0
                     var dataBytes: Long = 0
                     for (vol in volumes) {
@@ -259,24 +186,203 @@ class HandleDialogFragment : DialogFragment() {
                                 )
                             val storageStats = storageStatsManager.queryStatsForPackage(
                                 uuid,
-                                packageNameString!!,
+                                pkg,
                                 Process.myUserHandle()
                             )
                             cacheBytes += storageStats.cacheBytes
                             dataBytes += storageStats.dataBytes
                         } catch (e: Exception) {
-                            e.printStackTrace()
+                            Log.w(TAG, "queryStatsForPackage failed for volume ${vol.uuid}", e)
                         }
                     }
                     DataModel(cacheBytes, dataBytes)
                 }
-                storageParent?.visibility = View.VISIBLE
-                dataModel?.let { updateUsageViews(it.dataBytes, it.cacheBytes) }
+                if (!isAdded) return@launch
+                if (dataModel != null) {
+                    updateUsageViews(dataModel.dataBytes, dataModel.cacheBytes)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e(TAG, "loadUsageDataForO error", e)
             }
+        }
+    }
+
+    private fun loadPkgInfo(pm: PackageManager, pkg: String): PkgInfo {
+        val info = PkgInfo()
+        val aInfo = pm.getApplicationInfo(pkg, 0)
+        info.sourceDir = aInfo.sourceDir
+        info.isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+
+        val pInfo = pm.getPackageInfo(pkg, 0)
+        if (pInfo != null) {
+            info.version = "${pInfo.longVersionCode} (${pInfo.versionName})"
+        }
+
+        if (!isDisabled) {
+            val intent = pm.getLaunchIntentForPackage(pkg)
+            info.launchIntent = intent
+            info.canLaunch = intent != null
+        } else {
+            info.canLaunch = hasDisabledLaunchActivity(pm, pkg)
+        }
+        return info
+    }
+
+    private fun hasDisabledLaunchActivity(pm: PackageManager, pkg: String): Boolean {
+        val flags = PackageManager.MATCH_DISABLED_COMPONENTS
+        val launcherIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
+            .setPackage(pkg)
+        if (pm.queryIntentActivities(launcherIntent, flags).isNotEmpty()) {
+            return true
+        }
+        val infoIntent = Intent(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_INFO)
+            .setPackage(pkg)
+        return pm.queryIntentActivities(infoIntent, flags).isNotEmpty()
+    }
+
+    private fun configureInitialActionButtons(dialogContent: View) {
+        val disableButton = dialogContent.findViewById<Button>(R.id.disable)
+        val allInfos = dialogContent.findViewById<Button>(R.id.all_infos)
+        val uninstallButton = dialogContent.findViewById<Button>(R.id.uninstall)
+        val openButton = dialogContent.findViewById<Button>(R.id.open)
+
+        disableBtn = disableButton
+        uninstallBtn = uninstallButton
+        openBtn = openButton
+
+        disableButton.setText(if (isDisabled) R.string.enable else R.string.disable)
+        disableButton.setOnClickListener { _: View? -> confirmAndDisable(open = false) }
+        allInfos.setOnClickListener { _: View? -> openAllInfo() }
+        uninstallButton.setOnClickListener { _: View? -> handleUninstallClick() }
+        openButton.setOnClickListener { _: View? ->
+            if (isDisabled) {
+                confirmAndDisable(open = true)
+            } else {
+                launchPackage()
+            }
+        }
+    }
+
+    private fun updateOpenButton(canLaunch: Boolean) {
+        setActionButtonEnabled(openBtn, canLaunch && !isDisabling)
+        if (!canLaunch) {
+            openBtn?.setOnClickListener(null)
+        }
+    }
+
+    private fun launchPackage() {
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val hostActivity = activity ?: return
+        val appContext = hostActivity.applicationContext
+        try {
+            val startIntent = cachedLaunchIntent
+                ?: appContext.packageManager.getLaunchIntentForPackage(pkg)
+            if (startIntent == null) {
+                setActionButtonEnabled(openBtn, false)
+                Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                return
+            }
+            hostActivity.startActivity(startIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start package $pkg", e)
+            Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openAllInfo() {
+        val appActivity = activity as? AppCompatActivity ?: return
+        val fm = appActivity.supportFragmentManager
+        if (appActivity.isFinishing || appActivity.isDestroyed || fm.isStateSaved) {
+            return
+        }
+
+        val target = targetFragment
+        if (target is AppForManageRecyclerFragment) {
+            target.clearSearchViewFocus()
+        }
+
+        dismissAllowingStateLoss()
+
+        val args1 = Bundle().apply {
+            putString("packageName", packageNameString)
+            putString("title", labelString)
+            putBoolean("part", true)
+        }
+
+        val fragment = AppInfoForManageFragment2.newInstance(args1)
+        fm.beginTransaction()
+            .replace(R.id.content, fragment)
+            .setTransition(FragmentTransaction.TRANSIT_NONE)
+            .addToBackStack(null)
+            .commit()
+    }
+
+    private fun handleUninstallClick() {
+        if (isUninstalling || isDisabling) return
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val appContext = mContext?.applicationContext ?: return
+
+        val knownSystem = isSystemApp
+        if (knownSystem != null) {
+            dispatchUninstall(pkg, knownSystem, appContext)
+            return
+        }
+
+        // Если метаданные пакета ещё не успели догрузиться, определяем тип
+        // на фоне, чтобы системный пакет не ушёл по ошибке в ACTION_DELETE.
+        lifecycleScope.launch {
+            try {
+                val pkgInfo = withContext(Dispatchers.IO) {
+                    loadPkgInfo(appContext.packageManager, pkg)
+                }
+                if (!isAdded) return@launch
+                sourceDir = pkgInfo.sourceDir
+                isSystemApp = pkgInfo.isSystem
+                cachedLaunchIntent = pkgInfo.launchIntent
+                dispatchUninstall(pkg, pkgInfo.isSystem, appContext)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to inspect package before uninstall: $pkg", e)
+                if (isAdded) {
+                    Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    private fun dispatchUninstall(pkg: String, isSystem: Boolean, appContext: Context) {
+        val dir = sourceDir
+        val treatAsSystem = isSystem || (dir != null && !dir.startsWith("/data/app"))
+        Log.d(TAG, "Uninstall clicked: package=$pkg, isSystem=$isSystem, sourceDir=$dir")
+        if (treatAsSystem) {
+            // Системное (в т.ч. обновлённое в /data/app) приложение: через ACTION_DELETE
+            // удалятся только обновления, поэтому предлагаем удаление для пользователя.
+            showUninstallModeDialog()
+            return
+        }
+
+        // Обычное приложение (из /data/app): удаляем полностью через
+        // системный диалог удаления Android (ACTION_DELETE).
+        val hostActivity = activity ?: return
+        val deleteIntent = Intent(Intent.ACTION_DELETE, "package:$pkg".toUri())
+        if (deleteIntent.resolveActivity(appContext.packageManager) == null) {
+            Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            Log.d(TAG, "Starting ACTION_DELETE for $pkg")
+            // Закрываем наш диалог перед открытием системного окна удаления,
+            // иначе системный диалог может отображаться за нашим и быть невидимым.
+            dismissAllowingStateLoss()
+            hostActivity.startActivity(deleteIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start uninstall dialog for $pkg", e)
+            Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -287,420 +393,670 @@ class HandleDialogFragment : DialogFragment() {
         startActivity(intent)
     }
 
-    private fun isSuccess(output: MutableList<String?>?): Boolean {
-        if (output == null) return false
-        for (line in output) {
-            if (line == null) continue
-            if (line.lowercase(Locale.getDefault()).contains("success")) return true
-        }
-        return false
-    }
-
     // Показываем подтверждение удаления системного приложения
-    // (pm uninstall --user 0). APK из системного раздела физически
-    // не удаляется (SELinux/dm-verity) — он лишь скрывается для
-    // пользователя 0.
+    // (pm uninstall --user $userId). APK из системного раздела физически
+    // не удаляется (SELinux/dm-verity) — он лишь скрывается для пользователя.
     private fun showUninstallModeDialog() {
-        val builder = AlertDialog.Builder(mContext!!)
-        builder.setTitle(R.string.uninstall_system_title)
-        builder.setMessage(
-            getString(R.string.uninstall_system_message, labelString, packageNameString)
-        )
-        // Удаление для пользователя 0 (pm uninstall --user 0): APK остаётся
-        // в системе, данные приложения удаляются системой, восстановление —
-        // через pm install-existing на вкладке «Удалённые системные».
-        builder.setPositiveButton(R.string.uninstall_mode_confirm) { _, _ ->
-            uninstall()
-        }
-        builder.setNegativeButton(R.string.cancel, null)
-        builder.show()
+        val ctx = mContext ?: return
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val label = labelString?.takeIf { it.isNotBlank() } ?: pkg
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.uninstall_system_title)
+            .setMessage(getString(R.string.uninstall_system_message, label, pkg))
+            .setPositiveButton(R.string.uninstall_mode_confirm) { _, _ -> uninstall() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun uninstall() {
+        if (isUninstalling || isDisabling) return
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val appContext = mContext?.applicationContext ?: return
+
+        isUninstalling = true
+        setActionButtonEnabled(uninstallBtn, false)
+        val useShizuku = Utils.isPmByShizuku(appContext)
+        val userId = Process.myUid() / 100_000
+        Log.d(TAG, "uninstall: старт для $pkg (user=$userId, shizuku=$useShizuku)")
+
         lifecycleScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    var success: Boolean
-
-                    // Снимаем метаданные до удаления: после pm uninstall пакет может
-                    // стать недоступен через getApplicationInfo.
+                val (success, rootGranted) = withContext(Dispatchers.IO) {
+                    val pm = appContext.packageManager
                     var appName: String? = labelString
                     try {
-                        val pm = mContext!!.packageManager
-                        val aInfo = pm.getApplicationInfo(packageNameString!!, 0)
-                        if (appName == null) {
+                        val aInfo = pm.getApplicationInfo(pkg, 0)
+                        if (appName.isNullOrBlank()) {
                             appName = aInfo.loadLabel(pm).toString()
                         }
                     } catch (e: Exception) {
                         Log.e(TAG, "Failed to read app meta before uninstall", e)
                     }
 
-                    // Удаление для пользователя 0 (pm uninstall --user 0): APK
-                    // остаётся в системе, восстановление через pm install-existing.
-                    // pm uninstall без --user 0 на многих прошивках
-                    // (MIUI, multi-user) возвращает Failure для системных пакетов.
-                    val out =
-                        Utils.runRootCommandForResult("pm uninstall --user 0 $packageNameString")
-                    success = isSuccess(out)
-                    if (!success) {
-                        // Вывод pm на прошивках неоднороден — проверяем факт:
-                        // после uninstall --user 0 у пакета не должно остаться
-                        // apk-пути. pathOut == null означает, что root недоступен
-                        // и команда не выполнялась — успехом это считать нельзя.
-                        val pathOut = Utils.runRootCommandForResult(
-                            "pm path --user 0 $packageNameString"
-                        )
-                        success = pathOut != null &&
-                                pathOut.none { it != null && it.startsWith("package:") }
-                        if (!success) {
-                            Log.e(
-                                TAG,
-                                "Uninstall for user failed, pm uninstall output: $out, pm path output: $pathOut"
-                            )
-                        }
-                    }
+                    val qPkg = Utils.quoteSh(pkg)
+                    // Удаление для текущего пользователя (pm uninstall --user $userId):
+                    // APK остаётся в системе, восстановление через pm install-existing.
+                    val uninstallCmd = "pm uninstall --user $userId $qPkg"
+                    val pathCmd = "pm path --user $userId $qPkg"
 
-                    if (success) {
-                        val db = getInstance(mContext?.applicationContext).writableDatabase
-                        db.transaction {
-                            try {
-                                delete("app_manage", "packageName=?", arrayOf(packageNameString))
-                                // Записываем удалённое приложение в «корзину» вкладки
-                                // «Удалённые системные». APK не удаляется (pm uninstall
-                                // --user 0), поэтому иконку живьём отдаёт ApkIconLoader
-                                // с MATCH_UNINSTALLED_PACKAGES.
-                                val cv = ContentValues()
-                                cv.put("packageName", packageNameString)
-                                cv.put("appName", appName)
-                                cv.put("sourcePath", sourceDir)
-                                cv.put("time", System.currentTimeMillis())
-                                insertWithOnConflict(
-                                    "uninstalled", null, cv, SQLiteDatabase.CONFLICT_REPLACE
-                                )
-                                // Без setTransactionSuccessful() endTransaction() в finally
-                                // откатывает удаление из app_manage и вставку в uninstalled,
-                                // из‑за чего удалённое приложение остаётся во вкладке
-                                // «Включённые» до полной пересборки кэша reloadCache().
-                            } catch (e: Exception) {
-                                Log.e(TAG, "Failed to record uninstalled app", e)
+                    var uninstalled = false
+                    var hasRoot = false
+                    val shizukuAuthorized = useShizuku && ShizukuUtil.isAuthorised()
+
+                    if (shizukuAuthorized) {
+                        uninstalled = executeAndVerifyUninstall(uninstallCmd, pathCmd, "Shizuku") { cmd ->
+                            ShizukuUtil.runShizukuCommandForFullResult(cmd)?.let {
+                                PmCommandOutput(it.exitCode, it.out, it.err)
                             }
                         }
                     }
-                    success
+
+                    if (!uninstalled && shouldTryRootFallback(shizukuAuthorized)) {
+                        hasRoot = Utils.isRootGrantedOrInit()
+                        if (hasRoot) {
+                            uninstalled = executeAndVerifyUninstall(uninstallCmd, pathCmd, "Root") { cmd ->
+                                Shell.cmd(cmd).exec().let {
+                                    PmCommandOutput(it.code, it.out, it.err)
+                                }
+                            }
+                        }
+                    }
+
+                    if (uninstalled) {
+                        recordUninstalledInDb(appContext, pkg, appName, sourceDir)
+                    }
+                    uninstalled to hasRoot
                 }
 
-                if (result) {
-                    val target = targetFragment
-                    target?.onActivityResult(0, Activity.RESULT_FIRST_USER, null)
-
-                    // Синхронная рассылка — см. комментарий выше:
-                    // отложенная отправка после dismissAllowingStateLoss()
-                    // не проходила проверку isAdded() и терялась.
-                    LocalBroadcastManager.getInstance(
-                        requireContext().applicationContext
-                    ).sendBroadcast(Intent(Utils.ACTION_APP_SORT))
-
-                    Toast.makeText(mContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
-                    dismissAllowingStateLoss()
+                if (success) {
+                    LocalBroadcastManager.getInstance(appContext)
+                        .sendBroadcast(Intent(Utils.ACTION_APP_SORT))
+                    Toast.makeText(appContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
+                    if (isAdded) {
+                        targetFragment?.onActivityResult(0, Activity.RESULT_FIRST_USER, null)
+                        dismissAllowingStateLoss()
+                    }
                 } else {
-                    Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                    if (isAdded) {
+                        setActionButtonEnabled(uninstallBtn, true)
+                    }
+                    val errorRes = if (!useShizuku && !rootGranted) {
+                        R.string.failed_to_gain_root
+                    } else {
+                        R.string.operation_failed
+                    }
+                    Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun disable(open: Boolean) {
-        if (Utils.isPmByShizuku(mContext!!)) {
-            lifecycleScope.launch {
-                try {
-                    val authorized = ShizukuUtil.isAuthorised()
-                    handleDisable(open, authorized)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    Log.e(TAG, "isAuthorised error", e)
-                    handleDisable(open, false)
+                Log.e(TAG, "uninstall error", e)
+                if (isAdded) {
+                    setActionButtonEnabled(uninstallBtn, true)
                 }
+                Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+            } finally {
+                isUninstalling = false
             }
-        } else {
-            handleDisable(open, false)
         }
     }
 
-    private fun isPackageDisabled(packageName: String): Boolean {
-        try {
-            val state = mContext!!.packageManager.getApplicationEnabledSetting(packageName)
-            return state >= 2 // COMPONENT_ENABLED_STATE_DISABLED, DISABLED_USER, DISABLED_UNTIL_USED
+    private fun executeAndVerifyUninstall(
+        uninstallCmd: String,
+        pathCmd: String,
+        channel: String,
+        runner: (String) -> PmCommandOutput?
+    ): Boolean {
+        val uninstallRes = runner(uninstallCmd) ?: return false
+        if (isPmCommandSuccess(
+                uninstallRes.exitCode,
+                uninstallRes.out,
+                uninstallRes.err,
+                requireSuccessKeyword = true
+            )
+        ) {
+            return true
+        }
+        // Вывод pm uninstall на прошивках неоднороден — проверяем факт через pm path,
+        // но только если pm path отработал чисто (код 0..1, пустой stderr, нет ошибок в stdout).
+        val pathRes = runner(pathCmd) ?: return false
+        val pathVerifiedUninstalled = pathRes.exitCode != null &&
+            pathRes.exitCode in 0..1 &&
+            pathRes.err.isEmpty() &&
+            !hasPmFailure(pathRes.out) &&
+            pathRes.out.none { it?.startsWith("package:") == true }
+        if (!pathVerifiedUninstalled) {
+            Log.e(
+                TAG,
+                "Uninstall ($channel) failed: uninstall=[code=${uninstallRes.exitCode}, out=${uninstallRes.out}, err=${uninstallRes.err}], " +
+                    "path=[code=${pathRes.exitCode}, out=${pathRes.out}, err=${pathRes.err}]"
+            )
+        }
+        return pathVerifiedUninstalled
+    }
+
+    private fun recordUninstalledInDb(
+        appContext: Context,
+        pkg: String,
+        appName: String?,
+        apkSourceDir: String?
+    ) {
+        val db = getInstance(appContext).writableDatabase
+        db.transaction {
+            try {
+                delete("app_manage", "packageName=?", arrayOf(pkg))
+                // Записываем удалённое приложение в «корзину» вкладки
+                // «Удалённые системные». APK не удаляется (pm uninstall --user),
+                // поэтому иконку живьём отдаёт ApkIconLoader с MATCH_UNINSTALLED_PACKAGES.
+                val cv = ContentValues()
+                cv.put("packageName", pkg)
+                cv.put("appName", appName)
+                cv.put("sourcePath", apkSourceDir)
+                cv.put("time", System.currentTimeMillis())
+                insertWithOnConflict(
+                    "uninstalled", null, cv, SQLiteDatabase.CONFLICT_REPLACE
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to record uninstalled app", e)
+            }
+        }
+    }
+
+    private fun shouldTryRootFallback(shizukuAuthorized: Boolean): Boolean {
+        return !shizukuAuthorized || Utils.isRootGrantedCached()
+    }
+
+    private fun confirmAndDisable(open: Boolean) {
+        if (isDisabling || isUninstalling) return
+        val ctx = mContext ?: return
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        if (!isDisabled && pkg == ctx.applicationContext.packageName) {
+            val label = labelString?.takeIf { it.isNotBlank() } ?: pkg
+            AlertDialog.Builder(ctx)
+                .setTitle(R.string.disable_self_confirm_title)
+                .setMessage(getString(R.string.disable_self_confirm_message, label, pkg))
+                .setPositiveButton(R.string.disable) { _, _ -> handleDisable(open) }
+                .setNegativeButton(R.string.cancel, null)
+                .show()
+            return
+        }
+        handleDisable(open)
+    }
+
+    private fun isPackageDisabled(appContext: Context, packageName: String): Boolean {
+        return try {
+            val state = appContext.packageManager.getApplicationEnabledSetting(packageName)
+            state >= PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         } catch (_: Exception) {
-            return false
+            false
         }
     }
 
-    private fun handleDisable(open: Boolean, isByShizuku: Boolean) {
+    private fun handleDisable(open: Boolean) {
+        if (isDisabling || isUninstalling) return
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val appContext = mContext?.applicationContext ?: return
+
+        isDisabling = true
+        setActionButtonEnabled(disableBtn, false)
+        if (open) {
+            setActionButtonEnabled(openBtn, false)
+        }
+        val useShizuku = Utils.isPmByShizuku(appContext)
+        val userId = Process.myUid() / 100_000
+        Log.d(
+            TAG,
+            "handleDisable: pkg=$pkg, isDisabled=$isDisabled, open=$open, user=$userId, shizuku=$useShizuku"
+        )
+
         lifecycleScope.launch {
             try {
-                val result = withContext(Dispatchers.IO) {
-                    var success = false
-                    val action = if (isDisabled) "enable " else "disable-user --user 0 "
-                    val cmd = "pm $action$packageNameString"
-
-                    if (isByShizuku) {
-                        try {
-                            val process = ShizukuUtil.newShizukuProcess(cmd)
-                            if (process.waitFor() == 0) {
-                                success = true
-                            }
-                        } catch (e: Exception) {
-                            Log.e(TAG, "disable app by shizuku error:", e)
-                        }
+                val (result, rootGranted) = withContext(Dispatchers.IO) {
+                    val qPkg = Utils.quoteSh(pkg)
+                    val cmd = if (isDisabled) {
+                        "pm enable --user $userId $qPkg"
+                    } else {
+                        "pm disable-user --user $userId $qPkg"
                     }
 
-                    if (!success) {
-                        Utils.runRootCommand(cmd)
-                        if (!isDisabled && !isPackageDisabled(packageNameString!!)) {
-                            Utils.runRootCommand("pm disable $packageNameString")
+                    var success = false
+                    var hasRoot = false
+                    val shizukuAuthorized = useShizuku && ShizukuUtil.isAuthorised()
+
+                    if (shizukuAuthorized) {
+                        val res = ShizukuUtil.runShizukuCommandForFullResult(cmd)
+                        Log.d(
+                            TAG,
+                            "disable via Shizuku: exit=${res?.exitCode}, out=${res?.out}, err=${res?.err}"
+                        )
+                        success = res != null && res.exitCode == 0 &&
+                            (isDisabled != isPackageDisabled(appContext, pkg))
+                    }
+
+                    if (!success && shouldTryRootFallback(shizukuAuthorized)) {
+                        hasRoot = Utils.isRootGrantedOrInit()
+                        if (hasRoot) {
+                            val rootRes = Shell.cmd(cmd).exec()
+                            Log.d(
+                                TAG,
+                                "disable via Root: isSuccess=${rootRes.isSuccess}, code=${rootRes.code}, out=${rootRes.out}, err=${rootRes.err}"
+                            )
+                            if (!isDisabled && isDisabled == isPackageDisabled(appContext, pkg)) {
+                                Shell.cmd("pm disable $qPkg").exec()
+                            }
+                            success = isDisabled != isPackageDisabled(appContext, pkg)
                         }
-                        success = isDisabled != isPackageDisabled(packageNameString!!)
                     }
 
                     if (success) {
-                        val db = getInstance(mContext?.applicationContext).writableDatabase
-                        db.transaction {
-                            val cv1 = ContentValues()
-                            cv1.put("enabled", if (isDisabled) 1 else 0)
-                            update("app_manage", cv1, "packageName=?", arrayOf(packageNameString))
-
-                            // app_history хранит обе метки на пакет (packageName PRIMARY KEY).
-                            // INSERT ... REPLACE перезаписывал строку целиком и стирал
-                            // противоположную метку (d_time при включении, e_time при
-                            // отключении), из-за чего сортировка «Время вкл/выкл» падала
-                            // на NULL. Поэтому сначала создаём строку, если её нет,
-                            // а затем обновляем только нужную колонку.
-                            val cvRow = ContentValues()
-                            cvRow.put("packageName", packageNameString)
-                            insertWithOnConflict(
-                                "app_history", null, cvRow, SQLiteDatabase.CONFLICT_IGNORE
-                            )
-                            val cvMeta = ContentValues()
-                            cvMeta.put(
-                                if (isDisabled) "e_time" else "d_time",
-                                System.currentTimeMillis()
-                            )
-                            update(
-                                "app_history", cvMeta, "packageName=?", arrayOf(packageNameString)
-                            )
-                        }
+                        recordDisableStateInDb(appContext, pkg, isDisabled)
                     }
-                    success
+                    success to hasRoot
                 }
 
                 if (result) {
-                    val target = targetFragment
-                    if (target != null) {
-                        if (isDisabled && open) {
-                            val data = Intent()
-                            data.putExtra("isDisabled", isDisabled)
-                            data.putExtra("packageName", packageNameString)
+                    LocalBroadcastManager.getInstance(appContext)
+                        .sendBroadcast(Intent(Utils.ACTION_APP_SORT))
+                    if (isAdded) {
+                        val target = targetFragment
+                        if (target != null) {
+                            val data = if (isDisabled && open) {
+                                Intent().apply {
+                                    putExtra("isDisabled", true)
+                                    putExtra("packageName", pkg)
+                                }
+                            } else {
+                                null
+                            }
                             target.onActivityResult(0, Activity.RESULT_OK, data)
-                        } else {
-                            target.onActivityResult(0, Activity.RESULT_OK, null)
+                        } else if (isDisabled && open) {
+                            startLaunchActivitySafely(appContext, pkg)
+                        }
+                        dismissAllowingStateLoss()
+                    } else if (isDisabled && open) {
+                        startLaunchActivitySafely(appContext, pkg)
+                    }
+                } else {
+                    if (isAdded) {
+                        setActionButtonEnabled(disableBtn, true)
+                        if (open) {
+                            setActionButtonEnabled(openBtn, true)
                         }
                     }
-
-                    // Синхронная рассылка — см. комментарий в uninstall():
-                    // отложенная отправка после dismissAllowingStateLoss()
-                    // не проходила проверку isAdded() и терялась.
-                    LocalBroadcastManager.getInstance(
-                        requireContext().applicationContext
-                    ).sendBroadcast(Intent(Utils.ACTION_APP_SORT))
-
-                    dismissAllowingStateLoss()
-                } else {
-                    Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                        .show()
+                    val errorRes = if (!useShizuku && !rootGranted) {
+                        R.string.failed_to_gain_root
+                    } else {
+                        R.string.operation_failed
+                    }
+                    Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                    .show()
+                Log.e(TAG, "disable error", e)
+                if (isAdded) {
+                    setActionButtonEnabled(disableBtn, true)
+                    if (open) {
+                        setActionButtonEnabled(openBtn, true)
+                    }
+                }
+                Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+            } finally {
+                isDisabling = false
             }
         }
+    }
+
+    private fun recordDisableStateInDb(appContext: Context, pkg: String, wasDisabled: Boolean) {
+        val db = getInstance(appContext).writableDatabase
+        db.transaction {
+            val cv1 = ContentValues()
+            cv1.put("enabled", if (wasDisabled) 1 else 0)
+            update("app_manage", cv1, "packageName=?", arrayOf(pkg))
+
+            // app_history хранит обе метки на пакет (packageName PRIMARY KEY):
+            // создаём строку, если её нет, и обновляем только нужную колонку.
+            val cvRow = ContentValues()
+            cvRow.put("packageName", pkg)
+            insertWithOnConflict(
+                "app_history", null, cvRow, SQLiteDatabase.CONFLICT_IGNORE
+            )
+            val cvMeta = ContentValues()
+            cvMeta.put(
+                if (wasDisabled) "e_time" else "d_time",
+                System.currentTimeMillis()
+            )
+            update(
+                "app_history", cvMeta, "packageName=?", arrayOf(pkg)
+            )
+        }
+    }
+
+    private fun startLaunchActivitySafely(appContext: Context, pkg: String) {
+        val startIntent = appContext.packageManager.getLaunchIntentForPackage(pkg) ?: return
+        try {
+            startIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            appContext.startActivity(startIntent)
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to start package $pkg after enable", e)
+        }
+    }
+
+    private fun showClearDataConfirmDialog() {
+        val ctx = mContext ?: return
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        if (isClearingData) return
+
+        val label = labelString?.takeIf { it.isNotBlank() } ?: pkg
+        val messageRes = if (pkg == ctx.applicationContext.packageName) {
+            R.string.clear_data_self_confirm_message
+        } else {
+            R.string.clear_data_confirm_message
+        }
+        AlertDialog.Builder(ctx)
+            .setTitle(R.string.clear_data_confirm_title)
+            .setMessage(getString(messageRes, label, pkg))
+            .setPositiveButton(R.string.clear_data) { _, _ -> clearData() }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun clearData() {
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val appContext = mContext?.applicationContext ?: return
+        if (isClearingData) return
+
+        isClearingData = true
+        setActionButtonEnabled(clearDataBtn, false)
+        val useShizuku = Utils.isPmByShizuku(appContext)
+        val userId = Process.myUid() / 100_000
+        Log.d(TAG, "clearData: начало операции для пакета $pkg (user=$userId, shizuku=$useShizuku)")
+
         lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    if (Utils.isPmByShizuku(mContext!!) && Shizuku.pingBinder()) {
-                        try {
-                            val cmd = "pm clear $packageNameString"
-                            val process = ShizukuUtil.newShizukuProcess(cmd)
-                            if (process.waitFor() == 0) return@withContext true
-                        } catch (e: Exception) {
-                            e.printStackTrace()
-                        }
+                    val cmd = "pm clear --user $userId ${Utils.quoteSh(pkg)}"
+                    var success = false
+
+                    if (useShizuku && ShizukuUtil.isAuthorised()) {
+                        val res = ShizukuUtil.runShizukuCommandForFullResult(cmd)
+                        Log.d(
+                            TAG,
+                            "clearData via Shizuku: exit=${res?.exitCode}, out=${res?.out}, err=${res?.err}"
+                        )
+                        success = isPmCommandSuccess(res?.exitCode, res?.out, res?.err)
                     }
-                    Utils.runRootCommand("pm clear $packageNameString")
+
+                    if (!success && Utils.isRootGrantedOrInit()) {
+                        val rootResult = Shell.cmd(cmd).exec()
+                        Log.d(
+                            TAG,
+                            "clearData via Root: isSuccess=${rootResult.isSuccess}, code=${rootResult.code}, out=${rootResult.out}, err=${rootResult.err}"
+                        )
+                        success = isPmCommandSuccess(rootResult.code, rootResult.out, rootResult.err)
+                    }
+
+                    Log.d(TAG, "clearData: итоговый результат для $pkg = $success")
+                    success
                 }
 
+                if (!isAdded) return@launch
                 if (result) {
-                    dataTv!!.text = "0.00B"
-                    cacheTv!!.text = "0.00B"
-                    setActionButtonEnabled(clearDataBtn, false)
-                    setActionButtonEnabled(clearCacheBtn, false)
+                    Toast.makeText(appContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
+                    refreshUsageData()
                 } else {
-                    Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                        .show()
+                    Log.e(TAG, "clearData: сброс не удался для $pkg")
+                    setActionButtonEnabled(clearDataBtn, true)
+                    val errorRes =
+                        if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
+                    Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
-                Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                    .show()
+                Log.e(TAG, "clearData: ошибка при выполнении", e)
+                if (isAdded) {
+                    setActionButtonEnabled(clearDataBtn, true)
+                    val errorRes =
+                        if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
+                    Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                isClearingData = false
             }
+        }
+    }
+
+    private fun isPmCommandSuccess(
+        exitCode: Int?,
+        out: List<String?>?,
+        err: List<String?>?,
+        requireSuccessKeyword: Boolean = false
+    ): Boolean {
+        if (exitCode != 0) return false
+        if (hasPmFailure(out) || hasPmFailure(err)) return false
+        val hasSuccess = out.orEmpty().any { it?.contains("success", ignoreCase = true) == true }
+        return if (requireSuccessKeyword) hasSuccess else (hasSuccess || err.isNullOrEmpty())
+    }
+
+    private fun hasPmFailure(lines: List<String?>?): Boolean {
+        return lines.orEmpty().any { line ->
+            if (line == null) return@any false
+            line.contains("failed", ignoreCase = true) ||
+                line.contains("failure", ignoreCase = true) ||
+                line.contains("exception", ignoreCase = true)
         }
     }
 
     private fun clearCache() {
-        Log.d(TAG, "clearCache: начало операции для пакета $packageNameString")
+        val pkg = packageNameString?.takeIf { it.isNotBlank() } ?: return
+        val appContext = mContext?.applicationContext ?: return
+        if (isClearingCache) return
+
+        isClearingCache = true
+        setActionButtonEnabled(clearCacheBtn, false)
+        val useShizuku = Utils.isPmByShizuku(appContext)
+        Log.d(TAG, "clearCache: начало операции для пакета $pkg (shizuku=$useShizuku)")
+
         lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    var success = false
-                    try {
-                        val pm = mContext!!.packageManager
-                        val ai = pm.getApplicationInfo(packageNameString!!, 0)
-                        val dataDir = ai.dataDir
-                        Log.d(TAG, "clearCache: dataDir = $dataDir")
-
-                        val cacheDir = "$dataDir/cache"
-                        val codeCacheDir = "$dataDir/code_cache"
-                        val extCacheDir =
-                            "/storage/emulated/0/Android/data/$packageNameString/cache"
-                        val deviceProtectedCacheDir = "/data/user_de/0/$packageNameString/cache"
-                        val deviceProtectedCodeCacheDir =
-                            "/data/user_de/0/$packageNameString/code_cache"
-
-                        val cmds: MutableList<String?> = ArrayList()
-                        cmds.add("am force-stop $packageNameString")
-                        cmds.add("rm -rf $cacheDir/*")
-                        cmds.add("rm -rf $codeCacheDir/*")
-                        cmds.add("rm -rf $extCacheDir/*")
-                        cmds.add("rm -rf $deviceProtectedCacheDir/*")
-                        cmds.add("rm -rf $deviceProtectedCodeCacheDir/*")
-
-                        Log.d(
-                            TAG,
-                            "clearCache: сформированы команды (" + cmds.size + " шт.): " + TextUtils.join(
-                                " | ",
-                                cmds
-                            )
-                        )
-
-                        if (Utils.isPmByShizuku(mContext!!) && Shizuku.pingBinder()) {
-                            Log.d(TAG, "clearCache: попытка выполнения через Shizuku")
-                            try {
-                                val joinedCmd = TextUtils.join(" && ", cmds)
-                                val process = ShizukuUtil.newShizukuProcess(joinedCmd)
-                                process.waitFor()
-                                Log.d(
-                                    TAG,
-                                    "clearCache: Shizuku завершил команды, exitCode = " + process.exitValue()
-                                )
-                                success = true
-                            } catch (e: Exception) {
-                                Log.e(TAG, "clearCache by shizuku error:", e)
-                            }
-                        } else {
-                            Log.d(TAG, "clearCache: Shizuku недоступен, переход к root")
-                        }
-
-                        if (!success) {
-                            // Проверяем, какой из путей реально существует в глобальном namespace
-                            val existsCheck = Utils.runRootCommandForAllResultMountMaster(
-                                "[ -d /data/user/0/" + packageNameString + "/cache ] && echo USER0_EXISTS; " +
-                                        "[ -d /data/data/" + packageNameString + "/cache ] && echo DATA_EXISTS"
-                            )
-                            var user0Visible = false
-                            var dataVisible = false
-                            if (existsCheck != null) {
-                                val joined = TextUtils.join("\n", existsCheck).lowercase()
-                                user0Visible = joined.contains("user0_exists")
-                                dataVisible = joined.contains("data_exists")
-                            }
-
-                            val actualPkgData: String? = if (user0Visible) {
-                                "/data/user/0/$packageNameString"
-                            } else if (dataVisible) {
-                                "/data/data/$packageNameString"
-                            } else {
-                                dataDir
-                            }
-                            val actualCacheDir = "$actualPkgData/cache"
-                            val actualCodeCacheDir = "$actualPkgData/code_cache"
-
-                            val joinedCmd = "am force-stop " + packageNameString + "; " +
-                                    "rm -rf " + actualCacheDir + "/* " + actualCodeCacheDir + "/* " + extCacheDir + "/* " + deviceProtectedCacheDir + "/* " + deviceProtectedCodeCacheDir + "/*; " +
-                                    "echo EXIT_CODE:$?; " +
-                                    "ls " + actualCacheDir + "/ " + actualCodeCacheDir + "/ " + extCacheDir + "/ " + deviceProtectedCacheDir + "/ " + deviceProtectedCodeCacheDir + "/ 2>&1; " +
-                                    "echo CLEAN_DONE"
-                            val output = Utils.runRootCommandForAllResultMountMaster(joinedCmd)
-                            Log.d(TAG, "clearCache: вывод root-команд (mount-master): $output")
-                            if (output != null) {
-                                val joinedOutput = TextUtils.join("\n", output).lowercase()
-                                success =
-                                    joinedOutput.contains("clean_done") && !joinedOutput.contains("denied")
-                                if (!success) {
-                                    Log.e(TAG, "clearCache: команды не выполнены. Вывод: $output")
-                                }
-                            } else {
-                                Log.e(
-                                    TAG,
-                                    "clearCache: runRootCommandForAllResultMountMaster вернул null (нет root-доступа)"
-                                )
-                            }
-                        }
-
-                        Log.d(TAG, "clearCache: итоговый результат = $success")
-                    } catch (e: Exception) {
-                        Log.e(TAG, "clearCache error:", e)
+                    if (pkg == appContext.packageName) {
+                        return@withContext clearSelfCache(appContext)
                     }
+
+                    val userId = Process.myUid() / 100_000
+                    val ai = appContext.packageManager.getApplicationInfo(pkg, 0)
+                    val cacheDirs = collectCacheDirectories(appContext, pkg, userId, ai)
+
+                    var success = false
+                    if (useShizuku && ShizukuUtil.isAuthorised()) {
+                        success = tryClearCacheByShizuku(pkg, userId, cacheDirs)
+                    }
+                    if (!success) {
+                        success = tryClearCacheByRoot(pkg, userId, cacheDirs)
+                    }
+                    Log.d(TAG, "clearCache: итоговый результат для $pkg = $success")
                     success
                 }
 
-                Log.d(TAG, "clearCache: результат = $result")
+                if (!isAdded) return@launch
                 if (result) {
-                    Toast.makeText(mContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
-                    refreshCacheSize()
+                    Toast.makeText(appContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
+                    refreshUsageData()
                 } else {
-                    Log.e(TAG, "clearCache: очистка не удалась")
-                    Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                        .show()
+                    Log.e(TAG, "clearCache: очистка не удалась для $pkg")
+                    setActionButtonEnabled(clearCacheBtn, true)
+                    val errorRes = if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
+                    Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "clearCache: ошибка при выполнении", e)
-                Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
+                if (isAdded) {
+                    setActionButtonEnabled(clearCacheBtn, true)
+                    val errorRes = if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
+                    Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                isClearingCache = false
             }
         }
     }
 
+    private fun clearSelfCache(appContext: Context): Boolean {
+        var allDeleted = true
+        val dirs = LinkedHashSet<File>()
+        appContext.cacheDir?.let { dirs.add(it) }
+        appContext.codeCacheDir?.let { dirs.add(it) }
+        appContext.externalCacheDirs?.forEach { if (it != null) dirs.add(it) }
+        val deContext = appContext.createDeviceProtectedStorageContext()
+        deContext.cacheDir?.let { dirs.add(it) }
+        deContext.codeCacheDir?.let { dirs.add(it) }
+        for (dir in dirs) {
+            if (dir.exists() && !deleteDirectoryContents(dir)) {
+                allDeleted = false
+            }
+        }
+        return allDeleted
+    }
+
+    private fun deleteDirectoryContents(dir: File): Boolean {
+        val children = dir.listFiles() ?: return true
+        var allDeleted = true
+        for (child in children) {
+            if (!child.deleteRecursively()) {
+                allDeleted = false
+            }
+        }
+        return allDeleted
+    }
+
+    private fun collectCacheDirectories(
+        appContext: Context,
+        pkg: String,
+        userId: Int,
+        ai: ApplicationInfo
+    ): List<String> {
+        val dirs = LinkedHashSet<String>()
+        ai.dataDir?.takeIf { it.isNotBlank() }?.let { dataDir ->
+            dirs.add("$dataDir/cache")
+            dirs.add("$dataDir/code_cache")
+        }
+        ai.deviceProtectedDataDir?.takeIf { it.isNotBlank() }?.let { deDir ->
+            dirs.add("$deDir/cache")
+            dirs.add("$deDir/code_cache")
+        }
+        dirs.add("/data/user/$userId/$pkg/cache")
+        dirs.add("/data/user/$userId/$pkg/code_cache")
+        if (userId == 0) {
+            dirs.add("/data/data/$pkg/cache")
+            dirs.add("/data/data/$pkg/code_cache")
+        }
+        dirs.add("/data/user_de/$userId/$pkg/cache")
+        dirs.add("/data/user_de/$userId/$pkg/code_cache")
+
+        var hasExternalFromVolumes = false
+        val storageManager =
+            appContext.getSystemService(Context.STORAGE_SERVICE) as StorageManager?
+        if (storageManager != null) {
+            for (vol in storageManager.storageVolumes) {
+                val volPath = vol.directory?.absolutePath
+                if (!volPath.isNullOrBlank()) {
+                    dirs.add("$volPath/Android/data/$pkg/cache")
+                    hasExternalFromVolumes = true
+                }
+            }
+        }
+        if (!hasExternalFromVolumes) {
+            dirs.add("/storage/emulated/$userId/Android/data/$pkg/cache")
+        }
+        return dirs.toList()
+    }
+
+    private fun buildClearCacheCommand(pkg: String, userId: Int, dirs: List<String>): String {
+        val qPkg = Utils.quoteSh(pkg)
+        val sb = StringBuilder()
+        // Останавливаем приложение перед удалением файлов кэша, чтобы оно не перезаписало их на лету;
+        // ошибка force-stop (например, у защищённого системного процесса) не должна срывать очистку.
+        sb.append("am force-stop --user ").append(userId).append(' ').append(qPkg)
+            .append(" >/dev/null 2>&1; ")
+        sb.append("rc=0; ")
+        for (dir in dirs) {
+            val qDir = Utils.quoteSh(dir)
+            // Удаляем всё содержимое через find (включая dot-файлы и без ограничения ARG_MAX),
+            // сохраняя сам каталог с его владельцем и SELinux-контекстом.
+            sb.append("[ -d ").append(qDir).append(" ] && { find ").append(qDir)
+                .append(" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || rc=1; }; ")
+        }
+        sb.append("exit \$rc")
+        return sb.toString()
+    }
+
+    private fun tryClearCacheByShizuku(
+        pkg: String,
+        userId: Int,
+        cacheDirs: List<String>
+    ): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val cmd = "pm clear --cache-only --user $userId ${Utils.quoteSh(pkg)}"
+            val res = ShizukuUtil.runShizukuCommandForFullResult(cmd)
+            Log.d(
+                TAG,
+                "clearCache via Shizuku (pm --cache-only): exit=${res?.exitCode}, out=${res?.out}, err=${res?.err}"
+            )
+            if (isPmCommandSuccess(res?.exitCode, res?.out, res?.err)) {
+                return true
+            }
+        }
+
+        // На Android 11-13 (или если pm clear --cache-only не сработал) прямая очистка /data
+        // через Shizuku возможна только если сервер Shizuku запущен от root (UID 0).
+        val isShizukuRoot = try {
+            Shizuku.getUid() == 0
+        } catch (e: Exception) {
+            Log.w(TAG, "Shizuku.getUid() failed", e)
+            false
+        }
+        if (!isShizukuRoot) {
+            Log.d(TAG, "clearCache: Shizuku работает не от root, очистка /data невозможна")
+            return false
+        }
+
+        val cmd = buildClearCacheCommand(pkg, userId, cacheDirs)
+        val res = ShizukuUtil.runShizukuCommandForFullResult(cmd)
+        Log.d(
+            TAG,
+            "clearCache via Shizuku(root): exit=${res?.exitCode}, out=${res?.out}, err=${res?.err}"
+        )
+        return res != null && res.exitCode == 0
+    }
+
+    private fun tryClearCacheByRoot(
+        pkg: String,
+        userId: Int,
+        cacheDirs: List<String>
+    ): Boolean {
+        if (!Utils.isRootGrantedOrInit()) {
+            Log.e(TAG, "clearCache: root-доступ не получен")
+            return false
+        }
+        val rawCmd = buildClearCacheCommand(pkg, userId, cacheDirs)
+        val wrappedCmd = Utils.wrapRootFsCommand(rawCmd)
+        val result = Shell.cmd(wrappedCmd).exec()
+        Log.d(
+            TAG,
+            "clearCache via Root: isSuccess=${result.isSuccess}, code=${result.code}, out=${result.out}, err=${result.err}"
+        )
+        return result.isSuccess
+    }
+
     /**
-     * Перезапрашивает реальный размер кэша у системы после очистки.
-     * Использует тот же механизм, что и экран "Настройки -> Кэш":
-     * StorageStatsManager (Android 8+) или рефлексия getPackageSizeInfo (Android 7-).
-     * updateUsageViews() обновит текст и состояние кнопок на основе фактических данных.
+     * Перезапрашивает реальный размер данных и кэша у системы после очистки через [StorageStatsManager].
+     * [updateUsageViews] обновит текст и состояние кнопок на основе фактических данных.
      */
-    private fun refreshCacheSize() {
+    private fun refreshUsageData() {
         loadUsageDataForO(lifecycleScope)
     }
 
@@ -724,12 +1080,14 @@ class HandleDialogFragment : DialogFragment() {
         cacheTv!!.text = Formatter.formatFileSize(mContext, cacheSize)
         if (dataSize == 0L) {
             setActionButtonEnabled(clearDataBtn, false)
+            clearDataBtn?.setOnClickListener(null)
         } else {
             setActionButtonEnabled(clearDataBtn, true)
-            clearDataBtn!!.setOnClickListener { _: View? -> clearData() }
+            clearDataBtn!!.setOnClickListener { _: View? -> showClearDataConfirmDialog() }
         }
         if (cacheSize == 0L) {
             setActionButtonEnabled(clearCacheBtn, false)
+            clearCacheBtn?.setOnClickListener(null)
         } else {
             setActionButtonEnabled(clearCacheBtn, true)
             clearCacheBtn!!.setOnClickListener { _: View? -> clearCache() }
@@ -739,10 +1097,18 @@ class HandleDialogFragment : DialogFragment() {
     @JvmRecord
     internal data class DataModel(val cacheBytes: Long, val dataBytes: Long)
 
+    private data class PmCommandOutput(
+        val exitCode: Int?,
+        val out: List<String?>,
+        val err: List<String?>
+    )
+
     internal class PkgInfo {
         var sourceDir: String? = null
         var version: String? = null
         var isSystem: Boolean = false
+        var canLaunch: Boolean = false
+        var launchIntent: Intent? = null
     }
 
     companion object {

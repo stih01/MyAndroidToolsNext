@@ -22,6 +22,7 @@ import myandroidtools.next.helper.LanguageUtils
 import myandroidtools.next.helper.ThemeHelper
 import myandroidtools.next.helper.Utils
 import kotlin.concurrent.thread
+import kotlin.math.max
 import kotlin.system.exitProcess
 
 class MatApp : Application(), Thread.UncaughtExceptionHandler {
@@ -90,6 +91,10 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
             }
         }
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            private var startedActivityCount = 0
+            private var isChangingConfigurations = false
+            private var hasStoppedInBackground = false
+
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
                 if (activity is FragmentActivity) {
                     activity.supportFragmentManager.registerFragmentLifecycleCallbacks(fragmentCallbacks, true)
@@ -104,9 +109,26 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
                 }
             }
 
-            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityStarted(activity: Activity) {
+                val returningFromBackground = startedActivityCount == 0 && !isChangingConfigurations
+                isChangingConfigurations = false
+                startedActivityCount++
+                if (hasStoppedInBackground && returningFromBackground) {
+                    hasStoppedInBackground = false
+                    Utils.onAppReturnedToForeground(appScope)
+                }
+            }
+
             override fun onActivityPaused(activity: Activity) {}
-            override fun onActivityStopped(activity: Activity) {}
+
+            override fun onActivityStopped(activity: Activity) {
+                isChangingConfigurations = activity.isChangingConfigurations
+                startedActivityCount = max(0, startedActivityCount - 1)
+                if (startedActivityCount == 0 && !isChangingConfigurations) {
+                    hasStoppedInBackground = true
+                }
+            }
+
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })

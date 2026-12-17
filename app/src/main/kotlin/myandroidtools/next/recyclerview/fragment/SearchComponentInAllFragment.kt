@@ -4,16 +4,23 @@ import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import myandroidtools.next.R
 import myandroidtools.next.helper.ApkIconLoader
 import myandroidtools.next.helper.IfwUtil
+import myandroidtools.next.helper.IfwUtil.IfwEntry
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.model.CnEntry
 import myandroidtools.next.recyclerview.adapter.AbstractComponentAdapter
@@ -44,7 +51,8 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         type = Objects.requireNonNull<Bundle?>(data).getInt("type")
         // Utils caches the external cache path so repeated fragment opens do not
         // trigger Context#getExternalCacheDir() disk checks on the main thread.
-        ifwTempDir = File(Utils.getExternalCachePath(mContext!!), UUID.randomUUID().toString())
+        val cacheBase = Utils.getExternalCachePath(mContext!!) ?: mContext!!.cacheDir.absolutePath
+        ifwTempDir = File(cacheBase, UUID.randomUUID().toString())
     }
 
     override fun onDestroy() {
@@ -56,7 +64,7 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         if (tempDir != null) {
             thread(start = true) {
                 try {
-                    tempDir.delete()
+                    Utils.deleteFile(tempDir)
                 } catch (_: Throwable) {
                     // игнорируем — файл уже может отсутствовать
                 }
@@ -96,7 +104,19 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
-        mAdpater?.setData(loadData())
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val list = withContext(Dispatchers.IO) { loadData() }
+                if (isAdded) {
+                    mAdpater?.setData(list)
+                    reapplySearchFilterIfExpanded()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Reload search components failed", e)
+            }
+        }
     }
 
     override val isSupportIfw: Boolean get() = cType > 0
@@ -105,44 +125,36 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         if (positions.isEmpty()) {
             return true
         }
-        var pkg: String? = null
-        val prePkgPos: MutableList<Int?> = ArrayList()
-        for (pos in positions) {
-            if (pos == null) continue
-            val entry = mAdpater!!.getItem(pos)
-            if (entry == null || entry.packageName == null) {
-                continue
-            }
-            if (pkg == null) {
-                pkg = entry.packageName
-                prePkgPos.clear()
-                prePkgPos.add(pos)
-                continue
-            }
-            if (!TextUtils.equals(pkg, entry.packageName)) {
-                val section = IfwUtil.saveComponentIfw(
-                    mContext!!, pkg, mIfwEntry, mAdpater!!, cType,
-                    useParentIfw, ifwTempDir, *prePkgPos.filterNotNull().toIntArray()
-                )
-                if (!section) {
-                    return false
-                }
-                pkg = entry.packageName
-                prePkgPos.clear()
-            }
-            prePkgPos.add(pos)
+        val tempDir = ifwTempDir ?: return false
+        if (mIfwEntry == null || mIfwEntry === IfwEntry.ROOT_ERROR) {
+            loadAllMyIfw(tempDir)
         }
-        if (!prePkgPos.isEmpty()) {
-            val section = IfwUtil.saveComponentIfw(
-                mContext!!, Objects.requireNonNull<String?>(pkg), mIfwEntry, mAdpater!!, cType,
-                useParentIfw, ifwTempDir, *prePkgPos.filterNotNull().toIntArray()
+        val targetIfw = mIfwEntry
+        if (targetIfw == null || targetIfw === IfwEntry.ROOT_ERROR) {
+            return false
+        }
+        val grouped = LinkedHashMap<String, MutableList<Int>>()
+        val itemCount = mAdpater?.itemCount ?: 0
+        for (pos in positions) {
+            if (pos == null || pos < 0 || pos >= itemCount) continue
+            val entry = mAdpater!!.getItem(pos) ?: continue
+            val pkg = entry.packageName ?: continue
+            grouped.getOrPut(pkg) { ArrayList() }.add(pos)
+        }
+        for ((pkg, pkgPositions) in grouped) {
+            val saved = IfwUtil.saveComponentIfw(
+                mContext!!,
+                pkg,
+                targetIfw,
+                mAdpater!!,
+                cType,
+                tempDir,
+                *pkgPositions.toIntArray()
             )
-            if (!section) {
+            if (!saved) {
                 return false
             }
-            prePkgPos.clear()
         }
-
         return true
     }
 
@@ -263,6 +275,8 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
     }
 
     companion object {
+        private const val TAG = "SearchCompInAllFrag"
+
         /**
          * @see Utils.getComponentModels
          */

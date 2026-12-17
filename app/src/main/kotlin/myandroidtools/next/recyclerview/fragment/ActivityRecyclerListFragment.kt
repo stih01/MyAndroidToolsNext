@@ -4,13 +4,19 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import myandroidtools.next.R
 import myandroidtools.next.helper.IfwUtil
 import myandroidtools.next.helper.Utils
@@ -62,19 +68,32 @@ class ActivityRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
-        mAdapter!!.setData(loadData())
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val list = withContext(Dispatchers.IO) { loadData() }
+                if (isAdded) {
+                    mAdapter?.setData(list)
+                    reapplySearchFilterIfExpanded()
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Reload activity data failed", e)
+            }
+        }
     }
 
     override val isSupportIfw: Boolean = true
 
     override fun disableByIfw(vararg positions: Int?): Boolean {
+        val pkg = packageName ?: return false
+        val targetIfw = getOrReloadIfwEntry(pkg) ?: return false
         return IfwUtil.saveComponentIfw(
             mContext!!,
-            packageName!!,
-            mIfwEntry,
+            pkg,
+            targetIfw,
             mAdapter!!,
             IfwUtil.COMPONENT_FLAG_ACTIVITY,
-            useParentIfw,
             *positions.filterNotNull().toIntArray()
         )
     }
@@ -193,6 +212,8 @@ class ActivityRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
 
 
     companion object {
+        private const val TAG = "ActivityRecyclerLF"
+
         @JvmStatic
         fun newInstance(bundle: Bundle?): ActivityRecyclerListFragment {
             val f = ActivityRecyclerListFragment()

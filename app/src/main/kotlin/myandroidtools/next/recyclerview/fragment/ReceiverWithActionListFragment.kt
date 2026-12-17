@@ -7,6 +7,7 @@ import android.text.SpannableString
 import android.text.Spanned
 import android.text.TextUtils
 import android.text.style.ForegroundColorSpan
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -16,32 +17,66 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.database.sqlite.transaction
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import myandroidtools.next.R
 import myandroidtools.next.helper.ApkIconLoader
 import myandroidtools.next.helper.DBHelper
 import myandroidtools.next.helper.DBHelper.Companion.getInstance
 import myandroidtools.next.helper.DBHelper.Companion.updateReceiver
+import myandroidtools.next.helper.IfwUtil
+import myandroidtools.next.helper.IfwUtil.IfwEntry
 import myandroidtools.next.helper.Utils
 import myandroidtools.next.model.ReceiverWithActionEntry
 import myandroidtools.next.recyclerview.adapter.AbstractComponentAdapter
 import myandroidtools.next.recyclerview.multi.MultiSelectableViewHolder
 import myandroidtools.next.recyclerview.multi.MultiSelectionRecyclerListFragment
 import myandroidtools.next.recyclerview.multi.MultiSelectionUtils
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import java.io.File
 import java.util.Objects
+import java.util.UUID
+import kotlin.concurrent.thread
 
 class ReceiverWithActionListFragment :
     MultiSelectionRecyclerListFragment<ReceiverWithActionEntry>() {
     private var adapter: ReceiverInActionAdapter? = null
+    private var mContext: Context? = null
     private var mAction: String? = null
     private var mIsSystem = false
+    private var ifwTempDir: File? = null
     private val mIconLoader = ApkIconLoader.instance
 
+    override fun onAttach(context: Context) {
+        super.onAttach(context)
+        mContext = context
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val ctx = mContext ?: requireContext()
+        val cacheBase = Utils.getExternalCachePath(ctx) ?: ctx.cacheDir.absolutePath
+        ifwTempDir = File(cacheBase, UUID.randomUUID().toString())
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        val tempDir = ifwTempDir
+        if (tempDir != null) {
+            thread(start = true) {
+                try {
+                    Utils.deleteFile(tempDir)
+                } catch (_: Throwable) {
+                    // игнорируем — временный каталог уже может отсутствовать
+                }
+            }
+        }
+    }
+
     override fun generateAdapter(): AbstractComponentAdapter<ReceiverWithActionEntry?> {
-        return ReceiverInActionAdapter(context).also { adapter = it }
+        val ctx = mContext ?: context
+        return ReceiverInActionAdapter(ctx).also { adapter = it }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -55,8 +90,13 @@ class ReceiverWithActionListFragment :
     override fun loadData(): MutableList<ReceiverWithActionEntry?> {
         val receivers: MutableList<ReceiverWithActionEntry?> = ArrayList()
         val action = mAction ?: return receivers
+        val ctx = mContext ?: context ?: return receivers
+        val isIfw = Utils.isPmByIfw(ctx)
+        if (isIfw) {
+            ifwTempDir?.let { loadAllMyIfw(it) }
+        }
 
-        val db = getInstance(context).readableDatabase
+        val db = getInstance(ctx).readableDatabase
         val sql = "select receiver.* from receiver,apps where receiver._id in " +
             "(select receiver_id from a_r where action_id = " +
             "(select _id from `action` where action_name=?)) " +
@@ -75,19 +115,90 @@ class ReceiverWithActionListFragment :
                 entry.packageName = cursor.getString(packageNameIdx)
                 entry.className = cursor.getString(classNameIdx)
                 entry.actions = cursor.getString(actionsIdx)
-                entry.enabled = cursor.getInt(enabledIdx) == 1
+                if (isIfw) {
+                    val pkg = entry.packageName
+                    if (pkg != null) {
+                        entry.isIfwed = IfwUtil.isComponentInIfw(
+                            pkg,
+                            entry.className,
+                            IfwUtil.COMPONENT_FLAG_RECEIVER,
+                            mIfwEntry
+                        )
+                    }
+                } else {
+                    entry.enabled = cursor.getInt(enabledIdx) == 1
+                }
                 receivers.add(entry)
             }
         }
         return receivers
     }
 
+    override val isSupportIfw: Boolean = true
+
     override fun disableByIfw(vararg positions: Int?): Boolean {
-        return false
+        if (positions.isEmpty()) {
+            return true
+        }
+        val ctx = mContext ?: return false
+        val adapterRef = adapter ?: return false
+        val tempDir = ifwTempDir ?: return false
+        if (mIfwEntry == null || mIfwEntry === IfwEntry.ROOT_ERROR) {
+            loadAllMyIfw(tempDir)
+        }
+        var targetIfw = mIfwEntry
+        if (targetIfw == null || targetIfw === IfwEntry.ROOT_ERROR) {
+            return false
+        }
+        if (targetIfw === IfwEntry.EMPTY) {
+            targetIfw = IfwEntry()
+            mIfwEntry = targetIfw
+        }
+        val grouped = LinkedHashMap<String, MutableList<Int>>()
+        val itemCount = adapterRef.itemCount
+        for (pos in positions) {
+            if (pos == null || pos < 0 || pos >= itemCount) continue
+            val entry = adapterRef.getItem(pos) ?: continue
+            val pkg = entry.packageName ?: continue
+            grouped.getOrPut(pkg) { ArrayList() }.add(pos)
+        }
+        for ((pkg, pkgPositions) in grouped) {
+            val saved = IfwUtil.saveComponentIfw(
+                ctx,
+                pkg,
+                targetIfw,
+                adapterRef,
+                IfwUtil.COMPONENT_FLAG_RECEIVER,
+                tempDir,
+                *pkgPositions.toIntArray()
+            )
+            if (!saved) {
+                return false
+            }
+        }
+        return true
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
-        adapter!!.toggleLines(*checkedItemPositions)
+        val ctx = mContext ?: context ?: return
+        val adapterRef = adapter ?: return
+        if (Utils.isPmByIfw(ctx)) {
+            viewLifecycleOwner.lifecycleScope.launch {
+                try {
+                    val data = withContext(Dispatchers.IO) { loadData() }
+                    if (isAdded) {
+                        adapterRef.setData(data)
+                        reapplySearchFilterIfExpanded()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Reload receiver with action IFW data failed", e)
+                }
+            }
+        } else {
+            adapterRef.toggleLines(*checkedItemPositions)
+        }
     }
 
     private inner class ReceiverInActionAdapter(context: Context?) :
@@ -96,48 +207,45 @@ class ReceiverWithActionListFragment :
             Utils.getColorFromAttr(mContext!!, R.attr.matAccentColor)
 
         fun toggleLines(vararg checkedItemPositions: Int?) {
-            // Toggle the state immediately so the UI stays consistent,
-            // then persist all changes in a single background transaction.
+            // Переключаем состояние в памяти сразу для консистентности UI,
+            // затем сохраняем все изменения в одной фоновой транзакции БД.
             val changedPositions: MutableList<Int> = ArrayList()
+            val updatedEntries: MutableList<ReceiverWithActionEntry> = ArrayList()
             for (position in checkedItemPositions) {
-                if (position == null) {
+                if (position == null || position < 0 || position >= itemCount) {
                     continue
                 }
                 val entry = getItem(position)
                 if (entry != null) {
                     entry.enabled = !entry.enabled
+                    updatedEntries.add(entry)
                 }
                 changedPositions.add(position)
             }
 
+            val appCtx = mContext?.applicationContext ?: return
             this@ReceiverWithActionListFragment.viewLifecycleOwner.lifecycleScope.launch {
                 try {
                     withContext(Dispatchers.IO) {
-                        val db = getInstance(context).writableDatabase
+                        val db = getInstance(appCtx).writableDatabase
                         db.transaction {
-                            for (position in changedPositions) {
-                                val entry = getItem(position)
-                                if (entry != null) {
-                                    updateReceiver(entry, this)
-                                }
+                            for (entry in updatedEntries) {
+                                updateReceiver(entry, this)
                             }
                         }
                     }
-                    for (position in changedPositions) {
-                        adapter!!.notifyItemChanged(position)
+                    if (isAdded) {
+                        for (position in changedPositions) {
+                            notifyItemChanged(position)
+                        }
+                        reapplySearchFilterIfExpanded()
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // onError в оригинале был пустым (Consumer { _: Throwable? -> })
+                    Log.e(TAG, "Update receiver state failed", e)
                 }
             }
-
-
-            //\t\t\tadapter.notifyDataSetChanged();
-
-
-            //			adapter.notifyDataSetChanged();
         }
 
         override fun onCreateViewHolder(
@@ -154,28 +262,46 @@ class ReceiverWithActionListFragment :
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val vHolder = holder as VHolder
             val entry = getItem(position)
-            vHolder.appName.text = entry?.appName
+            if (entry == null) {
+                vHolder.appName.text = ""
+                vHolder.receiverName.text = ""
+                vHolder.checkBox.isChecked = false
+                vHolder.wall.visibility = View.GONE
+                vHolder.actions.visibility = View.GONE
+                vHolder.itemView.isSelected = false
+                return
+            }
+
+            vHolder.appName.text = entry.appName
 
             if (isFullName) {
-                vHolder.receiverName.text = entry?.className
+                vHolder.receiverName.text = entry.className
             } else {
-                vHolder.receiverName.text = entry?.className
+                vHolder.receiverName.text = entry.className
                     ?.substring(entry.className!!.lastIndexOf(".") + 1)
             }
 
-            vHolder.receiverName.setTextColor(if (entry?.enabled == true) primaryTextColor else redTextColor)
+            if (Utils.isPmByIfw(mContext!!)) {
+                vHolder.checkBox.visibility = View.GONE
+                vHolder.wall.visibility = if (entry.isIfwed) View.VISIBLE else View.INVISIBLE
+                vHolder.receiverName.setTextColor(primaryTextColor)
+            } else {
+                vHolder.checkBox.visibility = View.VISIBLE
+                vHolder.checkBox.isChecked = entry.enabled
+                vHolder.wall.visibility = View.GONE
+                vHolder.receiverName.setTextColor(if (entry.enabled) primaryTextColor else redTextColor)
+            }
 
+            mIconLoader.load(mContext, entry.packageName, vHolder.icon)
 
-            vHolder.checkBox.setChecked(entry?.enabled ?: false)
-            mIconLoader.load(mContext, entry?.packageName, vHolder.icon)
-
-            if (TextUtils.isEmpty(entry?.actions)) {
+            if (TextUtils.isEmpty(entry.actions)) {
                 vHolder.actions.visibility = View.GONE
             } else {
                 vHolder.actions.visibility = View.VISIBLE
-                val index = entry?.actions!!.indexOf(mAction!!)
-                if (index >= 0) {
-                    val spannable: Spannable = SpannableString(entry.actions)
+                val actionText = entry.actions!!
+                val index = mAction?.let { actionText.indexOf(it) } ?: -1
+                if (index >= 0 && mAction != null) {
+                    val spannable: Spannable = SpannableString(actionText)
                     spannable.setSpan(
                         ForegroundColorSpan(foundTextColor),
                         index,
@@ -184,14 +310,17 @@ class ReceiverWithActionListFragment :
                     )
                     vHolder.actions.text = spannable
                 } else {
-                    vHolder.actions.text = entry.actions
+                    vHolder.actions.text = actionText
                 }
             }
+
+            vHolder.itemView.isSelected = multiController?.isSelectedAtPosition(position) ?: false
         }
     }
 
     private inner class VHolder(itemView: View) : MultiSelectableViewHolder(itemView) {
         val checkBox: SwitchCompat = itemView.findViewById(R.id.checkbox)
+        val wall: ImageView = itemView.findViewById(R.id.wall)
         val appName: TextView = itemView.findViewById(R.id.app_name)
         val receiverName: TextView = itemView.findViewById(R.id.receiver_name)
         val actions: TextView = itemView.findViewById(R.id.actions)
@@ -204,6 +333,8 @@ class ReceiverWithActionListFragment :
     }
 
     companion object {
+        private const val TAG = "ReceiverWithActionLF"
+
         @JvmStatic
         fun newInstance(isSystem: Boolean, action: String?): ReceiverWithActionListFragment {
             val data = Bundle()

@@ -34,12 +34,20 @@ import myandroidtools.next.helper.Utils.runMultiPmDisableCommand
 import myandroidtools.next.model.AppEntry
 import myandroidtools.next.model.ComponentModel
 import com.topjohnwu.superuser.Shell
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import rikka.shizuku.Shizuku
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 import java.lang.reflect.Method
 import java.text.Collator
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 
 object Utils {
@@ -693,17 +701,105 @@ object Utils {
     }
 
 
+    private val rootLock = Any()
+    private val rootRefreshPending = AtomicBoolean(false)
+
+    @Volatile
+    private var cachedRootGranted: Boolean? = null
+
+    private val _rootStateFlow = MutableStateFlow<Boolean?>(null)
+    val rootStateFlow: StateFlow<Boolean?> = _rootStateFlow.asStateFlow()
+
     /**
-     * Возвращает, есть ли у приложения доступ к root, гарантированно не зацикливаясь
-     * на неопределённом состоянии libsu.
-     *
-     * `Shell.isAppGrantedRoot()` в libsu возвращает `Boolean?`:
-     *  - `true`/`false` — статус уже определён (root-шелл хоть раз создавался);
-     *  - `null` — `su` есть в системе, но root-шелл ещё ни разу не создавался.
-     *
-     * Этот метод приводит неопределённый статус к точному: на фоновом потоке создаёт
-     * main-шелл (именно в этот момент появляется запрос на root-права) и возвращает
-     * точный результат; на главном потоке не блокируется и возвращает `false`.
+     * Неблокирующий снимок последнего известного статуса root для UI (индикатор канала и т.п.).
+     */
+    @JvmStatic
+    fun isRootGrantedCached(): Boolean =
+        cachedRootGranted ?: (Shell.isAppGrantedRoot() == true)
+
+    /**
+     * Возвращает `true`, если статус root уже проверялся и не ожидает фонового обновления.
+     */
+    @JvmStatic
+    fun isRootStateKnown(): Boolean =
+        !rootRefreshPending.get() && (cachedRootGranted != null || Shell.isAppGrantedRoot() != null)
+
+    /**
+     * Планирует перепроверку root при возврате приложения из фона на передний план.
+     * Не трогает `su`, если в текущем сеансе root не выдавался и выбран канал Shizuku.
+     */
+    fun onAppReturnedToForeground(scope: CoroutineScope) {
+        val prevGranted = isRootGrantedCached()
+        val channel = MatApp.defaultPrefs.getInt(
+            BaseActivity.PREFERENCE_PM_CHANNER,
+            BaseActivity.PM_CHANNEL_ROOT_COMMAND
+        )
+        if (!prevGranted && channel == BaseActivity.PM_CHANNEL_SHIZUKU) {
+            return
+        }
+        rootRefreshPending.set(true)
+        scope.launch(Dispatchers.IO) {
+            try {
+                refreshRootAccess(force = false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Background root refresh failed", e)
+            }
+        }
+    }
+
+    /**
+     * Закрывает прежнюю кэшированную shell-сессию `libsu` и открывает новую,
+     * проверяя актуальность root-прав (и сбрасывая зависимые кэши при потере/смене).
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun refreshRootAccess(force: Boolean = true): Boolean {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            return isRootGrantedCached()
+        }
+        synchronized(rootLock) {
+            if (!force && !rootRefreshPending.get() && cachedRootGranted != null) {
+                val cached = cachedRootGranted!!
+                if (!cached || Shell.getCachedShell()?.isAlive == true) {
+                    return cached
+                }
+            }
+            val prevGranted = cachedRootGranted
+            try {
+                Shell.getCachedShell()?.close()
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to close cached shell", e)
+            }
+            val granted = try {
+                val shell = Shell.getShell()
+                shell.isRoot && shell.isAlive
+            } catch (e: Exception) {
+                Log.w(TAG, "Shell.getShell() failed during root refresh", e)
+                false
+            }
+            if (!granted) {
+                // Закрываем non-root fallback shell, чтобы не оставлять лишний процесс.
+                try {
+                    Shell.getCachedShell()?.close()
+                } catch (_: Exception) {
+                }
+            }
+            if (prevGranted != granted || !granted) {
+                cachedRootFsPrefix = null
+            }
+            cachedRootGranted = granted
+            rootRefreshPending.set(false)
+            _rootStateFlow.value = granted
+            return granted
+        }
+    }
+
+    /**
+     * Возвращает, есть ли у приложения доступ к root, учитывая актуальный кэш
+     * и отложенную перепроверку после возврата из фона.
+     * На главном потоке не блокируется и возвращает `false`.
      */
     @JvmStatic
     fun isRootGrantedOrInit(): Boolean {
@@ -711,17 +807,18 @@ object Utils {
             // На главном потоке не блокируемся ожиданием ответа на su-запрос.
             return false
         }
-        val granted = Shell.isAppGrantedRoot()
-        if (granted != null) return granted
-        // Статус не определён: создали main-шелл, и libsu подтвердил доступ.
-        // isAppGrantedRoot() — статический метод, вызывается через имя класса.
-        Shell.getShell()
-        return Shell.isAppGrantedRoot() == true
+        val cached = cachedRootGranted
+        if (cached != null && !rootRefreshPending.get()) {
+            if (!cached || Shell.getCachedShell()?.isAlive == true) {
+                return cached
+            }
+        }
+        return refreshRootAccess(force = false)
     }
 
     fun checkRootAccess(context: Context?): Boolean {
         val granted = if (Looper.myLooper() == Looper.getMainLooper()) {
-            Shell.isAppGrantedRoot() == true
+            isRootGrantedCached()
         } else {
             isRootGrantedOrInit()
         }
@@ -735,11 +832,15 @@ object Utils {
 
 
     fun runRootCommandForResult(cmd: String): MutableList<String?>? {
-        return if (isRootGrantedOrInit()) {
-            Shell.cmd(cmd).exec().out
-        } else {
-            null
+        if (!isRootGrantedOrInit()) {
+            return null
         }
+        val result = Shell.cmd(cmd).exec()
+        if (!result.isSuccess && Shell.getCachedShell()?.isAlive != true) {
+            refreshRootAccess(force = true)
+            return null
+        }
+        return result.out
     }
 
     fun runCommandForResult(cmd: String): MutableList<String?> {
@@ -775,6 +876,9 @@ object Utils {
     fun runRootCommand(vararg cmd: String?): Boolean {
         if (isRootGrantedOrInit()) {
             val result = Shell.cmd(*cmd).exec()
+            if (!result.isSuccess && Shell.getCachedShell()?.isAlive != true) {
+                refreshRootAccess(force = true)
+            }
             return result.isSuccess
         } else {
             return false

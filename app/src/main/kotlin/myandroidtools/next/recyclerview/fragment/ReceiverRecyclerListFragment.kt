@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.AssetManager
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -62,39 +63,46 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
     override fun reloadData(vararg checkedItemPositions: Int?) {
         val context = mContext?.applicationContext
         val adapterRef = adapter
+        val isIfw = context != null && Utils.isPmByIfw(context)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val data = withContext(Dispatchers.IO) {
-                    val db = getInstance(context).writableDatabase
-                    db.transaction {
-                        try {
+                    // В режиме IFW состояние ресиверов хранится в XML, а не в колонке
+                    // enabled таблицы receiver — не искажаем кэш БД фиктивными значениями.
+                    if (!isIfw && context != null) {
+                        val db = getInstance(context).writableDatabase
+                        db.transaction {
                             for (position in checkedItemPositions) {
-                                val entry = adapterRef!!.getItem(position!!) ?: continue
+                                val pos = position ?: continue
+                                val entry = adapterRef?.getItem(pos) ?: continue
                                 entry.enabled = !entry.enabled
                                 updateReceiver(entry, this)
                             }
-                        } finally {
                         }
                     }
                     loadData()
                 }
-                adapterRef?.setData(data)
+                if (isAdded) {
+                    adapterRef?.setData(data)
+                    reapplySearchFilterIfExpanded()
+                }
             } catch (e: CancellationException) {
                 throw e
-            } catch (_: Exception) {
-                // onError в оригинале был пустым — ошибки игнорируются
+            } catch (e: Exception) {
+                Log.e(TAG, "Reload receiver data failed", e)
             }
         }
     }
 
     override fun disableByIfw(vararg positions: Int?): Boolean {
+        val pkg = packageName ?: return false
+        val targetIfw = getOrReloadIfwEntry(pkg) ?: return false
         return IfwUtil.saveComponentIfw(
             mContext!!,
-            packageName!!,
-            mIfwEntry,
+            pkg,
+            targetIfw,
             adapter!!,
             IfwUtil.COMPONENT_FLAG_RECEIVER,
-            useParentIfw,
             *positions.filterNotNull().toIntArray()
         )
     }
@@ -276,6 +284,7 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
 
 
     companion object {
+        private const val TAG = "ReceiverRecyclerLF"
         private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
         @JvmStatic

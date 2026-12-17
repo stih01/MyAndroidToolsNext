@@ -63,6 +63,7 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
                 val list = withContext(Dispatchers.IO) { loadData() }
                 if (isAdded) {
                     adapter!!.setData(list)
+                    reapplySearchFilterIfExpanded()
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -77,13 +78,14 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
     }
 
     override fun disableByIfw(vararg positions: Int?): Boolean {
+        val pkg = packageName ?: return false
+        val targetIfw = getOrReloadIfwEntry(pkg) ?: return false
         return IfwUtil.saveComponentIfw(
             mContext!!,
-            packageName!!,
-            mIfwEntry,
+            pkg,
+            targetIfw,
             adapter!!,
             IfwUtil.COMPONENT_FLAG_SERVICE,
-            useParentIfw,
             *positions.filterNotNull().toIntArray()
         )
     }

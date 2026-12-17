@@ -48,27 +48,44 @@ object ZipUtil {
     @JvmStatic
     @Throws(Exception::class)
     fun unzip(zipFile: String?, destDir: File) {
-        if (!destDir.exists()) {
-            destDir.mkdirs()
+        if (zipFile.isNullOrEmpty()) {
+            throw IllegalArgumentException("Empty zip file path")
         }
-        ZipInputStream(FileInputStream(zipFile)).use { zin ->
+        if (!destDir.exists() && !destDir.mkdirs()) {
+            throw java.io.IOException("Failed to create dest dir: ${destDir.absolutePath}")
+        }
+        val destCanonical = destDir.canonicalPath + File.separator
+        val buffer = ByteArray(8192)
+        ZipInputStream(BufferedInputStream(FileInputStream(zipFile))).use { zin ->
             var ze: ZipEntry?
-            while ((zin.getNextEntry().also { ze = it }) != null) {
-                val unzipFile = File(destDir, ze!!.name)
-                if (ze.isDirectory) {
-                    if (!unzipFile.isDirectory()) {
-                        unzipFile.mkdirs()
+            while ((zin.nextEntry.also { ze = it }) != null) {
+                val entry = ze!!
+                val unzipFile = File(destDir, entry.name)
+                // Защита от Zip Slip: путь распаковки не должен выходить за пределы destDir.
+                val unzipCanonical = unzipFile.canonicalPath
+                if (unzipCanonical != destDir.canonicalPath && !unzipCanonical.startsWith(destCanonical)) {
+                    throw SecurityException("Unsafe zip entry: ${entry.name}")
+                }
+                if (entry.isDirectory) {
+                    if (!unzipFile.isDirectory && !unzipFile.mkdirs()) {
+                        throw java.io.IOException("Failed to create directory: ${unzipFile.absolutePath}")
                     }
                 } else {
-                    FileOutputStream(unzipFile.absolutePath, false).use { fout ->
-                        var c = zin.read()
-                        while (c != -1) {
-                            fout.write(c)
-                            c = zin.read()
+                    unzipFile.parentFile?.let { parent ->
+                        if (!parent.exists() && !parent.mkdirs()) {
+                            throw java.io.IOException("Failed to create parent dir: ${parent.absolutePath}")
                         }
-                        zin.closeEntry()
+                    }
+                    FileOutputStream(unzipFile, false).use { fout ->
+                        BufferedOutputStream(fout).use { bout ->
+                            var count: Int
+                            while ((zin.read(buffer).also { count = it }) != -1) {
+                                bout.write(buffer, 0, count)
+                            }
+                        }
                     }
                 }
+                zin.closeEntry()
             }
         }
     }

@@ -23,7 +23,6 @@ import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.BaseActivity
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
-import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -138,8 +137,8 @@ object ToolbarStyleHelper {
         val isActive = isChannelActiveNow(channel)
         applyBadgeVisuals(badge, label, isActive, trailingIconRes)
 
-        // Если root ещё не проверялся в текущей сессии, проверяем в фоне без блокировки UI.
-        if (channel != BaseActivity.PM_CHANNEL_SHIZUKU && Shell.isAppGrantedRoot() == null) {
+        // Если root ещё не проверялся в текущей сессии или ждёт обновления, проверяем в фоне без блокировки UI.
+        if (channel != BaseActivity.PM_CHANNEL_SHIZUKU && !Utils.isRootStateKnown()) {
             badge.post {
                 badge.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                     try {
@@ -184,7 +183,7 @@ object ToolbarStyleHelper {
                     false
                 }
             }
-            else -> Shell.isAppGrantedRoot() == true
+            else -> Utils.isRootGrantedCached()
         }
     }
 
@@ -288,7 +287,7 @@ object ToolbarStyleHelper {
                 }
             } catch (_: Throwable) {
             }
-        } else if (Shell.isAppGrantedRoot() == null) {
+        } else if (!Utils.isRootStateKnown()) {
             lifecycleOwner.lifecycleScope.launch {
                 try {
                     withContext(Dispatchers.IO) {

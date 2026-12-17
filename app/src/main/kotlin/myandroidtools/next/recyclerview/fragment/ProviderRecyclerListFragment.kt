@@ -46,6 +46,7 @@ class ProviderRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
         mAdapter!!.setData(loadData())
+        reapplySearchFilterIfExpanded()
     }
 
     override fun disableByIfw(vararg positions: Int?): Boolean {

@@ -237,10 +237,9 @@ class CurrentFragment : BaseFragment(), View.OnClickListener,
 
 
     private fun handleFragment() {
+        mFragmentSwitch!!.setChecked(!mFragmentSwitch!!.isChecked)
         requireContext().stopService(Intent(context, FragmentWatchingService::class.java))
         requireContext().startService(Intent(context, FragmentWatchingService::class.java))
-
-        mFragmentSwitch!!.setChecked(!mFragmentSwitch!!.isChecked)
     }
 
     override fun onCheckedChanged(buttonView: CompoundButton, isChecked: Boolean) {
