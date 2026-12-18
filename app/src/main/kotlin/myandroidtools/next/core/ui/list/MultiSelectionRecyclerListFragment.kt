@@ -89,10 +89,18 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         mContext = context
     }
 
+    protected open val ownsMenu: Boolean
+        get() = true
+
+    protected open val autoLoadData: Boolean
+        get() = true
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        requireActivity().addMenuProvider(this, getViewLifecycleOwner(), Lifecycle.State.RESUMED)
+        if (ownsMenu) {
+            requireActivity().addMenuProvider(this, getViewLifecycleOwner(), Lifecycle.State.RESUMED)
+        }
         mAdapter = generateAdapter()
         setAdapter(mAdapter)
         setEmptyText(getString(R.string.empty))
@@ -105,7 +113,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         this.multiController = attach(this)
         multiController!!.restoreInstanceState(savedInstanceState)
 
-        startLoadData()
+        if (autoLoadData) {
+            startLoadData()
+        }
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -132,6 +142,15 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         if (this.multiController != null) {
             multiController!!.finish()
         }
+    }
+
+    fun startMultiSelect() {
+        multiController?.startActionMode()
+    }
+
+    internal fun syncParentIfw(entry: IfwEntry?, loaded: Boolean) {
+        mIfwEntry = entry
+        hasLoadIfw = loaded
     }
 
     private fun startLoadData() {

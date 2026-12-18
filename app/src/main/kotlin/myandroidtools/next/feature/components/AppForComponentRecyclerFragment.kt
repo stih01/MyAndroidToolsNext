@@ -99,7 +99,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                     return true
                 } else if (itemId == R.id.search_component_in_all_apps) {
                     if (activity != null) {
-                        val fragment: Fragment = SearchComponentInAllFragment.newInstance(type)
+                        val fragment: Fragment = SearchComponentInAllParentFragment.newInstance(type)
                         requireActivity().supportFragmentManager.beginTransaction()
                             .replace(R.id.content, fragment)
                             .setTransition(FragmentTransaction.TRANSIT_NONE)

@@ -1,9 +1,9 @@
 package myandroidtools.next.feature.components
 
+import android.content.ComponentName
 import android.content.Context
-import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.os.Bundle
-import android.text.TextUtils
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
@@ -18,28 +18,39 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import myandroidtools.next.R
-import myandroidtools.next.core.system.ApkIconLoader
+import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.model.CnEntry
 import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
-import myandroidtools.next.core.model.CnEntry
+import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.system.ApkIconLoader
+import myandroidtools.next.core.ui.base.MultiSectionWithToolbarRecyclerFragment
 import myandroidtools.next.core.ui.list.AbstractComponentAdapter
 import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
 import myandroidtools.next.core.ui.list.MultiSelectionUtils
-import myandroidtools.next.core.ui.base.MultiSectionWithToolbarRecyclerFragment
+import myandroidtools.next.core.ui.theme.TabStyleHelper
 import java.io.File
-import java.util.Objects
 import java.util.UUID
 import kotlin.concurrent.thread
-import myandroidtools.next.core.data.DataFileHelper
-import myandroidtools.next.core.privileges.RootUtil
 
 class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnEntry>() {
     private var type = 0
     private var cType = 0
+    private var isSystemTab = false
+    private var useParentHost = false
     private var mAdpater: CnAdpater? = null
     private var mContext: Context? = null
     private var ifwTempDir: File? = null
     private val mIconLoader = ApkIconLoader.instance
+
+    override val ownsMenu: Boolean
+        get() = !useParentHost
+
+    override val autoLoadData: Boolean
+        get() = !useParentHost
+
+    private val tabPosition: Int
+        get() = if (isSystemTab) 1 else 0
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -48,26 +59,38 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val data = arguments
-        type = Objects.requireNonNull<Bundle?>(data).getInt("type")
-        // DataFileHelper caches the external cache path so repeated fragment opens do not
-        // trigger Context#getExternalCacheDir() disk checks on the main thread.
-        val cacheBase = DataFileHelper.getExternalCachePath(mContext!!) ?: mContext!!.cacheDir.absolutePath
-        ifwTempDir = File(cacheBase, UUID.randomUUID().toString())
+        val data = requireArguments()
+        type = data.getInt("type")
+        isSystemTab = data.getBoolean(ARG_IS_SYSTEM, false)
+        useParentHost = data.getBoolean(ARG_USE_PARENT_HOST, false)
+        cType = when (type) {
+            1 -> IfwUtil.COMPONENT_FLAG_RECEIVER
+            2 -> IfwUtil.COMPONENT_FLAG_ACTIVITY
+            3 -> 0
+            else -> IfwUtil.COMPONENT_FLAG_SERVICE
+        }
+        if (!useParentHost) {
+            // DataFileHelper caches the external cache path so repeated fragment opens do not
+            // trigger Context#getExternalCacheDir() disk checks on the main thread.
+            val cacheBase = DataFileHelper.getExternalCachePath(mContext!!) ?: mContext!!.cacheDir.absolutePath
+            ifwTempDir = File(cacheBase, UUID.randomUUID().toString())
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        // Удаление временной папки выносим на фоновый поток: обращение к
-        // файловой системе (File.delete) на главном потоке даёт StrictMode
-        // DiskReadViolation в onDestroy.
-        val tempDir = ifwTempDir
-        if (tempDir != null) {
-            thread(start = true) {
-                try {
-                    DataFileHelper.deleteFile(tempDir)
-                } catch (_: Throwable) {
-                    // игнорируем — файл уже может отсутствовать
+        if (!useParentHost) {
+            // Удаление временной папки выносим на фоновый поток: обращение к
+            // файловой системе (File.delete) на главном потоке даёт StrictMode
+            // DiskReadViolation в onDestroy.
+            val tempDir = ifwTempDir
+            if (tempDir != null) {
+                thread(start = true) {
+                    try {
+                        DataFileHelper.deleteFile(tempDir)
+                    } catch (_: Throwable) {
+                        // игнорируем — файл уже может отсутствовать
+                    }
                 }
             }
         }
@@ -76,26 +99,26 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        val title: String?
-        when (type) {
-            1 -> {
-                title = getString(R.string.search_in_all_receiver)
-                cType = IfwUtil.COMPONENT_FLAG_RECEIVER
+        if (useParentHost) {
+            val parent = parentFragment as? SearchComponentInAllParentFragment
+            if (parent != null && parent.isDataLoaded) {
+                syncParentIfw(parent.mIfwEntry, parent.hasLoadIfw)
+                applyParentData(
+                    parent.getEntriesForTab(isSystemTab),
+                    parent.isFullName,
+                    parent.searchQuery
+                )
+            } else {
+                setListShown(shown = false, animate = false)
             }
+            return
+        }
 
-            2 -> {
-                title = getString(R.string.search_in_all_activity)
-                cType = IfwUtil.COMPONENT_FLAG_ACTIVITY
-            }
-
-            3 -> {
-                title = getString(R.string.search_in_all_provider)
-            }
-
-            else -> {
-                title = getString(R.string.search_in_all_services)
-                cType = IfwUtil.COMPONENT_FLAG_SERVICE
-            }
+        val title = when (type) {
+            1 -> getString(R.string.search_in_all_receiver)
+            2 -> getString(R.string.search_in_all_activity)
+            3 -> getString(R.string.search_in_all_provider)
+            else -> getString(R.string.search_in_all_services)
         }
         initActionbar(title)
     }
@@ -104,9 +127,60 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         return CnAdpater(mContext).also { mAdpater = it }
     }
 
+    internal fun setLoadingFromParent() {
+        if (view != null) {
+            setListShown(shown = false, animate = true)
+        }
+    }
+
+    internal fun finishLoadingOnError() {
+        if (view != null) {
+            setListShown(shown = true, animate = true)
+        }
+    }
+
+    internal fun applyParentData(
+        entries: MutableList<CnEntry?>,
+        fullName: Boolean,
+        query: String
+    ) {
+        val adapter = mAdpater ?: return
+        if (view == null) return
+        adapter.setFullName(fullName)
+        adapter.setData(entries)
+        setListShown(shown = true, animate = true)
+        if (query.isBlank()) {
+            TabStyleHelper.updateParentTabCount(this, tabPosition, entries.size)
+        } else {
+            applySearchQuery(query)
+        }
+    }
+
+    internal fun setFullNameFromParent(fullName: Boolean, query: String) {
+        val adapter = mAdpater ?: return
+        adapter.setFullName(fullName)
+        if (query.isNotBlank() && view != null) {
+            applySearchQuery(query)
+        }
+    }
+
+    internal fun applySearchQuery(query: String) {
+        val adapter = mAdpater ?: return
+        if (!isAdded || view == null) return
+        adapter.filter.filter(query) { count ->
+            if (isAdded) {
+                TabStyleHelper.updateParentTabCount(this, tabPosition, count)
+            }
+        }
+    }
+
     override fun reloadData(vararg checkedItemPositions: Int?) {
         val ctx = mContext ?: context
         val adapter = mAdpater
+        val parent = if (useParentHost) parentFragment as? SearchComponentInAllParentFragment else null
+        if (parent != null) {
+            syncParentIfw(parent.mIfwEntry, parent.hasLoadIfw)
+        }
         if (ctx != null && adapter != null && isSupportIfw && RootUtil.isPmByIfw(ctx)
             && mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR
             && adapter.itemCount > 0
@@ -127,8 +201,57 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
             } else {
                 adapter.notifyDataSetChanged()
             }
+            if (parent != null && hasLoadIfw) {
+                parent.loadedWithoutRootInIfw = false
+            }
             return
         }
+
+        if (useParentHost && ctx != null && adapter != null) {
+            val validPositions = checkedItemPositions.filterNotNull()
+                .filter { it in 0 until adapter.itemCount }
+            if (validPositions.isNotEmpty()) {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    try {
+                        val updates = withContext(Dispatchers.IO) {
+                            val pm = ctx.packageManager
+                            val result = ArrayList<Pair<Int, Boolean>>(validPositions.size)
+                            for (pos in validPositions) {
+                                val entry = adapter.getItem(pos) ?: return@withContext null
+                                val pkg = entry.packageName ?: return@withContext null
+                                val cls = entry.className ?: return@withContext null
+                                val state = pm.getComponentEnabledSetting(ComponentName(pkg, cls))
+                                if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+                                    return@withContext null
+                                }
+                                result.add(pos to (state <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED))
+                            }
+                            result
+                        }
+                        if (!isAdded) return@launch
+                        if (updates != null) {
+                            for ((pos, enabled) in updates) {
+                                if (pos in 0 until adapter.itemCount) {
+                                    adapter.getItem(pos)?.enabled = enabled
+                                    adapter.notifyItemChanged(pos)
+                                }
+                            }
+                        } else {
+                            parent?.startLoadAll()
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Reload toggled components failed", e)
+                        parent?.startLoadAll()
+                    }
+                }
+                return
+            }
+            parent?.startLoadAll()
+            return
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) { loadData() }
@@ -150,9 +273,17 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         if (positions.isEmpty()) {
             return true
         }
-        val tempDir = ifwTempDir ?: return false
+        val parent = if (useParentHost) parentFragment as? SearchComponentInAllParentFragment else null
+        val tempDir = (parent?.ifwTempDir ?: ifwTempDir) ?: return false
+        if (parent != null && parent.mIfwEntry != null && parent.mIfwEntry !== IfwEntry.ROOT_ERROR) {
+            syncParentIfw(parent.mIfwEntry, parent.hasLoadIfw)
+        }
         if (mIfwEntry == null || mIfwEntry === IfwEntry.ROOT_ERROR) {
             loadAllMyIfw(tempDir)
+            if (parent != null) {
+                parent.mIfwEntry = mIfwEntry
+                parent.hasLoadIfw = hasLoadIfw
+            }
         }
         val targetIfw = mIfwEntry
         if (targetIfw == null || targetIfw === IfwEntry.ROOT_ERROR) {
@@ -184,64 +315,29 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
     }
 
     override fun loadData(): MutableList<CnEntry?> {
-        val isIfw = isSupportIfw && RootUtil.isPmByIfw(mContext!!)
+        val ctx = mContext ?: return ArrayList()
+        val isIfw = isSupportIfw && RootUtil.isPmByIfw(ctx)
         if (isIfw) {
             loadAllMyIfw(ifwTempDir!!)
         }
-
-        val result: MutableList<CnEntry?> = ArrayList()
-        val pm = mContext!!.getPackageManager()
-        val aInfos = pm.getInstalledApplications(0)
-        for (aInfo in aInfos) {
-            if (aInfo == null) {
-                continue
+        val (thirdParty, system) = SearchComponentInAllParentFragment.scanComponentsSplit(
+            ctx,
+            type,
+            cType,
+            isIfw,
+            mIfwEntry
+        )
+        val merged: MutableList<CnEntry?> = ArrayList(thirdParty.size + system.size)
+        merged.addAll(thirdParty)
+        merged.addAll(system)
+        merged.sortWith(Comparator { lhs, rhs ->
+            var result = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)
+            if (result == 0) {
+                result = ComponentInspector.compareSimpleClassNames(lhs.className!!, rhs.className!!)
             }
-            val isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-            if (isIfw && isSystem) {
-                continue
-            }
-            val models = ComponentInspector.getComponentModels(
-                mContext!!,
-                aInfo.packageName,
-                type,
-                aInfo.sourceDir,
-                sort = false
-            )
-            if (models.isEmpty()) {
-                continue
-            }
-            val appLabel = ComponentInspector.getAppLabel(pm, aInfo)
-            for (model in models) {
-                if (model == null) {
-                    continue
-                }
-                val entry = CnEntry()
-                entry.isSystem = isSystem
-                entry.packageName = aInfo.packageName
-                entry.className = model.className
-                entry.label = appLabel
-                if (isIfw) {
-                    entry.isIfwed = IfwUtil.isComponentInIfw(
-                        entry.packageName!!,
-                        model.className,
-                        cType,
-                        mIfwEntry
-                    )
-                } else {
-                    entry.enabled = ComponentInspector.isComponentEnabled(model, pm)
-                }
-
-                result.add(entry)
-            }
-        }
-        result.sortWith(Comparator { lhs: CnEntry?, rhs: CnEntry? ->
-            var result1 = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)
-            if (result1 == 0) {
-                result1 = ComponentInspector.compareSimpleClassNames(lhs.className!!, rhs.className!!)
-            }
-            result1
+            result
         })
-        return result
+        return merged
     }
 
     private inner class CnAdpater(context: Context?) :
@@ -301,6 +397,8 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
 
     companion object {
         private const val TAG = "SearchCompInAllFrag"
+        private const val ARG_IS_SYSTEM = "isSystem"
+        private const val ARG_USE_PARENT_HOST = "useParentHost"
 
         /**
          * @see ComponentInspector.getComponentModels
@@ -308,6 +406,18 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         fun newInstance(type: Int): SearchComponentInAllFragment {
             val args = Bundle()
             args.putInt("type", type)
+            val f = SearchComponentInAllFragment()
+            f.setArguments(args)
+            return f
+        }
+
+        fun newTabInstance(type: Int, isSystem: Boolean): SearchComponentInAllFragment {
+            val args = Bundle()
+            args.putInt("type", type)
+            args.putBoolean(ARG_IS_SYSTEM, isSystem)
+            args.putBoolean(ARG_USE_PARENT_HOST, true)
+            args.putBoolean("ignoreToolbar", true)
+            args.putBoolean("useParentIfw", true)
             val f = SearchComponentInAllFragment()
             f.setArguments(args)
             return f

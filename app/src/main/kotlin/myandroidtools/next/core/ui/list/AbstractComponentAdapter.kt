@@ -61,6 +61,14 @@ abstract class AbstractComponentAdapter<T : ComponentEntry?>
         return isFullName
     }
 
+    fun setFullName(fullName: Boolean): Boolean {
+        if (isFullName != fullName) {
+            isFullName = fullName
+            notifyDataSetChanged()
+        }
+        return isFullName
+    }
+
     override fun getFilter(): Filter {
         if (mFilter == null) {
             mFilter = ComponentFilter()
