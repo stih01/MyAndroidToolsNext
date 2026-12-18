@@ -29,6 +29,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
@@ -56,14 +57,11 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
     private var clicked_pos = -1
     private var mContext: Context? = null
     private var queryBefore: CharSequence? = null
+    private var loadedChannel: Int? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
         mContext = context
-    }
-
-    override fun getDividerInsetStart(): Int {
-        return (54f * resources.displayMetrics.density).toInt()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -124,16 +122,27 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
             setAdapter(mAdapter)
             executeTask()
         } else {
-            if (mAdapter!!.itemCount == 0) {
+            if (mAdapter!!.itemCount == 0 || (loadedChannel != null && loadedChannel != RootUtil.channelFlow.value)) {
                 executeTask()
             } else if (clicked_pos >= 0) {
                 mAdapter!!.updateLine(clicked_pos, type)
                 clicked_pos = -1
             }
         }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RootUtil.channelFlow.collect { channel ->
+                    if (loadedChannel != null && loadedChannel != channel) {
+                        executeTask()
+                    }
+                }
+            }
+        }
     }
 
     private fun executeTask() {
+        val taskChannel = RootUtil.channelFlow.value
         viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
@@ -149,6 +158,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                     }
                     ComponentInspector.getAppsWithType(mContext!!, isSystem, type)
                 }
+                loadedChannel = taskChannel
                 mAdapter!!.setData(result)
                 val tabIndex = if (type == 1) {
                     if (isSystem) 2 else 1
@@ -341,7 +351,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
         }
 
         fun updateLine(position: Int, type: Int) {
-            if (position < 0 || list == null || position >= list!!.size || RootUtil.isPmByIfw(mContext!!)) {
+            if (position < 0 || list == null || position >= list!!.size) {
                 return
             }
 

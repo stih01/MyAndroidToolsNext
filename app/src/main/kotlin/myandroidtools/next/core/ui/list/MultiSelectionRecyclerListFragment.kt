@@ -334,7 +334,8 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         get() = false
 
     override fun onCreateActionMode(mode: ActionMode, menu: Menu?): Boolean {
-        mode.setTitle(R.string.multi_select)
+        val count = multiController?.selectedItemsPosition?.size ?: 0
+        mode.title = getString(R.string.multi_select_count, count)
         mode.menuInflater.inflate(R.menu.actionmode, menu)
         ToolbarStyleHelper.tintMenu(menu, requireContext())
         if (mActionModeCallBack != null) {
@@ -357,14 +358,24 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     override fun onActionItemClicked(mode: ActionMode?, item: MenuItem): Boolean {
         val itemId = item.itemId
         when (itemId) {
-            R.id.ok -> {
+            R.id.enable_selected -> {
                 val selectedPos = multiController!!.selectedItemsPosition
                 if (Objects.requireNonNull<ArrayList<Int?>?>(selectedPos).isEmpty()) {
                     mode?.finish()
                     return true
                 }
-                mSelectedItems = selectedPos!!.toTypedArray<Int?>()
-                executeDisableTask(mSelectedItems)
+                executeDisableTask(selectedPos!!.toTypedArray<Int?>(), BatchAction.ENABLE)
+                mode?.finish()
+                return true
+            }
+
+            R.id.disable_selected -> {
+                val selectedPos = multiController!!.selectedItemsPosition
+                if (Objects.requireNonNull<ArrayList<Int?>?>(selectedPos).isEmpty()) {
+                    mode?.finish()
+                    return true
+                }
+                executeDisableTask(selectedPos!!.toTypedArray<Int?>(), BatchAction.DISABLE)
                 mode?.finish()
                 return true
             }
@@ -405,6 +416,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                         multiController!!.onStateChanged(i, true)
                         if (holder != null) holder.isSelected = true
                     }
+                    multiController!!.updateTitle()
                 }
                 return true
             }
@@ -413,21 +425,49 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         }
     }
 
-    private fun executeDisableTask(positions: Array<Int?>) {
+    private fun filterTargetPositions(
+        positions: Array<Int?>,
+        batchAction: BatchAction,
+        isIfwMode: Boolean
+    ): Array<Int?> {
+        val adapter = mAdapter ?: return emptyArray()
+        val itemCount = adapter.itemCount
+        if (batchAction == BatchAction.TOGGLE) {
+            return positions.filter { it != null && it in 0 until itemCount }.toTypedArray()
+        }
+        val wantEnabled = (batchAction == BatchAction.ENABLE)
+        return positions.filter { pos ->
+            if (pos == null || pos !in 0 until itemCount) return@filter false
+            val entry = adapter.getItem(pos) ?: return@filter false
+            val currentlyDisabled = if (isIfwMode) entry.isIfwed else !entry.enabled
+            if (wantEnabled) currentlyDisabled else !currentlyDisabled
+        }.toTypedArray()
+    }
+
+    private fun executeDisableTask(
+        positions: Array<Int?>,
+        batchAction: BatchAction = BatchAction.TOGGLE
+    ) {
         val parallelThreshold = 8
         val pmChannel = MatApp.getPrefs(mContext!!)
             .getInt(BaseActivity.PREFERENCE_PM_CHANNER, BaseActivity.PM_CHANNEL_ROOT_COMMAND)
+        val isIfwMode = (pmChannel == BaseActivity.PM_CHANNEL_IFW && this.isSupportIfw)
+        val targetPositions = filterTargetPositions(positions, batchAction, isIfwMode)
+        if (targetPositions.isEmpty()) {
+            return
+        }
+        mSelectedItems = targetPositions
 
         val concurrency =
-            if (positions.size <= parallelThreshold || pmChannel == BaseActivity.PM_CHANNEL_IFW) 1 else Runtime.getRuntime()
+            if (targetPositions.size <= parallelThreshold || pmChannel == BaseActivity.PM_CHANNEL_IFW) 1 else Runtime.getRuntime()
                 .availableProcessors() + 1
 
         val dialogFm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
         viewLifecycleOwner.lifecycleScope.launch {
             CustomProgressDialogFragment.showProgressDialog(PROGRESS_DIALOG_TAG, dialogFm)
             try {
-                val chunkSize = max(1, positions.size / concurrency)
-                val chunks = positions.toList().chunked(chunkSize)
+                val chunkSize = max(1, targetPositions.size / concurrency)
+                val chunks = targetPositions.toList().chunked(chunkSize)
                 val semaphore = Semaphore(concurrency)
                 val results = coroutineScope {
                     chunks.map { chunk ->
@@ -435,7 +475,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                             try {
                                 semaphore.acquire()
                                 try {
-                                    performDisable(chunk.toTypedArray<Int?>(), pmChannel)
+                                    performDisable(chunk.toTypedArray<Int?>(), pmChannel, batchAction)
                                 } finally {
                                     semaphore.release()
                                 }
@@ -458,12 +498,15 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                     }
                 }
                 if (needReload) {
+                    if (isIfwMode && hasLoadIfw && mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR) {
+                        loadedWithoutRootInIfw = false
+                    }
                     reloadData(*mSelectedItems)
                 }
                 if (missingComponentCount > 0) {
                     Toast.makeText(
                         mContext,
-                        if (positions.size == 1) R.string.component_not_exist else R.string.a_component_not_exist,
+                        if (targetPositions.size == 1) R.string.component_not_exist else R.string.a_component_not_exist,
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -478,17 +521,21 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         }
     }
 
-    private fun performDisable(params: Array<Int?>, pmChannel: Int): DisableResult {
+    private fun performDisable(
+        params: Array<Int?>,
+        pmChannel: Int,
+        batchAction: BatchAction
+    ): DisableResult {
         var result = DisableResult()
         if (pmChannel == BaseActivity.PM_CHANNEL_SHIZUKU) {
-            return disableByShizuku(params)
+            return disableByShizuku(params, batchAction)
         } else if (pmChannel == BaseActivity.PM_CHANNEL_IFW && this.isSupportIfw) {
             result.success = disableByIfw(*params)
             if (!result.success) {
                 result.errorType = if (!RootUtil.isRootGrantedOrInit()) 0 else 4
             }
         } else {
-            result = disableByPm(params)
+            result = disableByPm(params, batchAction)
         }
         return result
     }
@@ -520,18 +567,21 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         }
     }
 
-    private fun disableByShizuku(params: Array<Int?>): DisableResult {
+    private fun disableByShizuku(params: Array<Int?>, batchAction: BatchAction): DisableResult {
         val result = DisableResult()
         val pm = mContext!!.getPackageManager()
         for (i in params) {
             if (i!! >= mAdapter!!.itemCount) continue
             val entry: T = mAdapter!!.getItem(i) ?: continue
             val cName = ComponentName(entry.packageName!!, entry.className!!)
-            val newState =
-                if (pm.getComponentEnabledSetting(cName) <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED) PackageManager.COMPONENT_ENABLED_STATE_DISABLED else PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            val enableTarget = when (batchAction) {
+                BatchAction.ENABLE -> true
+                BatchAction.DISABLE -> false
+                BatchAction.TOGGLE -> pm.getComponentEnabledSetting(cName) > PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
             try {
                 val cmd =
-                    "pm " + (if (newState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) "enable " else "disable ") + cName.flattenToString()
+                    "pm " + (if (enableTarget) "enable " else "disable ") + cName.flattenToString()
                 val process = ShizukuUtil.newShizukuProcess(cmd)
                 if (process.waitFor() != 0) throw Exception("Exit code " + process.exitValue())
             } catch (e: Exception) {
@@ -544,7 +594,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         return result
     }
 
-    private fun disableByPm(params: Array<Int?>): DisableResult {
+    private fun disableByPm(params: Array<Int?>, batchAction: BatchAction): DisableResult {
         val result = DisableResult()
         val builder = StringBuilder()
         val pm = mContext!!.getPackageManager()
@@ -552,7 +602,12 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             if (i!! >= mAdapter!!.itemCount) continue
             val entry: T = mAdapter!!.getItem(i) ?: continue
             val cName = ComponentName(entry.packageName!!, entry.className!!)
-            builder.append(if (pm.getComponentEnabledSetting(cName) <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED) "pm disable " else "pm enable ")
+            val enableTarget = when (batchAction) {
+                BatchAction.ENABLE -> true
+                BatchAction.DISABLE -> false
+                BatchAction.TOGGLE -> pm.getComponentEnabledSetting(cName) > PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            }
+            builder.append(if (enableTarget) "pm enable " else "pm disable ")
             builder.append(entry.packageName).append("/")
                 .append(Matcher.quoteReplacement(entry.className)).append("\n")
         }
@@ -588,6 +643,12 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         fun onModeCreated()
 
         fun onModeDestroyed()
+    }
+
+    private enum class BatchAction {
+        TOGGLE,
+        ENABLE,
+        DISABLE
     }
 
     private class DisableResult {

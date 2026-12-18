@@ -52,6 +52,7 @@
     <string name="logcat">Журнал</string>
     <string name="media_not_mounted">Карта не установлена!</string>
     <string name="multi_select">Мультивыбор</string>
+    <string name="multi_select_count">Выбрано: %1$d</string>
     <string name="need_external_storage">"Нет внешних накопителей!"</string>
     <string name="ok">ОК</string>
     <string name="open">Запуск</string>
@@ -319,4 +320,5 @@
     <string name="theme_accent_label">Цветовой акцент</string>
     <string name="accent_mint">Мятный</string>
     <string name="accent_blue">Синий</string>
+    <string name="accent_graphite">Графит</string>
 </resources>

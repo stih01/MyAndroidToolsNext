@@ -124,6 +124,10 @@ class GridNavigationView @JvmOverloads constructor(
         mListener = listener
     }
 
+    fun setCheckedItem(itemId: Int) {
+        mPresenter.setCheckedItem(itemId)
+    }
+
     override fun onSaveInstanceState(): Parcelable {
         val superState = super.onSaveInstanceState()
         val state = SavedState(superState!!)

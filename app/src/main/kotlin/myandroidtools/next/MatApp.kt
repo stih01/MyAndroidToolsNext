@@ -44,6 +44,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // для BaseActivity.onCreate любой Activity.
         LanguageUtils.cacheChoosedLocale(defaultPrefs)
         ThemeHelper.cacheAccent(defaultPrefs)
+        RootUtil.syncChannelFromPrefs(defaultPrefs)
 
         // Страховка для обновлений со старых версий: раньше иконкой лаунчера
         // управляли через setComponentEnabledSetting (MainActivity/MainDarkActivity),

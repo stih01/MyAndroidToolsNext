@@ -3,11 +3,11 @@
     android:height="24dp"
     android:viewportWidth="24.0"
     android:viewportHeight="24.0">
-    <!-- Копировать (два контурных листа) -->
+    <!-- Копировать (два перекрывающихся скруглённых квадрата) -->
     <path
-        android:pathData="M5,15H4.5C3.7,15 3,14.3 3,13.5V4.5C3,3.7 3.7,3 4.5,3H13.5C14.3,3 15,3.7 15,4.5V5 M9.5,8H18.5C19.3,8 20,8.7 20,9.5V18.5C20,19.3 19.3,20 18.5,20H9.5C8.7,20 8,19.3 8,18.5V9.5C8,8.7 8.7,8 9.5,8Z"
+        android:pathData="M6,9.5H12.5C13.6,9.5 14.5,10.4 14.5,11.5V18C14.5,19.1 13.6,20 12.5,20H6C4.9,20 4,19.1 4,18V11.5C4,10.4 4.9,9.5 6,9.5Z M9.5,9.5V6C9.5,4.9 10.4,4 11.5,4H18C19.1,4 20,4.9 20,6V12.5C20,13.6 19.1,14.5 18,14.5H14.5"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:strokeWidth="1.9" />
+        android:strokeWidth="2.0" />
 </vector>

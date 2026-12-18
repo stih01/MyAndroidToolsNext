@@ -318,7 +318,7 @@ object CrashReportHelper {
         )
         val channelStatus = buildChannelStatus(context, channel)
         val nightMode = UiUtils.isSystemNightMode(context)
-        val accent = if (ThemeHelper.isBlueAccent()) "blue" else "mint"
+        val accent = ThemeHelper.getAccent().key
         val localeTag = LanguageUtils.getCachedChoosedLocale().toLanguageTag()
 
         buildString {

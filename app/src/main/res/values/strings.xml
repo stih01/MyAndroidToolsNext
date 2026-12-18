@@ -28,6 +28,7 @@
     <string name="hint_process_search">search by pid/uid</string>
     <string name="hint_logcat_search">search by tag / pid / log</string>
     <string name="multi_select">Multi-select</string>
+    <string name="multi_select_count">Selected: %1$d</string>
     <string name="ok">OK</string>
     <string name="cancel">Cancel</string>
     <string name="clear">Clear</string>
@@ -337,4 +338,5 @@
     <string name="theme_accent_label">Accent color</string>
     <string name="accent_mint">Mint</string>
     <string name="accent_blue">Blue</string>
+    <string name="accent_graphite">Graphite</string>
 </resources>

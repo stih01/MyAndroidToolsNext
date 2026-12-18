@@ -109,7 +109,7 @@
             android:id="@+id/listview"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:divider="@drawable/divider_obsidian"
+            android:divider="@drawable/divider_obsidian_inset"
             android:dividerHeight="1dp"
             android:fadeScrollbars="false"
             android:visibility="gone" />

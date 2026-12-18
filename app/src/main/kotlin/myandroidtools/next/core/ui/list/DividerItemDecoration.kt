@@ -9,7 +9,8 @@ import androidx.recyclerview.widget.RecyclerView
 
 class DividerItemDecoration(
     context: Context,
-    private val insetStart: Int = 0
+    private val insetStart: Int = (16f * context.resources.displayMetrics.density).toInt(),
+    private val insetEnd: Int = insetStart
 ) : RecyclerView.ItemDecoration() {
     private val mDivider: Drawable?
 
@@ -23,8 +24,8 @@ class DividerItemDecoration(
         super.onDraw(c, parent, state)
         val divider = mDivider ?: return
         val isRtl = parent.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val left = parent.paddingLeft + if (isRtl) 0 else insetStart
-        val right = parent.width - parent.paddingRight - if (isRtl) insetStart else 0
+        val left = parent.paddingLeft + if (isRtl) insetEnd else insetStart
+        val right = parent.width - parent.paddingRight - if (isRtl) insetStart else insetEnd
         val len = parent.childCount
         for (i in 0 until len) {
             val child = parent.getChildAt(i)

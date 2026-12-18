@@ -36,7 +36,14 @@ object MultiSelectionUtils {
             if (mActionMode == null) {
                 this.selectedItemsPosition = ArrayList()
                 mActionMode = mActivity!!.startSupportActionMode(this)
+                updateTitle()
             }
+        }
+
+        fun updateTitle() {
+            val mode = mActionMode ?: return
+            val count = selectedItemsPosition?.size ?: 0
+            mode.title = mActivity?.getString(R.string.multi_select_count, count)
         }
 
         fun finish() {
@@ -92,8 +99,10 @@ object MultiSelectionUtils {
                 selectedItemsPosition!!.removeAt(index)
                 if (selectedItemsPosition!!.isEmpty()) {
                     finish()
+                    return
                 }
             }
+            updateTitle()
         }
 
         fun isSelectedAtPosition(position: Int): Boolean {

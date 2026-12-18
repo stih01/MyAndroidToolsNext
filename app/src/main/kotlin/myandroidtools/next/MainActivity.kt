@@ -89,17 +89,22 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         })
 
         if (savedInstanceState == null) {
-            mSavedMenuItemId = R.id.about
+            val savedKey = MatApp.defaultPrefs.getString(PREF_LAST_NAV_SECTION, null)
+            val startId = sectionIdFromKey(savedKey) ?: R.id.about
+            mSavedMenuItemId = startId
 
             val intent = getIntent()
-            if (intent == null || !intent.getBooleanExtra("restart", false)) {
+            val isRestart = intent != null && intent.getBooleanExtra("restart", false)
+            if (savedKey == null && !isRestart) {
                 mDrawerLayout!!.openDrawer(mNavigationView!!)
             }
 
             needKillSelf = intent != null && intent.getBooleanExtra("needKillSelf", false)
-            changeContainerFragment(R.id.about)
+            mNavigationView!!.setCheckedItem(startId)
+            changeContainerFragment(startId)
         } else {
             mSavedMenuItemId = savedInstanceState.getInt(NAV_ITEM_ID, R.id.about)
+            mNavigationView!!.setCheckedItem(mSavedMenuItemId)
         }
 
         if (dark) {
@@ -155,6 +160,9 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         mDrawerLayout!!.closeDrawer(mNavigationView!!)
         val id = item.itemId
         item.isChecked = true
+        sectionKeyFromId(id)?.let { key ->
+            MatApp.defaultPrefs.edit().putString(PREF_LAST_NAV_SECTION, key).apply()
+        }
         changeContainerFragment(id)
         mSavedMenuItemId = id
         return true
@@ -233,8 +241,15 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         })
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                RootUtil.rootStateFlow.collect {
-                    ToolbarStyleHelper.updateChannelBadge(drawerBadge, R.drawable.ic_swap_vert_small)
+                launch {
+                    RootUtil.rootStateFlow.collect {
+                        ToolbarStyleHelper.updateChannelBadge(drawerBadge, R.drawable.ic_swap_vert_small)
+                    }
+                }
+                launch {
+                    RootUtil.channelFlow.collect {
+                        ToolbarStyleHelper.updateChannelBadge(drawerBadge, R.drawable.ic_swap_vert_small)
+                    }
                 }
             }
         }
@@ -346,10 +361,32 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         fun onBack()
     }
 
+    private fun sectionKeyFromId(itemId: Int): String? =
+        NAV_SECTIONS.entries.firstOrNull { it.value == itemId }?.key
+
+    private fun sectionIdFromKey(key: String?): Int? =
+        if (key == null) null else NAV_SECTIONS[key]
+
     companion object {
         private const val TAG = "MainActivity"
         private const val NAV_ITEM_ID = "navItemId"
+        private const val PREF_LAST_NAV_SECTION = "last_nav_section"
         private const val TAG_CRASH_DIALOG = "crash_report_dialog"
         private const val TAG_UPDATE_DIALOG = "update_available_dialog"
+
+        private val NAV_SECTIONS = mapOf(
+            "service" to R.id.service,
+            "receiver" to R.id.receiver,
+            "activity" to R.id.activity,
+            "provider" to R.id.provider,
+            "preference" to R.id.preferece,
+            "database" to R.id.database,
+            "process" to R.id.process,
+            "logcat" to R.id.logcat,
+            "uid" to R.id.uid,
+            "current" to R.id.current,
+            "apps" to R.id.apps,
+            "about" to R.id.about
+        )
     }
 }

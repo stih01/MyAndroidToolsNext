@@ -151,10 +151,6 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
         return inflater.inflate(R.layout.fragment_backup_edit, container, false)
     }
 
-    override fun getDividerInsetStart(): Int {
-        return (64 * resources.displayMetrics.density).toInt()
-    }
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 

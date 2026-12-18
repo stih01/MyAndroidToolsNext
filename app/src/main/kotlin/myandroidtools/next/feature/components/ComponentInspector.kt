@@ -17,6 +17,7 @@ import myandroidtools.next.core.data.DBHelper
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.model.AppEntry
 import myandroidtools.next.core.model.ComponentModel
+import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.system.AppLog
@@ -81,8 +82,9 @@ object ComponentInspector {
      *   runningNum, сортировка по настройке «sort_service» (runningNum/disabledNum/label);
      * - 1 (Receiver): строки дополнительно пишутся в APPS_TABLE_NAME в транзакции;
      * - 2 (Activity): базовый вариант;
-     * - 3 (Provider): disabledNum ставится ВСЕГДА, без isPmByIfw — намеренно:
+     * - 3 (Provider): disabledNum ставится ВСЕГДА через PackageManager — намеренно:
      *   Intent Firewall не управляет провайдерами (в ifw-XML нет тега <provider>).
+     *   Для остальных типов в режиме IFW в disabledNum считается число IFW-блокировок.
      */
     private fun getAppsForComponent(
         context: Context,
@@ -95,7 +97,9 @@ object ComponentInspector {
         } else {
             emptyMap()
         }
-        val checkDisabled = componentType != 3 && !RootUtil.isPmByIfw(context)
+        val ifwFlag = IfwUtil.ifwFlagForComponentType(componentType)
+        val isIfw = ifwFlag != null && RootUtil.isPmByIfw(context)
+        val ifwEntry = if (isIfw) IfwUtil.loadAllIfwSnapshot(context, ifwFlag!!) else null
 
         val pm = context.packageManager
         val aInfos = pm.getInstalledApplications(0)
@@ -124,8 +128,10 @@ object ComponentInspector {
                     val entry = AppEntry()
                     entry.totalNum = models.size
                     entry.label = getAppLabel(pm, aInfo)
-                    if (checkDisabled) {
-                        entry.disabledNum = getComponentDisabledNum(models, pm)
+                    entry.disabledNum = if (isIfw) {
+                        getComponentIfwedNum(models, ifwFlag!!, ifwEntry)
+                    } else {
+                        getComponentDisabledNum(models, pm)
                     }
                     if (isService) {
                         entry.runningNum = runningCounts[aInfo.packageName] ?: 0
@@ -194,12 +200,38 @@ object ComponentInspector {
         return num
     }
 
-    /** Возвращает количество отключённых компонентов типа [type] для пакета [packageName]. */
+    /** Подсчитывает количество компонентов, заблокированных через IFW. */
+    fun getComponentIfwedNum(
+        cModels: MutableList<ComponentModel?>,
+        cType: Int,
+        ifwEntry: IfwUtil.IfwEntry?
+    ): Int {
+        if (ifwEntry == null || ifwEntry.status < 0) {
+            return 0
+        }
+        var num = 0
+        for (component in cModels) {
+            val pkg = component?.packageName ?: continue
+            if (IfwUtil.isComponentInIfw(pkg, component.className, cType, ifwEntry)) {
+                num++
+            }
+        }
+        return num
+    }
+
+    /** Возвращает количество отключённых (или заблокированных в IFW) компонентов типа [type] для [packageName]. */
     fun getDisabledNum(type: Int, packageName: String, context: Context): Int {
-        return getComponentDisabledNum(
-            getComponentModels(context, packageName, type),
-            context.packageManager
-        )
+        val models = getComponentModels(context, packageName, type)
+        val ifwFlag = IfwUtil.ifwFlagForComponentType(type)
+        if (ifwFlag != null && RootUtil.isPmByIfw(context)) {
+            val ifwEntry = try {
+                IfwUtil.loadIfwFileForPkg(context.applicationContext, packageName, ifwFlag, false)
+            } catch (_: Exception) {
+                null
+            }
+            return getComponentIfwedNum(models, ifwFlag, ifwEntry)
+        }
+        return getComponentDisabledNum(models, context.packageManager)
     }
 
     private fun cleanServiceName(serviceName: String): String {

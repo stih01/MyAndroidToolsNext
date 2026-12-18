@@ -20,7 +20,9 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.core.database.sqlite.transaction
 import androidx.fragment.app.FragmentTransaction
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
@@ -38,10 +40,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
-import java.io.File
 import java.io.IOException
-import java.util.UUID
-import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.privileges.RootUtil
 
 class ActionRecyclerListFragment : RecyclerListFragment() {
@@ -60,6 +59,7 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
     private var mReceiver: FinishReceiver? = null
     private var isPrepared = false
     private var mContext: Context? = null
+    private var loadedChannel: Int? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -98,6 +98,16 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
         } else if (clickedPos >= 0) {
             updateSingleLine(clickedPos)
         }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RootUtil.channelFlow.collect { channel ->
+                    if (loadedChannel != null && loadedChannel != channel && isPrepared) {
+                        startLoadActions()
+                    }
+                }
+            }
+        }
     }
 
     private fun updateSingleLine(position: Int) {
@@ -132,22 +142,8 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
         }
     }
 
-    private fun loadIfwReceiversForCount(ctx: Context): IfwEntry? {
-        val cacheBase = DataFileHelper.getExternalCachePath(ctx) ?: ctx.cacheDir.absolutePath
-        val tempDir = File(cacheBase, "action_ifw_${UUID.randomUUID()}")
-        return try {
-            IfwUtil.loadAllIfwFile(IfwUtil.COMPONENT_FLAG_RECEIVER, tempDir, false)
-        } catch (e: Exception) {
-            Log.e(TAG, "loadIfwReceiversForCount failed", e)
-            null
-        } finally {
-            try {
-                DataFileHelper.deleteFile(tempDir)
-            } catch (_: Throwable) {
-                // игнорируем ошибку очистки временной папки
-            }
-        }
-    }
+    private fun loadIfwReceiversForCount(ctx: Context): IfwEntry? =
+        IfwUtil.loadAllIfwSnapshot(ctx, IfwUtil.COMPONENT_FLAG_RECEIVER)
 
     private fun countReceiversForAction(
         db: SQLiteDatabase,
@@ -186,10 +182,12 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
     private fun startLoadActions() {
         if (isRemoving || !isPrepared || view == null) return
 
+        val taskChannel = RootUtil.channelFlow.value
         viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
                 val list = withContext(Dispatchers.IO) { loadActionsInternal() }
+                loadedChannel = taskChannel
                 actionAdapter!!.setList(list, IS_ALL_SHOWN)
                 setListShown(true, isResumed)
             } catch (e: CancellationException) {

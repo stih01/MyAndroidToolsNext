@@ -64,6 +64,26 @@
     <color name="obsidian_blue_dark_header_grad_end">#1F2630</color>
     <color name="obsidian_blue_dark_on_accent">#08192C</color>
 
+    <!-- Obsidian Graphite Accent Palette (#475569) -->
+    <color name="obsidian_graphite_light_accent">#475569</color>
+    <color name="obsidian_graphite_light_accent_dark">#334155</color>
+    <color name="obsidian_graphite_light_tint_bg">#F1F5F9</color>
+    <color name="obsidian_graphite_light_tint_border">#CBD5E1</color>
+    <color name="obsidian_graphite_light_tint_text">#334155</color>
+    <color name="obsidian_graphite_light_header_grad_start">#E2E8F0</color>
+    <color name="obsidian_graphite_light_header_grad_center">#F8FAFC</color>
+    <color name="obsidian_graphite_light_header_grad_end">#FFFFFF</color>
+
+    <color name="obsidian_graphite_dark_accent">#94A3B8</color>
+    <color name="obsidian_graphite_dark_accent_dark">#64748B</color>
+    <color name="obsidian_graphite_dark_tint_bg">#262F3D</color>
+    <color name="obsidian_graphite_dark_tint_border">#475569</color>
+    <color name="obsidian_graphite_dark_tint_text">#CBD5E1</color>
+    <color name="obsidian_graphite_dark_header_grad_start">#2A3342</color>
+    <color name="obsidian_graphite_dark_header_grad_center">#232B38</color>
+    <color name="obsidian_graphite_dark_header_grad_end">#1F2630</color>
+    <color name="obsidian_graphite_dark_on_accent">#0F172A</color>
+
 
     <!-- Logcat level badges (Obsidian Mint) -->
     <color name="log_badge_verbose_bg_light">#F1F5F9</color>

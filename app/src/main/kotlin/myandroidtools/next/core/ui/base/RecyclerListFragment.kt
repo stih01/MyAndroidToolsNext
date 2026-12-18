@@ -48,7 +48,11 @@ open class RecyclerListFragment : Fragment() {
         return inflater.inflate(R.layout.recycler_list_fragment, container, false)
     }
 
-    protected open fun getDividerInsetStart(): Int = 0
+    protected open fun getDividerInsetStart(): Int =
+        (16f * resources.displayMetrics.density).toInt()
+
+    protected open fun getDividerInsetEnd(): Int =
+        getDividerInsetStart()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -76,7 +80,7 @@ open class RecyclerListFragment : Fragment() {
             )
         )
         recyclerListView!!.addItemDecoration(
-            DividerItemDecoration(view.context, getDividerInsetStart())
+            DividerItemDecoration(view.context, getDividerInsetStart(), getDividerInsetEnd())
         )
 
 

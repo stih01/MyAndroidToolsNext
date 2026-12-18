@@ -18,6 +18,7 @@ import java.io.FileWriter
 import java.io.IOException
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.system.AppLog
+import java.util.UUID
 
 object IfwUtil {
     const val COMPONENT_FLAG_ACTIVITY: Int = 0x01
@@ -542,6 +543,33 @@ object IfwUtil {
             className.startsWith(".") -> packageName + className
             !className.contains('.') -> "$packageName.$className"
             else -> className
+        }
+    }
+
+    fun ifwFlagForComponentType(componentType: Int): Int? = when (componentType) {
+        0 -> COMPONENT_FLAG_SERVICE
+        1 -> COMPONENT_FLAG_RECEIVER
+        2 -> COMPONENT_FLAG_ACTIVITY
+        else -> null
+    }
+
+    /**
+     * Загружает снимок всех IFW-правил из `/data/system/ifw` во временную папку и сразу очищает её.
+     */
+    fun loadAllIfwSnapshot(context: Context, cType: Int): IfwEntry? {
+        val appCtx = context.applicationContext
+        val cacheBase = DataFileHelper.getExternalCachePath(appCtx) ?: appCtx.cacheDir.absolutePath
+        val tempDir = File(cacheBase, "ifw_snapshot_${UUID.randomUUID()}")
+        return try {
+            loadAllIfwFile(cType, tempDir, false)
+        } catch (e: Exception) {
+            Log.e(TAG, "loadAllIfwSnapshot failed", e)
+            null
+        } finally {
+            try {
+                DataFileHelper.deleteFile(tempDir)
+            } catch (_: Throwable) {
+            }
         }
     }
 

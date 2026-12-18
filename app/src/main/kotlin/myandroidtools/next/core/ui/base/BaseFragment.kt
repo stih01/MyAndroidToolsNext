@@ -59,7 +59,8 @@ open class BaseFragment : Fragment() {
                 mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_menu_white)
             }
         }
-        ToolbarStyleHelper.tintToolbarIcons(view?.findViewById(R.id.toolbar))
+        val toolbar = view?.findViewById<Toolbar?>(R.id.toolbar)
+        ToolbarStyleHelper.tintToolbarIcons(toolbar)
     }
 
     protected fun setToolbarLogo(packageName: String?) {

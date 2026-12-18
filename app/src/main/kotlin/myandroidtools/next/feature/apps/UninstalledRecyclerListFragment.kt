@@ -53,10 +53,6 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         mContext = context
     }
 
-    override fun getDividerInsetStart(): Int {
-        return (58 * resources.displayMetrics.density).toInt()
-    }
-
     override fun onSelected() {
         // Переиспользуем уже созданный адаптер при обновлении, чтобы список
         // не сбрасывался в пустоту: восстановление/событие PackageManager

@@ -6,16 +6,21 @@
         android:id="@+id/selectAll"
         android:icon="@drawable/ic_select_all_stroke"
         android:title="@string/selectAll"
-        yourapp:showAsAction="ifRoom" />
+        yourapp:showAsAction="always" />
     <item
         android:id="@+id/copy"
         android:icon="@drawable/ic_copy_stroke"
         android:title="@string/copy"
-        yourapp:showAsAction="ifRoom" />
+        yourapp:showAsAction="always" />
     <item
-        android:id="@+id/ok"
-        android:icon="@drawable/ic_apply_check"
-        android:title="@string/ok"
-        yourapp:showAsAction="ifRoom" />
+        android:id="@+id/enable_selected"
+        android:icon="@drawable/ic_action_enable_circle"
+        android:title="@string/enable"
+        yourapp:showAsAction="always" />
+    <item
+        android:id="@+id/disable_selected"
+        android:icon="@drawable/ic_action_disable_circle"
+        android:title="@string/disable"
+        yourapp:showAsAction="always" />
 
 </menu>

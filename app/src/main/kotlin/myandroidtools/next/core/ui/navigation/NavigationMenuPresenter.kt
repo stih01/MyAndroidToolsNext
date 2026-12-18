@@ -73,6 +73,10 @@ class NavigationMenuPresenter {
         mAdapter!!.setCheckedItem(item)
     }
 
+    fun setCheckedItem(itemId: Int) {
+        mAdapter?.restoreCheckedItem(itemId)
+    }
+
     fun saveState(): Bundle {
         val state = Bundle()
         state.putInt(STATE_CHECKED_ITEM, mAdapter?.checkedItemId ?: View.NO_ID)

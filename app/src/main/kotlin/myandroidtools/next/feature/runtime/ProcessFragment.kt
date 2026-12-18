@@ -18,7 +18,9 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
@@ -41,6 +43,7 @@ import myandroidtools.next.core.privileges.RootUtil
 class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private var adapter: ProcessAdapter? = null
     private var loadProcessesJob: Job? = null
+    private var loadedChannel: Int? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -54,6 +57,16 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         initActionbar(0, getString(R.string.process))
 
         startLoadProcesses()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RootUtil.channelFlow.collect { channel ->
+                    if (loadedChannel != null && loadedChannel != channel) {
+                        startLoadProcesses()
+                    }
+                }
+            }
+        }
     }
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
@@ -78,6 +91,7 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         // Гонка: быстрые нажатия «обновить» / переключение канала / повторный kill
         // порождают параллельные загрузки `ps`, и устаревшая загрузка, завершившаяся
         // позже, могла перезаписать свежий список. Отменяем предыдущую задачу.
+        val taskChannel = RootUtil.channelFlow.value
         loadProcessesJob?.cancel()
         loadProcessesJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
@@ -85,6 +99,7 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
                 val list = withContext(Dispatchers.IO) {
                     loadAllProcessUpper21()
                 }
+                loadedChannel = taskChannel
                 // Подпись пустого списка задаётся по исходу КАЖДОЙ загрузки: если не починить
                 // её здесь, то после ошибки доступа («failed_to_gain_root») следующая
                 // успешная загрузка с пустым списком покажет устаревший текст ошибки.

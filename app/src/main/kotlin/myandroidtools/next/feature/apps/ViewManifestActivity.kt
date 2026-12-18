@@ -237,10 +237,10 @@ class ViewManifestActivity : BaseActivity() {
         val bg = if (dark) "#161B22" else "#FFFFFF"
         val stripeBg = if (dark) "#1F2630" else "#F8FAFC"
         val lineNumColor = if (dark) "#64748B" else "#94A3B8"
-        val tagColor = if (ThemeHelper.isBlueAccent()) {
-            if (dark) "#42A5F5" else "#1976D2"
-        } else {
-            if (dark) "#2DD4BF" else "#0F766E"
+        val tagColor = when (ThemeHelper.getAccent()) {
+            ThemeHelper.Accent.BLUE -> if (dark) "#42A5F5" else "#1976D2"
+            ThemeHelper.Accent.GRAPHITE -> if (dark) "#94A3B8" else "#475569"
+            ThemeHelper.Accent.MINT -> if (dark) "#2DD4BF" else "#0F766E"
         }
         val attrNameColor = if (dark) "#E6EDF3" else "#0F172A"
         val attrValColor = if (dark) "#FBBF24" else "#B45309"

@@ -18,6 +18,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.core.ui.base.BaseActivity
@@ -235,75 +236,128 @@ object ToolbarStyleHelper {
         AlertDialog.Builder(context)
             .setTitle(R.string.pm_channel)
             .setSingleChoiceItems(R.array.pm_channel_options, current) { dialog, which ->
-                MatApp.defaultPrefs.edit()
-                    .putInt(BaseActivity.PREFERENCE_PM_CHANNER, which)
-                    .apply()
-                updateChannelBadge(badge, trailingIconRes)
-                onChanged?.invoke()
-                verifySelectedChannelAsync(context, badge, which, trailingIconRes, onChanged)
                 dialog.dismiss()
+                if (which == BaseActivity.PM_CHANNEL_SHIZUKU) {
+                    selectShizukuChannel(context, badge, current, trailingIconRes, onChanged)
+                } else {
+                    if (which != current) {
+                        applySelectedChannel(which, badge, trailingIconRes, onChanged)
+                    }
+                    verifyRootAccessIfUnknown(badge, trailingIconRes, onChanged)
+                }
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
 
-    private fun verifySelectedChannelAsync(
-        context: Context,
-        badge: TextView,
+    private fun applySelectedChannel(
         channel: Int,
+        badge: TextView,
         trailingIconRes: Int,
         onChanged: (() -> Unit)?
     ) {
-        val lifecycleOwner = badge.findViewTreeLifecycleOwner() ?: return
-        if (channel == BaseActivity.PM_CHANNEL_SHIZUKU) {
-            if (!Shizuku.pingBinder()) {
-                lifecycleOwner.lifecycleScope.launch {
-                    try {
-                        val installed = ShizukuUtil.isShizukuInstalled(context.packageManager)
-                        Toast.makeText(
-                            context,
-                            if (installed) R.string.shizuku_not_running
-                            else R.string.shizuku_not_installed,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                    }
-                }
-                return
-            }
-            try {
-                if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
-                    val listener = object : Shizuku.OnRequestPermissionResultListener {
-                        override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
-                            Shizuku.removeRequestPermissionResultListener(this)
-                            badge.post {
-                                updateChannelBadge(badge, trailingIconRes)
-                                onChanged?.invoke()
-                            }
-                        }
-                    }
-                    Shizuku.addRequestPermissionResultListener(listener)
-                    Shizuku.requestPermission(0)
-                }
-            } catch (_: Throwable) {
-            }
-        } else if (!RootUtil.isRootStateKnown()) {
-            lifecycleOwner.lifecycleScope.launch {
+        MatApp.defaultPrefs.edit()
+            .putInt(BaseActivity.PREFERENCE_PM_CHANNER, channel)
+            .apply()
+        RootUtil.notifyChannelChanged(channel)
+        updateChannelBadge(badge, trailingIconRes)
+        onChanged?.invoke()
+    }
+
+    private fun selectShizukuChannel(
+        context: Context,
+        badge: TextView,
+        currentChannel: Int,
+        trailingIconRes: Int,
+        onChanged: (() -> Unit)?
+    ) {
+        val appContext = context.applicationContext
+        val lifecycleOwner = badge.findViewTreeLifecycleOwner() ?: (context as? LifecycleOwner)
+        val binderAlive = try {
+            Shizuku.pingBinder()
+        } catch (_: Throwable) {
+            false
+        }
+        if (!binderAlive) {
+            lifecycleOwner?.lifecycleScope?.launch {
                 try {
-                    withContext(Dispatchers.IO) {
-                        RootUtil.isRootGrantedOrInit()
-                    }
-                    updateChannelBadge(badge, trailingIconRes)
-                    onChanged?.invoke()
+                    val installed = ShizukuUtil.isShizukuInstalled(appContext.packageManager)
+                    Toast.makeText(
+                        appContext,
+                        if (installed) R.string.shizuku_not_running
+                        else R.string.shizuku_not_installed,
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                 }
+            } ?: Toast.makeText(appContext, R.string.shizuku_not_installed, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val granted = try {
+            Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+        if (granted) {
+            if (currentChannel != BaseActivity.PM_CHANNEL_SHIZUKU) {
+                applySelectedChannel(BaseActivity.PM_CHANNEL_SHIZUKU, badge, trailingIconRes, onChanged)
+            }
+            return
+        }
+
+        val listener = object : Shizuku.OnRequestPermissionResultListener {
+            override fun onRequestPermissionResult(requestCode: Int, grantResult: Int) {
+                if (requestCode != SHIZUKU_PERMISSION_REQUEST_CODE) return
+                Shizuku.removeRequestPermissionResultListener(this)
+                badge.post {
+                    if (grantResult == PackageManager.PERMISSION_GRANTED) {
+                        applySelectedChannel(
+                            BaseActivity.PM_CHANNEL_SHIZUKU,
+                            badge,
+                            trailingIconRes,
+                            onChanged
+                        )
+                        Toast.makeText(appContext, R.string.shizuku_auth_success, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(appContext, R.string.shizuku_auth_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+        try {
+            Shizuku.addRequestPermissionResultListener(listener)
+            Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
+        } catch (_: Throwable) {
+            Shizuku.removeRequestPermissionResultListener(listener)
+            Toast.makeText(appContext, R.string.shizuku_not_running, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun verifyRootAccessIfUnknown(
+        badge: TextView,
+        trailingIconRes: Int,
+        onChanged: (() -> Unit)?
+    ) {
+        if (RootUtil.isRootStateKnown()) return
+        val lifecycleOwner = badge.findViewTreeLifecycleOwner() ?: return
+        lifecycleOwner.lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    RootUtil.isRootGrantedOrInit()
+                }
+                updateChannelBadge(badge, trailingIconRes)
+                onChanged?.invoke()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
             }
         }
     }
+
+    private const val SHIZUKU_PERMISSION_REQUEST_CODE = 0
 
     /**
      * Перекрашивает AppCompat statusGuard (по умолчанию чёрный/серый) в цвет начала градиента шапки,

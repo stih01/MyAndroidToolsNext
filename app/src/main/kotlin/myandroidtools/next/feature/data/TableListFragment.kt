@@ -68,9 +68,6 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
         return inflater.inflate(R.layout.fragment_table_list, container, false)
     }
 
-    override fun getDividerInsetStart(): Int =
-        (50 * resources.displayMetrics.density).toInt()
-
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         val ctx = requireContext()

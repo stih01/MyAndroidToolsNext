@@ -43,6 +43,22 @@ object RootUtil {
     private val _rootStateFlow = MutableStateFlow<Boolean?>(null)
     val rootStateFlow: StateFlow<Boolean?> = _rootStateFlow.asStateFlow()
 
+    private val _channelFlow = MutableStateFlow(BaseActivity.PM_CHANNEL_ROOT_COMMAND)
+    val channelFlow: StateFlow<Int> = _channelFlow.asStateFlow()
+
+    /** Синхронизирует поток канала с кэшем настроек при старте процесса. */
+    fun syncChannelFromPrefs(prefs: android.content.SharedPreferences) {
+        _channelFlow.value = prefs.getInt(
+            BaseActivity.PREFERENCE_PM_CHANNER,
+            BaseActivity.PM_CHANNEL_ROOT_COMMAND
+        )
+    }
+
+    /** Уведомляет подписчиков о переключении канала управления. */
+    fun notifyChannelChanged(channel: Int) {
+        _channelFlow.value = channel
+    }
+
     /** Возвращает `true`, если в настройках выбран канал Shizuku. */
     fun isPmByShizuku(context: Context): Boolean {
         return MatApp.getPrefs(context).getInt(

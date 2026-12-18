@@ -105,6 +105,30 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
+        val ctx = mContext ?: context
+        val adapter = mAdpater
+        if (ctx != null && adapter != null && isSupportIfw && RootUtil.isPmByIfw(ctx)
+            && mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR
+            && adapter.itemCount > 0
+        ) {
+            val validPositions = checkedItemPositions.filterNotNull()
+                .filter { it in 0 until adapter.itemCount }
+            val positionsToUpdate = validPositions.ifEmpty { (0 until adapter.itemCount).toList() }
+            for (pos in positionsToUpdate) {
+                val entry = adapter.getItem(pos) ?: continue
+                val pkg = entry.packageName ?: continue
+                val cls = entry.className ?: continue
+                entry.isIfwed = IfwUtil.isComponentInIfw(pkg, cls, cType, mIfwEntry)
+            }
+            if (validPositions.isNotEmpty()) {
+                for (pos in validPositions) {
+                    adapter.notifyItemChanged(pos)
+                }
+            } else {
+                adapter.notifyDataSetChanged()
+            }
+            return
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) { loadData() }

@@ -17,7 +17,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.DividerItemDecoration
+import myandroidtools.next.core.ui.list.DividerItemDecoration
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
@@ -68,7 +68,7 @@ class FileChooseDialogFragment : DialogFragment() {
         mLayoutManager = LinearLayoutManager(ctx)
         mRecyclerView?.layoutManager = mLayoutManager
         mRecyclerView?.addItemDecoration(
-            DividerItemDecoration(ctx, DividerItemDecoration.VERTICAL)
+            DividerItemDecoration(ctx)
         )
 
         mFileAdapter = FileAdapter()

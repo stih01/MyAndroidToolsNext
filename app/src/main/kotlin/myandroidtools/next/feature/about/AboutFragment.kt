@@ -131,7 +131,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         try {
             val versionName = pm!!.getPackageInfo(mContext!!.packageName, 0).versionName
             if (!versionName.isNullOrEmpty()) {
-                version.text = "v$versionName"
+                version.text = getString(R.string.drawer_version_format, versionName)
             }
         } catch (_: PackageManager.NameNotFoundException) {
         }
@@ -146,7 +146,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         rootView.findViewById<Button>(R.id.report_issue)?.setOnClickListener(this)
 
         // Иконка в шапке: зависит и от системного ночного режима, и от выбранного
-        // цветового акцента (Мятный / Синий). Иконку лаунчера держим единой,
+        // цветового акцента (Мятный / Синий / Графит). Иконку лаунчера держим единой,
         // поэтому внутри приложения логотип переключаем кодом.
         val isDark = UiUtils.isSystemNightMode(mContext!!)
         val iconView = rootView.findViewById<ImageView>(R.id.icon)
@@ -159,45 +159,66 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
 
     private fun bindAccentSelector(rootView: View, isDark: Boolean) {
         val ctx = mContext ?: return
-        val mintPill = rootView.findViewById<View>(R.id.accent_mint) ?: return
-        val bluePill = rootView.findViewById<View>(R.id.accent_blue) ?: return
-        val mintDot = rootView.findViewById<View>(R.id.accent_mint_dot)
-        val blueDot = rootView.findViewById<View>(R.id.accent_blue_dot)
-        val mintLabel = rootView.findViewById<TextView>(R.id.accent_mint_label)
-        val blueLabel = rootView.findViewById<TextView>(R.id.accent_blue_label)
-
-        val mintColor = ContextCompat.getColor(
-            ctx,
-            if (isDark) R.color.obsidian_dark_accent else R.color.obsidian_light_accent
-        )
-        val blueColor = ContextCompat.getColor(
-            ctx,
-            if (isDark) R.color.obsidian_blue_dark_accent else R.color.obsidian_blue_light_accent
-        )
-        mintDot?.let { ViewCompat.setBackgroundTintList(it, ColorStateList.valueOf(mintColor)) }
-        blueDot?.let { ViewCompat.setBackgroundTintList(it, ColorStateList.valueOf(blueColor)) }
-
-        val isBlue = ThemeHelper.isBlueAccent()
+        val currentAccent = ThemeHelper.getAccent()
         val activeColor = UiUtils.getColorFromAttr(ctx, R.attr.matTintTextColor)
         val idleColor = UiUtils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor)
 
-        mintPill.isSelected = !isBlue
-        bluePill.isSelected = isBlue
-        mintLabel?.setTextColor(if (!isBlue) activeColor else idleColor)
-        blueLabel?.setTextColor(if (isBlue) activeColor else idleColor)
-        mintLabel?.setTypeface(null, if (!isBlue) Typeface.BOLD else Typeface.NORMAL)
-        blueLabel?.setTypeface(null, if (isBlue) Typeface.BOLD else Typeface.NORMAL)
+        data class AccentOption(
+            val accent: ThemeHelper.Accent,
+            val pillId: Int,
+            val dotId: Int,
+            val labelId: Int,
+            val darkColorRes: Int,
+            val lightColorRes: Int
+        )
 
-        mintPill.setOnClickListener {
-            if (ThemeHelper.isBlueAccent()) {
-                ThemeHelper.setBlueAccent(false)
-                activity?.recreate()
-            }
-        }
-        bluePill.setOnClickListener {
-            if (!ThemeHelper.isBlueAccent()) {
-                ThemeHelper.setBlueAccent(true)
-                activity?.recreate()
+        val options = listOf(
+            AccentOption(
+                ThemeHelper.Accent.MINT,
+                R.id.accent_mint,
+                R.id.accent_mint_dot,
+                R.id.accent_mint_label,
+                R.color.obsidian_dark_accent,
+                R.color.obsidian_light_accent
+            ),
+            AccentOption(
+                ThemeHelper.Accent.BLUE,
+                R.id.accent_blue,
+                R.id.accent_blue_dot,
+                R.id.accent_blue_label,
+                R.color.obsidian_blue_dark_accent,
+                R.color.obsidian_blue_light_accent
+            ),
+            AccentOption(
+                ThemeHelper.Accent.GRAPHITE,
+                R.id.accent_graphite,
+                R.id.accent_graphite_dot,
+                R.id.accent_graphite_label,
+                R.color.obsidian_graphite_dark_accent,
+                R.color.obsidian_graphite_light_accent
+            )
+        )
+
+        for (opt in options) {
+            val pill = rootView.findViewById<View>(opt.pillId) ?: continue
+            val dot = rootView.findViewById<View>(opt.dotId)
+            val label = rootView.findViewById<TextView>(opt.labelId)
+            val dotColor = ContextCompat.getColor(
+                ctx,
+                if (isDark) opt.darkColorRes else opt.lightColorRes
+            )
+            dot?.let { ViewCompat.setBackgroundTintList(it, ColorStateList.valueOf(dotColor)) }
+
+            val selected = currentAccent == opt.accent
+            pill.isSelected = selected
+            label?.setTextColor(if (selected) activeColor else idleColor)
+            label?.setTypeface(null, if (selected) Typeface.BOLD else Typeface.NORMAL)
+
+            pill.setOnClickListener {
+                if (ThemeHelper.getAccent() != opt.accent) {
+                    ThemeHelper.setAccent(opt.accent)
+                    activity?.recreate()
+                }
             }
         }
     }

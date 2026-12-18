@@ -40,11 +40,6 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
     private var type = 0
     private var loadJob: Job? = null
 
-    override fun getDividerInsetStart(): Int {
-        // 14dp paddingStart + 36dp icon + 12dp marginEnd = 62dp
-        return (62f * resources.displayMetrics.density).toInt()
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         arguments?.let { data ->

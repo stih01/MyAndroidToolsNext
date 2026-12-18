@@ -10,75 +10,90 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 
 /**
- * Управление цветовым акцентом приложения (Мятный / Синий) поверх
+ * Управление цветовым акцентом приложения (Мятный / Синий / Графит) поверх
  * системного светлого/тёмного режима. Значение кэшируется в памяти при старте
  * процесса в [MatApp.onCreate], чтобы Activity.onCreate не читали диск на main-потоке.
  */
 object ThemeHelper {
+    const val PREF_ACCENT = "accent"
     const val PREF_ACCENT_BLUE = "accent_blue"
 
-    @Volatile
-    private var cachedBlueAccent: Boolean = false
+    enum class Accent(val key: String) {
+        MINT("mint"),
+        BLUE("blue"),
+        GRAPHITE("graphite");
 
-    fun cacheAccent(prefs: SharedPreferences) {
-        cachedBlueAccent = prefs.getBoolean(PREF_ACCENT_BLUE, false)
+        companion object {
+            fun fromKey(key: String?): Accent = entries.firstOrNull { it.key == key } ?: MINT
+        }
     }
 
-    fun isBlueAccent(): Boolean = cachedBlueAccent
+    @Volatile
+    private var cachedAccent: Accent = Accent.MINT
 
-    fun setBlueAccent(blue: Boolean) {
-        if (cachedBlueAccent == blue) return
-        cachedBlueAccent = blue
-        MatApp.defaultPrefs.edit { putBoolean(PREF_ACCENT_BLUE, blue) }
+    fun cacheAccent(prefs: SharedPreferences) {
+        cachedAccent = if (prefs.contains(PREF_ACCENT)) {
+            Accent.fromKey(prefs.getString(PREF_ACCENT, null))
+        } else if (prefs.getBoolean(PREF_ACCENT_BLUE, false)) {
+            Accent.BLUE
+        } else {
+            Accent.MINT
+        }
+    }
+
+    fun getAccent(): Accent = cachedAccent
+
+    fun setAccent(accent: Accent) {
+        if (cachedAccent == accent) return
+        cachedAccent = accent
+        MatApp.defaultPrefs.edit {
+            putString(PREF_ACCENT, accent.key)
+            putBoolean(PREF_ACCENT_BLUE, accent == Accent.BLUE)
+        }
     }
 
     @StyleRes
     fun getMainThemeRes(isDark: Boolean): Int {
-        return when {
-            isDark && cachedBlueAccent -> R.style.AppThemeDark_Blue
-            isDark -> R.style.AppThemeDark
-            cachedBlueAccent -> R.style.AppTheme_Blue
-            else -> R.style.AppTheme
+        return when (cachedAccent) {
+            Accent.MINT -> if (isDark) R.style.AppThemeDark else R.style.AppTheme
+            Accent.BLUE -> if (isDark) R.style.AppThemeDark_Blue else R.style.AppTheme_Blue
+            Accent.GRAPHITE -> if (isDark) R.style.AppThemeDark_Graphite else R.style.AppTheme_Graphite
         }
     }
 
     @StyleRes
     fun getBaseThemeRes(isDark: Boolean): Int {
-        return when {
-            isDark && cachedBlueAccent -> R.style.AppBaseThemeDark_Blue
-            isDark -> R.style.AppBaseThemeDark
-            cachedBlueAccent -> R.style.AppBaseTheme_Blue
-            else -> R.style.AppBaseTheme
+        return when (cachedAccent) {
+            Accent.MINT -> if (isDark) R.style.AppBaseThemeDark else R.style.AppBaseTheme
+            Accent.BLUE -> if (isDark) R.style.AppBaseThemeDark_Blue else R.style.AppBaseTheme_Blue
+            Accent.GRAPHITE -> if (isDark) R.style.AppBaseThemeDark_Graphite else R.style.AppBaseTheme_Graphite
         }
     }
 
     @StyleRes
     fun getAppInfoThemeRes(isDark: Boolean): Int {
-        return when {
-            isDark && cachedBlueAccent -> R.style.AppThemeDark_Blue_AppInfoTheme
-            isDark -> R.style.AppThemeDark_AppInfoTheme
-            cachedBlueAccent -> R.style.AppTheme_Blue_AppInfoTheme
-            else -> R.style.AppTheme_AppInfoTheme
+        return when (cachedAccent) {
+            Accent.MINT -> if (isDark) R.style.AppThemeDark_AppInfoTheme else R.style.AppTheme_AppInfoTheme
+            Accent.BLUE -> if (isDark) R.style.AppThemeDark_Blue_AppInfoTheme else R.style.AppTheme_Blue_AppInfoTheme
+            Accent.GRAPHITE -> if (isDark) R.style.AppThemeDark_Graphite_AppInfoTheme else R.style.AppTheme_Graphite_AppInfoTheme
         }
     }
 
     @DrawableRes
     fun getAppLogoRes(isDark: Boolean): Int {
-        return when {
-            isDark && cachedBlueAccent -> R.drawable.ic_logo_blue_dark
-            isDark -> R.mipmap.ic_launcher_dark
-            cachedBlueAccent -> R.drawable.ic_logo_blue
-            else -> R.mipmap.ic_launcher
+        return when (cachedAccent) {
+            Accent.MINT -> if (isDark) R.mipmap.ic_launcher_dark else R.mipmap.ic_launcher
+            Accent.BLUE -> if (isDark) R.drawable.ic_logo_blue_dark else R.drawable.ic_logo_blue
+            Accent.GRAPHITE -> if (isDark) R.drawable.ic_logo_graphite_dark else R.drawable.ic_logo_graphite
         }
     }
 
     @DrawableRes
     fun getProgressDrawableRes(isDark: Boolean): Int {
-        return when {
-            isDark && cachedBlueAccent -> R.drawable.progress_blue_dark
-            isDark -> R.drawable.progress_dark
-            cachedBlueAccent -> R.drawable.progress_blue
-            else -> R.drawable.progress
+        return when (cachedAccent) {
+            Accent.MINT -> if (isDark) R.drawable.progress_dark else R.drawable.progress
+            Accent.BLUE -> if (isDark) R.drawable.progress_blue_dark else R.drawable.progress_blue
+            Accent.GRAPHITE -> if (isDark) R.drawable.progress_graphite_dark else R.drawable.progress_graphite
         }
     }
 
