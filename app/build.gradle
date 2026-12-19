@@ -116,8 +116,8 @@ tasks.register("copyReleaseApkToOutput") {
             }
         }
 
-        println "================打包完成==============="
-        println "路径：${outputDir}，版本：${versionName}"
+        println "================ Сборка release завершена ==============="
+        println "Путь: ${outputDir}, версия: ${versionName}"
     }
 }
 

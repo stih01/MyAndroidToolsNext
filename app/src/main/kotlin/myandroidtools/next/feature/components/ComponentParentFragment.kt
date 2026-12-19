@@ -47,7 +47,7 @@ class ComponentParentFragment : BaseFragment() {
 
         val rootView = inflater.inflate(R.layout.fragment_component_parent, container, false)
 
-        if (type == 0 && !hasCheckRoot) { //8.0以上获取runningService特殊处理
+        if (type == 0 && !hasCheckRoot) { // На Android 8.0+ список запущенных сервисов запрашивается особо
             // Доступ к списку запущенных сервисов может дать либо запущенный
             // Shizuku (канал Shizuku выбран; права приложения здесь не нужны:
             // чтение `dumpsys activity services` выполняется с shell-правами
@@ -61,7 +61,7 @@ class ComponentParentFragment : BaseFragment() {
                         byShizuku || byRoot
                     }
                     hasCheckRoot = true
-                    initViews(rootView) //先不管检测结果
+                    initViews(rootView) // строим UI независимо от результата проверки
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {

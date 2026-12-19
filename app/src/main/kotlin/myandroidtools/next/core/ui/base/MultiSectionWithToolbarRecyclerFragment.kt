@@ -46,7 +46,7 @@ abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
         }
         ToolbarStyleHelper.setup(toolbar)
 
-        //是子fragment时让父fragment设置title就行了
+        // Если это дочерний фрагмент — заголовок устанавливает родительский
         if (args != null && !args.getBoolean("part")) {
             initActionbar(args.getString("title"))
         }
@@ -76,7 +76,7 @@ abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
 
     override fun onDestroy() {
         super.onDestroy()
-        closeActionMode() //actionMode时在drawer里面调到其它页面不会消失
+        closeActionMode() // иначе при переходе в drawer на другой экран actionMode не закроется
     }
 
     companion object {

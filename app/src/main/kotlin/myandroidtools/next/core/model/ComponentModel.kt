@@ -8,8 +8,8 @@ open class ComponentModel {
     var packageName: String? = null
 
     @JvmField
-    var enabledInManifest: Boolean = true //manifest中默认的enabled状态
+    var enabledInManifest: Boolean = true // состояние enabled по умолчанию в манифесте
 
     @JvmField
-    var isIfwed: Boolean = false //是否在ifw中
+    var isIfwed: Boolean = false // заблокирован ли компонент через IFW
 }
