@@ -27,6 +27,7 @@ import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
@@ -119,7 +120,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             val targetName = bundle.getString(KEY_NAME)
             val targetType = bundle.getString(KEY_TYPE)
             val entries = adapter.allEntriesSnapshot()
-            val idx = entries.indexOfFirst { it.name == targetName && it.type == targetType }
+            val idx = findEntryIndex(entries, targetName, targetType)
                 .takeIf { it >= 0 }
                 ?: bundle.getInt(KEY_INDEX, -1)
             if (idx !in entries.indices) return@setFragmentResultListener
@@ -186,13 +187,35 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
         }
     }
 
+    private fun showLoadError(@StringRes messageRes: Int) {
+        hasLoadedFile = false
+        setEmptyText(getString(messageRes))
+        mAdapter?.setData(emptyList())
+        updateStatusBar(0, 0)
+    }
+
+    private fun applyEntries(entries: List<SPrefsEntry>) {
+        setEmptyText(getString(R.string.spref_empty_file))
+        mAdapter?.setData(entries)
+        val query = searchView?.query
+        if (!TextUtils.isEmpty(query)) {
+            mAdapter?.filter?.filter(query)
+        } else {
+            updateStatusBar(entries.size, entries.size)
+        }
+    }
+
+    private fun copyFileWithRoot(src: String, dst: String): Boolean {
+        val cmd = RootUtil.wrapRootFsCommand(
+            "cat ${RootUtil.quoteSh(src)} > ${RootUtil.quoteSh(dst)}"
+        )
+        return RootUtil.runRootCommand(cmd)
+    }
+
     private fun startLoadFile() {
         val path = fullPath
         if (path.isNullOrEmpty()) {
-            hasLoadedFile = false
-            setEmptyText(getString(R.string.spref_load_failed))
-            mAdapter?.setData(emptyList())
-            updateStatusBar(0, 0)
+            showLoadError(R.string.spref_load_failed)
             setListShown(shown = true, animate = false)
             return
         }
@@ -209,28 +232,11 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                     else loadPreferencesInternal(appContext, path)
                 }
                 when (result) {
-                    LoadResult.NoRoot -> {
-                        hasLoadedFile = false
-                        setEmptyText(getString(R.string.failed_to_gain_root))
-                        mAdapter?.setData(emptyList())
-                        updateStatusBar(0, 0)
-                    }
-                    LoadResult.Failed -> {
-                        hasLoadedFile = false
-                        setEmptyText(getString(R.string.spref_load_failed))
-                        mAdapter?.setData(emptyList())
-                        updateStatusBar(0, 0)
-                    }
+                    LoadResult.NoRoot -> showLoadError(R.string.failed_to_gain_root)
+                    LoadResult.Failed -> showLoadError(R.string.spref_load_failed)
                     is LoadResult.Success -> {
                         hasLoadedFile = true
-                        setEmptyText(getString(R.string.spref_empty_file))
-                        mAdapter?.setData(result.entries)
-                        val query = searchView?.query
-                        if (!TextUtils.isEmpty(query)) {
-                            mAdapter?.filter?.filter(query)
-                        } else {
-                            updateStatusBar(result.entries.size, result.entries.size)
-                        }
+                        applyEntries(result.entries)
                     }
                 }
                 setListShown(true, isResumed)
@@ -239,10 +245,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Load preferences failed", e)
-                hasLoadedFile = false
-                setEmptyText(getString(R.string.spref_load_failed))
-                mAdapter?.setData(emptyList())
-                updateStatusBar(0, 0)
+                showLoadError(R.string.spref_load_failed)
                 setListShown(shown = true, animate = true)
                 activity?.invalidateOptionsMenu()
             }
@@ -257,10 +260,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
 
     private fun loadPreferencesInternal(appContext: Context, path: String): LoadResult {
         val targetCache = DataFileHelper.getTempSPfrefsPath(appContext)
-        val cmd = RootUtil.wrapRootFsCommand(
-            "cat ${RootUtil.quoteSh(path)} > ${RootUtil.quoteSh(targetCache)}"
-        )
-        if (!RootUtil.runRootCommand(cmd)) return LoadResult.Failed
+        if (!copyFileWithRoot(path, targetCache)) return LoadResult.Failed
 
         return try {
             val list = ArrayList<SPrefsEntry>()
@@ -331,14 +331,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                     writeEntriesToFile(appContext, path, candidateList)
                 }
                 if (saved) {
-                    mAdapter?.setData(candidateList)
-                    val query = searchView?.query
-                    if (!TextUtils.isEmpty(query)) {
-                        mAdapter?.filter?.filter(query)
-                    } else {
-                        setEmptyText(getString(R.string.spref_empty_file))
-                        updateStatusBar(candidateList.size, candidateList.size)
-                    }
+                    applyEntries(candidateList)
                 } else {
                     Toast.makeText(requireContext(), R.string.spref_save_failed, Toast.LENGTH_SHORT).show()
                 }
@@ -390,10 +383,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             serializer.endDocument()
             out.flush()
         }
-        val cmd = RootUtil.wrapRootFsCommand(
-            "cat ${RootUtil.quoteSh(tempPath)} > ${RootUtil.quoteSh(path)}"
-        )
-        return RootUtil.runRootCommand(cmd)
+        return copyFileWithRoot(tempPath, path)
     }
 
     private fun updateStatusBar(visibleCount: Int, totalCount: Int) {
@@ -443,20 +433,29 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             val trueRadioButton = rootView.findViewById<RadioButton>(R.id.trueValue)
             val falseRadioButton = rootView.findViewById<RadioButton>(R.id.falseValue)
 
+            fun dispatchEditResult(action: String, value: String? = null) {
+                parentFragmentManager.setFragmentResult(
+                    REQ_EDIT,
+                    Bundle().apply {
+                        putString(KEY_ACTION, action)
+                        putInt(KEY_INDEX, entryIndex)
+                        putString(KEY_TYPE, typeString)
+                        putString(KEY_NAME, nameString)
+                        if (value != null) {
+                            putString(KEY_VALUE, value)
+                        }
+                    }
+                )
+            }
+
+            applyValueFieldMode(valueType, editText, setHint, radioGroup)
             if (valueType == TYPE_BOOLEAN) {
-                editText.visibility = View.GONE
-                setHint.visibility = View.GONE
-                radioGroup.visibility = View.VISIBLE
                 if ("true" == valueString) {
                     trueRadioButton.isChecked = true
                 } else {
                     falseRadioButton.isChecked = true
                 }
             } else {
-                radioGroup.visibility = View.GONE
-                editText.visibility = View.VISIBLE
-                setHint.visibility = if (valueType == TYPE_SET) View.VISIBLE else View.GONE
-                configureInputType(editText, valueType)
                 editText.setText(valueString)
                 editText.setSelection(editText.length())
             }
@@ -467,15 +466,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                 .setPositiveButton(R.string.save, null)
                 .setNegativeButton(R.string.cancel, null)
                 .setNeutralButton(R.string.delete) { _, _ ->
-                    parentFragmentManager.setFragmentResult(
-                        REQ_EDIT,
-                        Bundle().apply {
-                            putString(KEY_ACTION, ACTION_DELETE)
-                            putInt(KEY_INDEX, entryIndex)
-                            putString(KEY_TYPE, typeString)
-                            putString(KEY_NAME, nameString)
-                        }
-                    )
+                    dispatchEditResult(ACTION_DELETE)
                 }
                 .create()
 
@@ -493,16 +484,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                         editText.error = getString(R.string.spref_error_invalid_number)
                         return@setOnClickListener
                     }
-                    parentFragmentManager.setFragmentResult(
-                        REQ_EDIT,
-                        Bundle().apply {
-                            putString(KEY_ACTION, ACTION_SAVE)
-                            putInt(KEY_INDEX, entryIndex)
-                            putString(KEY_TYPE, typeString)
-                            putString(KEY_NAME, nameString)
-                            putString(KEY_VALUE, validated)
-                        }
-                    )
+                    dispatchEditResult(ACTION_SAVE, validated)
                     dismiss()
                 }
             }
@@ -538,16 +520,10 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                 ) {
                     selectedType = typeFromString(typeValues[position])
                     valueEtv.error = null
+                    applyValueFieldMode(selectedType, valueEtv, setHint, radioGroup)
                     if (selectedType == TYPE_BOOLEAN) {
-                        valueEtv.visibility = View.GONE
-                        setHint.visibility = View.GONE
-                        radioGroup.visibility = View.VISIBLE
                         falseRadioButton.isChecked = true
                     } else {
-                        radioGroup.visibility = View.GONE
-                        valueEtv.visibility = View.VISIBLE
-                        setHint.visibility = if (selectedType == TYPE_SET) View.VISIBLE else View.GONE
-                        configureInputType(valueEtv, selectedType)
                         valueEtv.text.clear()
                     }
                 }
@@ -626,7 +602,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
 
         fun indexOfInAll(entry: SPrefsEntry): Int {
             synchronized(mLock) {
-                return allEntries.indexOfFirst { it.name == entry.name && it.type == entry.type }
+                return findEntryIndex(allEntries, entry.name, entry.type)
             }
         }
 
@@ -654,19 +630,22 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             }
 
             val rawValue = entry.value
-            if (rawValue.isNullOrEmpty()) {
-                holder.value.setText(R.string.spref_empty_value)
-                holder.value.setTypeface(Typeface.MONOSPACE, Typeface.ITALIC)
-                holder.value.setTextColor(UiUtils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor))
-            } else if (entry.type == "boolean" && rawValue == "true") {
-                holder.value.text = rawValue
-                holder.value.setTypeface(Typeface.MONOSPACE, Typeface.BOLD)
-                holder.value.setTextColor(UiUtils.getColorFromAttr(ctx, R.attr.matAccentColor))
-            } else {
-                holder.value.text = rawValue
-                holder.value.setTypeface(Typeface.MONOSPACE, Typeface.NORMAL)
-                holder.value.setTextColor(UiUtils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor))
+            val (typefaceStyle, textColorAttr) = when {
+                rawValue.isNullOrEmpty() -> {
+                    holder.value.setText(R.string.spref_empty_value)
+                    Typeface.ITALIC to R.attr.matTextSecondaryColor
+                }
+                entry.type == "boolean" && rawValue == "true" -> {
+                    holder.value.text = rawValue
+                    Typeface.BOLD to R.attr.matAccentColor
+                }
+                else -> {
+                    holder.value.text = rawValue
+                    Typeface.NORMAL to R.attr.matTextSecondaryColor
+                }
             }
+            holder.value.setTypeface(Typeface.MONOSPACE, typefaceStyle)
+            holder.value.setTextColor(UiUtils.getColorFromAttr(ctx, textColorAttr))
         }
 
         override fun getItemCount(): Int = visibleEntries.size
@@ -760,6 +739,30 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             "boolean" -> TYPE_BOOLEAN
             "set" -> TYPE_SET
             else -> TYPE_STRING
+        }
+
+        private fun findEntryIndex(
+            entries: List<SPrefsEntry>,
+            name: String?,
+            type: String?
+        ): Int = entries.indexOfFirst { it.name == name && it.type == type }
+
+        private fun applyValueFieldMode(
+            valueType: Int,
+            editText: EditText,
+            setHint: TextView,
+            radioGroup: RadioGroup
+        ) {
+            if (valueType == TYPE_BOOLEAN) {
+                editText.visibility = View.GONE
+                setHint.visibility = View.GONE
+                radioGroup.visibility = View.VISIBLE
+            } else {
+                radioGroup.visibility = View.GONE
+                editText.visibility = View.VISIBLE
+                setHint.visibility = if (valueType == TYPE_SET) View.VISIBLE else View.GONE
+                configureInputType(editText, valueType)
+            }
         }
 
         private fun configureInputType(editText: EditText, valueType: Int) {

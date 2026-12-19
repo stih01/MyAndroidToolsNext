@@ -190,29 +190,17 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
             }
         }
 
-        previousBtn?.setOnClickListener {
-            if (currentPage > 1) {
-                currentPage--
-                startLoadData(queryStatement)
-            }
-        }
-        nextBtn?.setOnClickListener {
-            if (currentPage < totalPage) {
-                currentPage++
-                startLoadData(queryStatement)
-            }
-        }
-        firstBtn?.setOnClickListener {
-            if (currentPage != 1) {
-                currentPage = 1
-                startLoadData(queryStatement)
-            }
-        }
-        lastBtn?.setOnClickListener {
-            if (totalPage > 0 && currentPage != totalPage) {
-                currentPage = totalPage
-                startLoadData(queryStatement)
-            }
+        previousBtn?.setOnClickListener { goToPage(currentPage - 1) }
+        nextBtn?.setOnClickListener { goToPage(currentPage + 1) }
+        firstBtn?.setOnClickListener { goToPage(1) }
+        lastBtn?.setOnClickListener { if (totalPage > 0) goToPage(totalPage) }
+    }
+
+    private fun goToPage(targetPage: Int) {
+        val next = targetPage.coerceIn(1, totalPage.coerceAtLeast(1))
+        if (next != currentPage) {
+            currentPage = next
+            startLoadData(queryStatement)
         }
     }
 
@@ -250,24 +238,45 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         }
     }
 
+    private fun setPaginationButtonEnabled(button: ImageButton?, enabled: Boolean) {
+        button?.isEnabled = enabled
+        button?.alpha = if (enabled) 1f else 0.35f
+    }
+
     private fun updatePaginationButtons() {
         val canBack = currentPage > 1
         val canForward = currentPage < totalPage
-        firstBtn?.isEnabled = canBack
-        firstBtn?.alpha = if (canBack) 1f else 0.35f
-        previousBtn?.isEnabled = canBack
-        previousBtn?.alpha = if (canBack) 1f else 0.35f
-        nextBtn?.isEnabled = canForward
-        nextBtn?.alpha = if (canForward) 1f else 0.35f
-        lastBtn?.isEnabled = canForward
-        lastBtn?.alpha = if (canForward) 1f else 0.35f
+        setPaginationButtonEnabled(firstBtn, canBack)
+        setPaginationButtonEnabled(previousBtn, canBack)
+        setPaginationButtonEnabled(nextBtn, canForward)
+        setPaginationButtonEnabled(lastBtn, canForward)
+    }
+
+    private fun clearSelection() {
+        selectedRow = -1
+        activity?.invalidateOptionsMenu()
+    }
+
+    private inline fun <T> withTempDb(
+        appContext: Context,
+        flags: Int,
+        block: (SQLiteDatabase) -> T
+    ): T {
+        return SQLiteDatabase.openDatabase(
+            DataFileHelper.getTempDBPath(appContext),
+            null,
+            flags
+        ).use(block)
+    }
+
+    private fun whereClause(query: String?): String {
+        return if (query.isNullOrEmpty()) "" else " WHERE $query"
     }
 
     private fun startLoadData(query: String?) {
         val sqlTable = tableSqlId ?: return
         loadJob?.cancel()
-        selectedRow = -1
-        activity?.invalidateOptionsMenu()
+        clearSelection()
 
         val appContext = requireContext().applicationContext
         val pageToLoad = currentPage.coerceAtLeast(1)
@@ -289,14 +298,9 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                     val minCellWidth = (56 * density).toInt()
                     val biggerThanMax = SparseBooleanArray()
 
-                    SQLiteDatabase.openDatabase(
-                        DataFileHelper.getTempDBPath(appContext),
-                        null,
-                        SQLiteDatabase.OPEN_READONLY
-                    ).use { db ->
-                        val totalSql = StringBuilder("SELECT COUNT(*) FROM ").append(sqlTable)
-                        if (!query.isNullOrEmpty()) totalSql.append(" WHERE ").append(query)
-                        db.rawQuery(totalSql.toString(), null).use { totalCursor ->
+                    withTempDb(appContext, SQLiteDatabase.OPEN_READONLY) { db ->
+                        val filter = whereClause(query)
+                        db.rawQuery("SELECT COUNT(*) FROM $sqlTable$filter", null).use { totalCursor ->
                             if (totalCursor.moveToFirst()) {
                                 dataResult.totalRows = totalCursor.getInt(0)
                                 dataResult.totalPage = ceil(dataResult.totalRows / NUM_PER_PAGE.toDouble()).toInt()
@@ -310,14 +314,8 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                         }
                         dataResult.resolvedPage = resolvedPage
 
-                        val sb = StringBuilder("SELECT * FROM ").append(sqlTable)
-                        if (!query.isNullOrEmpty()) sb.append(" WHERE ").append(query)
-                        sb.append(" LIMIT ")
-                            .append((resolvedPage - 1) * NUM_PER_PAGE)
-                            .append(",")
-                            .append(NUM_PER_PAGE)
-
-                        db.rawQuery(sb.toString(), null).use { cursor ->
+                        val offset = (resolvedPage - 1) * NUM_PER_PAGE
+                        db.rawQuery("SELECT * FROM $sqlTable$filter LIMIT $offset,$NUM_PER_PAGE", null).use { cursor ->
                             val names = cursor.columnNames
                             tableFields = names.map { it }.toTypedArray()
                             for (i in names.indices) {
@@ -399,13 +397,10 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 progressContainer?.visibility = View.INVISIBLE
                 dataGridParent?.visibility = View.GONE
                 updateFilterBar(0)
-                emptyView?.text = e.message ?: getString(R.string.spref_load_failed)
+                val message = e.message ?: getString(R.string.spref_load_failed)
+                emptyView?.text = message
                 emptyView?.visibility = View.VISIBLE
-                Toast.makeText(
-                    requireContext(),
-                    e.message ?: getString(R.string.spref_load_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -435,44 +430,46 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         return rootView
     }
 
-    private fun performDeleteCurrentPage() {
+    private fun deleteFromTable(
+        where: String,
+        logMessage: String,
+        onSuccess: () -> Unit
+    ) {
         val sqlTable = tableSqlId ?: return
         val appContext = requireContext().applicationContext
         val targetPath = fullPath
-        if (selectedRow >= 0) {
-            selectedRow = -1
-            activity?.invalidateOptionsMenu()
-        }
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val where = StringBuilder()
-                        .append("rowid IN (SELECT rowid FROM ").append(sqlTable)
-                    if (!queryStatement.isNullOrEmpty()) where.append(" WHERE ").append(queryStatement)
-                    where.append(" LIMIT ")
-                        .append((currentPage - 1) * NUM_PER_PAGE).append(",")
-                        .append(NUM_PER_PAGE).append(")")
-                    SQLiteDatabase.openDatabase(
-                        DataFileHelper.getTempDBPath(appContext),
-                        null,
-                        SQLiteDatabase.OPEN_READWRITE
-                    ).use { db ->
-                        db.delete(sqlTable, where.toString(), null)
+                    withTempDb(appContext, SQLiteDatabase.OPEN_READWRITE) { db ->
+                        db.delete(sqlTable, where, null)
                     }
                     DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
                 }
-                Toast.makeText(requireContext(), R.string.db_deleted, Toast.LENGTH_SHORT).show()
-                startLoadData(queryStatement)
+                onSuccess()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Delete current page failed", e)
+                Log.e(TAG, logMessage, e)
                 Toast.makeText(
                     requireContext(),
                     e.message ?: getString(R.string.spref_save_failed),
                     Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+    }
+
+    private fun performDeleteCurrentPage() {
+        val sqlTable = tableSqlId ?: return
+        if (selectedRow >= 0) {
+            clearSelection()
+        }
+        val offset = (currentPage - 1) * NUM_PER_PAGE
+        val where = "rowid IN (SELECT rowid FROM $sqlTable${whereClause(queryStatement)} LIMIT $offset,$NUM_PER_PAGE)"
+        deleteFromTable(where, "Delete current page failed") {
+            Toast.makeText(requireContext(), R.string.db_deleted, Toast.LENGTH_SHORT).show()
+            startLoadData(queryStatement)
         }
     }
 
@@ -553,11 +550,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
             try {
                 val sql = withContext(Dispatchers.IO) {
                     var sqlResult: String? = null
-                    SQLiteDatabase.openDatabase(
-                        DataFileHelper.getTempDBPath(appContext),
-                        null,
-                        SQLiteDatabase.OPEN_READONLY
-                    ).use { db ->
+                    withTempDb(appContext, SQLiteDatabase.OPEN_READONLY) { db ->
                         db.rawQuery(
                             "SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
                             arrayOf(rawName)
@@ -616,39 +609,11 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
     private fun performDeleteSelectedRow() {
         val sqlTable = tableSqlId ?: return
         val rowToDelete = selectedRow
-        val appContext = requireContext().applicationContext
-        val targetPath = fullPath
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                withContext(Dispatchers.IO) {
-                    val where = StringBuilder()
-                        .append("rowid = (SELECT rowid FROM ").append(sqlTable)
-                    if (!queryStatement.isNullOrEmpty()) where.append(" WHERE ").append(queryStatement)
-                    where.append(" LIMIT 1 OFFSET ")
-                        .append((currentPage - 1) * NUM_PER_PAGE + rowToDelete - 1)
-                        .append(")")
-                    SQLiteDatabase.openDatabase(
-                        DataFileHelper.getTempDBPath(appContext),
-                        null,
-                        SQLiteDatabase.OPEN_READWRITE
-                    ).use { db ->
-                        db.delete(sqlTable, where.toString(), null)
-                    }
-                    DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
-                }
-                dataGrid?.deleteLine(rowToDelete)
-                selectedRow = -1
-                activity?.invalidateOptionsMenu()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Delete row failed", e)
-                Toast.makeText(
-                    requireContext(),
-                    e.message ?: getString(R.string.spref_save_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
+        val offset = (currentPage - 1) * NUM_PER_PAGE + rowToDelete - 1
+        val where = "rowid = (SELECT rowid FROM $sqlTable${whereClause(queryStatement)} LIMIT 1 OFFSET $offset)"
+        deleteFromTable(where, "Delete row failed") {
+            dataGrid?.deleteLine(rowToDelete)
+            clearSelection()
         }
     }
 

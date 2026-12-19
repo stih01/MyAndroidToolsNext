@@ -957,7 +957,6 @@ class HandleDialogFragment : DialogFragment() {
         dirs.add("/data/user_de/$userId/$pkg/cache")
         dirs.add("/data/user_de/$userId/$pkg/code_cache")
 
-        var hasExternalFromVolumes = false
         val storageManager =
             appContext.getSystemService(Context.STORAGE_SERVICE) as StorageManager?
         if (storageManager != null) {
@@ -965,13 +964,13 @@ class HandleDialogFragment : DialogFragment() {
                 val volPath = vol.directory?.absolutePath
                 if (!volPath.isNullOrBlank()) {
                     dirs.add("$volPath/Android/data/$pkg/cache")
-                    hasExternalFromVolumes = true
                 }
             }
         }
-        if (!hasExternalFromVolumes) {
-            dirs.add("/storage/emulated/$userId/Android/data/$pkg/cache")
-        }
+        // В глобальном mount namespace (su -mm) /storage/emulated может быть недоступен или пуст
+        // из-за FUSE, поэтому всегда добавляем прямой путь /data/media и стандартный /storage/emulated.
+        dirs.add("/storage/emulated/$userId/Android/data/$pkg/cache")
+        dirs.add("/data/media/$userId/Android/data/$pkg/cache")
         return dirs.toList()
     }
 
@@ -1041,6 +1040,17 @@ class HandleDialogFragment : DialogFragment() {
         if (!RootUtil.isRootGrantedOrInit()) {
             Log.e(TAG, "clearCache: root-доступ не получен")
             return false
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pmCmd = "pm clear --cache-only --user $userId ${RootUtil.quoteSh(pkg)}"
+            val pmResult = Shell.cmd(pmCmd).exec()
+            Log.d(
+                TAG,
+                "clearCache via Root (pm --cache-only): isSuccess=${pmResult.isSuccess}, code=${pmResult.code}, out=${pmResult.out}, err=${pmResult.err}"
+            )
+            if (isPmCommandSuccess(pmResult.code, pmResult.out, pmResult.err)) {
+                return true
+            }
         }
         val rawCmd = buildClearCacheCommand(pkg, userId, cacheDirs)
         val wrappedCmd = RootUtil.wrapRootFsCommand(rawCmd)

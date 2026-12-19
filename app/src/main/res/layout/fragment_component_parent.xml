@@ -19,7 +19,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:background="@android:color/transparent"
-            app:tabBackground="?attr/selectableItemBackground"
             app:tabIndicatorColor="?attr/matAccentColor"
             app:tabIndicatorFullWidth="true"
             app:tabIndicatorGravity="bottom"
@@ -30,7 +29,8 @@
             app:tabPaddingEnd="0dp"
             app:tabPaddingStart="0dp"
             app:tabPaddingTop="0dp"
-            app:tabRippleColor="@null" />
+            app:tabRippleColor="?attr/colorControlHighlight"
+            app:tabUnboundedRipple="false" />
     </LinearLayout>
 
     <View

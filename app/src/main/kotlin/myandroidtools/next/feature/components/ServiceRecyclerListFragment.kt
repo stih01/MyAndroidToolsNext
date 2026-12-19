@@ -1,6 +1,8 @@
 package myandroidtools.next.feature.components
 
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -13,6 +15,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.privileges.IfwUtil
+import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
 import myandroidtools.next.core.model.ServiceEntry
 import myandroidtools.next.core.ui.list.AbstractComponentAdapter
 import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
@@ -52,6 +55,81 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
+        val ctx = mContext ?: context
+        val adapterRef = adapter
+        if (ctx != null && adapterRef != null && adapterRef.itemCount > 0) {
+            val validPositions = checkedItemPositions.filterNotNull()
+                .filter { it in 0 until adapterRef.itemCount }
+            if (validPositions.isNotEmpty()) {
+                val isIfw = RootUtil.isPmByIfw(ctx)
+                if (isIfw && mIfwEntry != null && mIfwEntry !== IfwEntry.ROOT_ERROR) {
+                    val pkg = packageName
+                    for (pos in validPositions) {
+                        val entry = adapterRef.getItem(pos) ?: continue
+                        val entryPkg = entry.packageName ?: pkg ?: continue
+                        val cls = entry.className ?: continue
+                        entry.isIfwed = IfwUtil.isComponentInIfw(
+                            entryPkg,
+                            cls,
+                            IfwUtil.COMPONENT_FLAG_SERVICE,
+                            mIfwEntry
+                        )
+                        adapterRef.notifyItemChanged(pos)
+                    }
+                    return
+                }
+                if (!isIfw) {
+                    val targets = validPositions.mapNotNull { pos ->
+                        val entry = adapterRef.getItem(pos) ?: return@mapNotNull null
+                        val entryPkg = entry.packageName ?: packageName ?: return@mapNotNull null
+                        val cls = entry.className ?: return@mapNotNull null
+                        Triple(pos, entry, ComponentName(entryPkg, cls))
+                    }
+                    if (targets.isNotEmpty()) {
+                        val appContext = ctx.applicationContext
+                        viewLifecycleOwner.lifecycleScope.launch {
+                            try {
+                                val updates = withContext(Dispatchers.IO) {
+                                    val pm = appContext.packageManager
+                                    targets.map { (pos, entry, cn) ->
+                                        val state = pm.getComponentEnabledSetting(cn)
+                                        val enabled = if (state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
+                                            pm.getServiceInfo(
+                                                cn,
+                                                PackageManager.MATCH_DISABLED_COMPONENTS
+                                            ).enabled
+                                        } else {
+                                            state <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                                        }
+                                        Triple(pos, entry, enabled)
+                                    }
+                                }
+                                if (!isAdded) return@launch
+                                for ((pos, entry, enabled) in updates) {
+                                    entry.enabled = enabled
+                                    if (pos in 0 until adapterRef.itemCount && adapterRef.getItem(pos) === entry) {
+                                        adapterRef.notifyItemChanged(pos)
+                                    }
+                                }
+                                return@launch
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.e(TAG, "In-place service reload failed, falling back to full reload", e)
+                            }
+                            if (isAdded) {
+                                fullReloadData(adapterRef)
+                            }
+                        }
+                        return
+                    }
+                }
+            }
+        }
+        fullReloadData(adapterRef)
+    }
+
+    private fun fullReloadData(adapterRef: ServiceAdapter?) {
         // loadData() сервисов вызывает dumpsys activity services (shell-запрос),
         // запрещённый на главном потоке (ShellOnMainThreadException). Загрузку
         // выполняем на Dispatchers.IO, а setData (notifyDataSetChanged) — на
@@ -62,7 +140,7 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
             try {
                 val list = withContext(Dispatchers.IO) { loadData() }
                 if (isAdded) {
-                    adapter!!.setData(list)
+                    adapterRef?.setData(list)
                     reapplySearchFilterIfExpanded()
                 }
             } catch (e: CancellationException) {
