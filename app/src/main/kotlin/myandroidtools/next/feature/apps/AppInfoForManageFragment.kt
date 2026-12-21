@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.os.Environment
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
@@ -21,34 +20,35 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
-import myandroidtools.next.R
-import myandroidtools.next.core.privileges.IfwUtil
-import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
-import myandroidtools.next.core.ui.theme.TabStyleHelper
-import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment.Companion.hideProgressDialog
-import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment.Companion.showProgressDialog
-import myandroidtools.next.feature.about.RenameDialogFragment
-import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment
-import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
-import myandroidtools.next.core.ui.base.BaseFragment
 import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileWriter
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.Objects
+import myandroidtools.next.R
+import myandroidtools.next.core.data.ComponentBackupManager
+import myandroidtools.next.core.data.ComponentBackupManager.BackupErrorType
+import myandroidtools.next.core.data.ComponentBackupManager.BackupResult
+import myandroidtools.next.core.data.ComponentBackupManager.ComponentKind
+import myandroidtools.next.core.privileges.IfwUtil
+import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
+import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.system.checkSDcard
+import myandroidtools.next.core.system.launchStoragePermissionRequest
+import myandroidtools.next.core.system.registerStoragePermissionLauncher
+import myandroidtools.next.core.ui.base.BaseFragment
+import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment.Companion.hideProgressDialog
+import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment.Companion.showProgressDialog
+import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment
+import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
+import myandroidtools.next.core.ui.theme.TabStyleHelper
+import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.feature.about.RenameDialogFragment
 import myandroidtools.next.feature.components.ActivityRecyclerListFragment
 import myandroidtools.next.feature.components.ProviderRecyclerListFragment
 import myandroidtools.next.feature.components.ReceiverRecyclerListFragment
 import myandroidtools.next.feature.components.ServiceRecyclerListFragment
-import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.feature.components.ComponentInspector
+import java.util.Objects
 
 class AppInfoForManageFragment : BaseFragment() {
     private var mViewPager: ViewPager? = null
@@ -58,6 +58,7 @@ class AppInfoForManageFragment : BaseFragment() {
     private var loadedWithoutRootInIfw: Boolean = false
     private var viewsInitialized: Boolean = false
     var mIfwEntry: IfwEntry? = null
+    private val storagePermissionLauncher = registerStoragePermissionLauncher()
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -68,14 +69,16 @@ class AppInfoForManageFragment : BaseFragment() {
         super.onViewCreated(view, savedInstanceState)
         val data = arguments
 
-        initActionbar(2, Objects.requireNonNull<Bundle?>(data).getString("title"))
+        val iconType = if (activity is AppInfoActivity) 2 else 1
+        initActionbar(iconType, Objects.requireNonNull<Bundle?>(data).getString("title"))
         setToolbarLogo(packageName)
 
+        val applyInitialTab = savedInstanceState == null
         if (!RootUtil.isPmByIfw(mContext!!)) {
-            initViews(view)
+            initViews(view, applyInitialTab = applyInitialTab)
             viewsInitialized = true
         } else {
-            loadIfwAndInitViews(view, isReload = false)
+            loadIfwAndInitViews(view, isReload = false, applyInitialTab = applyInitialTab)
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -85,14 +88,18 @@ class AppInfoForManageFragment : BaseFragment() {
                         && mContext != null && RootUtil.isPmByIfw(mContext!!)
                     ) {
                         loadedWithoutRootInIfw = false
-                        loadIfwAndInitViews(view, isReload = true)
+                        loadIfwAndInitViews(view, isReload = true, applyInitialTab = applyInitialTab)
                     }
                 }
             }
         }
     }
 
-    private fun loadIfwAndInitViews(rootView: View, isReload: Boolean) {
+    private fun loadIfwAndInitViews(
+        rootView: View,
+        isReload: Boolean,
+        applyInitialTab: Boolean
+    ) {
         val ctx = mContext ?: return
         val pkg = packageName ?: return
         val appCtx = ctx.applicationContext
@@ -116,7 +123,7 @@ class AppInfoForManageFragment : BaseFragment() {
                         .show()
                 }
                 if (!viewsInitialized) {
-                    initViews(rootView)
+                    initViews(rootView, applyInitialTab = applyInitialTab)
                     viewsInitialized = true
                 } else if (isReload) {
                     for (i in 0 until 4) {
@@ -137,7 +144,7 @@ class AppInfoForManageFragment : BaseFragment() {
                         ).show()
                     }
                     if (!viewsInitialized) {
-                        initViews(rootView)
+                        initViews(rootView, applyInitialTab = applyInitialTab)
                         viewsInitialized = true
                     }
                 }
@@ -169,15 +176,30 @@ class AppInfoForManageFragment : BaseFragment() {
         return inflater.inflate(R.layout.fragment_component_parent, container, false)
     }
 
-    private fun initViews(root: View) {
+    private fun initViews(root: View, applyInitialTab: Boolean) {
+        val initialTab = (arguments?.getInt(ARG_INITIAL_TAB, 0) ?: 0).coerceIn(0, 3)
         mViewPager = root.findViewById(R.id.view_pager)
         mViewPager!!.setAdapter(MyPagerAdapter(requireArguments()))
         mTabLayout = root.findViewById(R.id.tab_layout)
         mTabLayout!!.setupWithViewPager(mViewPager)
-        TabStyleHelper.applySoftTint(mTabLayout, this)
+        if (applyInitialTab && initialTab != 0) {
+            mViewPager!!.setCurrentItem(initialTab, false)
+        }
+        TabStyleHelper.applySoftTint(
+            mTabLayout,
+            this,
+            scrollablePaddingDp = TAB_SCROLLABLE_PADDING_DP
+        )
+        if (applyInitialTab && initialTab != 0) {
+            mTabLayout!!.post {
+                if (isAdded) {
+                    mTabLayout?.setScrollPosition(initialTab, 0f, true)
+                }
+            }
+        }
 
         mViewPager!!.addOnPageChangeListener(object : OnPageChangeListener {
-            private var pre_pos = 0
+            private var pre_pos = if (applyInitialTab) initialTab else mViewPager!!.currentItem
 
             override fun onPageScrolled(
                 position: Int,
@@ -227,53 +249,49 @@ class AppInfoForManageFragment : BaseFragment() {
     private fun backup() {
         val context = mContext ?: return
         val pkg = packageName ?: return
+        if (!checkSDcard(context)) {
+            launchStoragePermissionRequest(storagePermissionLauncher)
+            return
+        }
         val dialogFm = activity?.takeIf { !it.isFinishing }?.supportFragmentManager
+        val mechanism = ComponentBackupManager.activeMechanism(context)
+        val types = ComponentKind.allFor(mechanism)
 
-        // Дисковые операции (чтение компонентов через pm, создание/запись файла)
-        // выполняем на фоне, чтобы не ловить StrictMode DiskRead/DiskWriteViolation.
         viewLifecycleOwner.lifecycleScope.launch {
             showProgressDialog("backup", dialogFm)
             try {
-                val path = withContext(Dispatchers.IO) {
-                    val sb = StringBuilder()
-                    val pm = context.packageManager
-
-                    val services = ComponentInspector.getComponentModels(context, pkg, 4)
-                    for (s in services) {
-                        if (s == null) continue
-                        if (!ComponentInspector.isComponentEnabled(s, pm)) {
-                            sb.append(s.packageName)
-                                .append("/")
-                                .append(s.className)
-                                .append("\n")
-                        }
-                    }
-
-                    val dirString =
-                        Environment.getExternalStorageDirectory().toString() + "/MyAndroidTools/"
-                    val dir = File(dirString)
-                    if (!dir.exists()) {
-                        dir.mkdirs()
-                    }
-
-                    val dateFormat = SimpleDateFormat("ddMM_HHmmss", Locale.getDefault())
-                    val path = dirString + "backup_" + dateFormat.format(Date())
-                    val writer = FileWriter(path)
-                    writer.write(sb.toString())
-                    writer.flush()
-                    writer.close()
-                    path
-                }
+                val result = ComponentBackupManager.createBackup(
+                    context = context,
+                    types = types,
+                    only3rd = false,
+                    targetPackage = pkg
+                )
                 if (!isAdded) return@launch
-                val args = Bundle()
-                args.putString("path", path)
-                val renameDialog = RenameDialogFragment()
-                renameDialog.setArguments(args)
-                renameDialog.show(requireActivity().supportFragmentManager, "rename")
+                when (result) {
+                    is BackupResult.Success -> {
+                        RenameDialogFragment.newInstance(result.path)
+                            .show(requireActivity().supportFragmentManager, "rename")
+                    }
+                    BackupResult.Empty -> {
+                        Toast.makeText(
+                            requireContext(),
+                            R.string.backup_no_disabled_found,
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    is BackupResult.Error -> {
+                        val msgRes = when (result.errorType) {
+                            BackupErrorType.ROOT_UNAVAILABLE -> R.string.failed_to_gain_root
+                            BackupErrorType.EMPTY_TYPES -> R.string.backup_no_types_selected
+                            BackupErrorType.IO_ERROR -> R.string.operation_failed
+                        }
+                        Toast.makeText(requireContext(), msgRes, Toast.LENGTH_LONG).show()
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                e.printStackTrace()
+                Log.e(TAG, "Single app backup failed", e)
                 if (isAdded) {
                     Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
                 }
@@ -317,14 +335,16 @@ class AppInfoForManageFragment : BaseFragment() {
         }
 
         override fun getItem(position: Int): Fragment {
-            args.putBoolean("ignoreToolbar", true)
-            args.putBoolean("useParentIfw", true)
+            val childArgs = Bundle(args).apply {
+                putBoolean("ignoreToolbar", true)
+                putBoolean("useParentIfw", true)
+            }
 
             val f: MultiSelectionRecyclerListFragment<*> = when (position) {
-                0 -> ServiceRecyclerListFragment.newInstance(args)
-                1 -> ReceiverRecyclerListFragment.newInstance(args)
-                2 -> ActivityRecyclerListFragment.newInstance(args)
-                else -> ProviderRecyclerListFragment.newInstance(args)
+                0 -> ServiceRecyclerListFragment.newInstance(childArgs)
+                1 -> ReceiverRecyclerListFragment.newInstance(childArgs)
+                2 -> ActivityRecyclerListFragment.newInstance(childArgs)
+                else -> ProviderRecyclerListFragment.newInstance(childArgs)
             }
             f.addActionModeLefecycleCallback(mActionModeLefecycleCallback)
             return f
@@ -341,6 +361,8 @@ class AppInfoForManageFragment : BaseFragment() {
 
     companion object {
         private const val TAG = "AppInfoForManageFrag"
+        const val ARG_INITIAL_TAB = "initialTab"
+        private const val TAB_SCROLLABLE_PADDING_DP = 8f
 
         fun newInstance(args: Bundle?): AppInfoForManageFragment {
             val f = AppInfoForManageFragment()

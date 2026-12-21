@@ -96,7 +96,8 @@
     <string name="data">Data</string>
     <string name="cache">Cache</string>
     <string name="open">Open</string>
-    <string name="app_manage_all_info">See all component info</string>
+    <string name="app_manage_all_info">Components</string>
+    <string name="app_manage_system_info">System app info</string>
     <string name="empty">Empty</string>
 
 
@@ -156,12 +157,11 @@
     <string name="backup_select_first">Select a backup file first</string>
     <string name="backup_delete_failed">Please choose a file at first and make sure the file exists.</string>
     <string name="backup_rename_title">Rename the backup file</string>
-    <string name="backup_to_ifw_format">Save copy as IFW</string>
     <string name="backup_file_exists">A file with this name already exists.</string>
     <string name="backup_file_name_empty">The file name should not be empty</string>
     <string name="backup_content_empty">The file content should not be empty</string>
     <string name="backup_file_rename_failed">Rename failed.</string>
-    <string name="backup_file_ext_wrong">The file need to end with \".ifw\"</string>
+    <string name="backup_file_ext_wrong">The file name must end with \".json\"</string>
     <string name="open_database_in_sdcard">Open DB file from storage</string>
     <string name="choose_db_from_sdcard">Choose DB file from storage</string>
     <string name="invalid_db_file">Invalid database file</string>
@@ -219,6 +219,8 @@
     <!-- SharedPreferences & Data Screens -->
     <string name="data_files_search_hint">Search files</string>
     <string name="data_badge_wal">WAL</string>
+    <string name="data_storage_ce">CE</string>
+    <string name="data_storage_de">DE</string>
     <string name="spref_search_hint">Search by key or value</string>
     <string name="spref_count">%d items</string>
     <string name="spref_count_filtered">%1$d / %2$d</string>
@@ -287,6 +289,27 @@
     <string name="backup_type_activity">A</string>
     <string name="backup_type_service">S</string>
     <string name="backup_type_receiver">R</string>
+    <string name="backup_type_provider">P</string>
+    <string name="backup_done_count">Done! Saved %1$d components to %2$s</string>
+    <string name="backup_no_disabled_found">No disabled or blocked components found</string>
+    <string name="backup_no_types_selected">Select at least one component type</string>
+    <string name="backup_provider_ifw_unsupported">%s (not supported by IFW)</string>
+    <string name="backup_action_block">Block</string>
+    <string name="backup_action_unblock">Unblock</string>
+    <string name="restore_mode_hint_ifw">Selected components will be merged into existing IFW rules (added or removed)</string>
+    <string name="backup_file_meta_format">%1$s · %2$s · %3$d comp.</string>
+    <string name="restore_mechanism_mismatch">Backup mechanism does not match the active channel</string>
+    <string name="restore_shizuku_unavailable">Shizuku is not running or permission is not granted</string>
+    <string name="restore_summary_ok">Done: applied %1$d, skipped %2$d</string>
+    <string name="restore_summary_with_issues">Applied: %1$d · Skipped: %2$d · Errors: %3$d</string>
+    <string name="restore_report_title">Restore report</string>
+    <string name="restore_reason_app_not_installed">App is not installed</string>
+    <string name="restore_reason_component_not_found">Component not found (app may have updated)</string>
+    <string name="restore_reason_ifw_read_failed">Failed to read IFW rules</string>
+    <string name="restore_reason_ifw_write_failed">Failed to write IFW rules</string>
+    <string name="restore_reason_provider_unsupported">Providers are not supported by IFW</string>
+    <string name="restore_reason_channel_failed">Privileged channel command failed</string>
+    <string name="restore_reason_command_failed">Command failed</string>
 
     <string name="crash_report_title">Crash report detected</string>
     <string name="crash_report_message">The previous session ended with an error. You can send or share this report to help fix the issue.</string>

@@ -56,7 +56,7 @@
         android:layout_height="36dp"
         android:background="@drawable/bg_icon_circle_tint"
         android:clickable="true"
-        android:contentDescription="@string/app_manage_all_info"
+        android:contentDescription="@string/app_manage_system_info"
         android:focusable="true"
         android:padding="8dp"
         android:scaleType="fitCenter"

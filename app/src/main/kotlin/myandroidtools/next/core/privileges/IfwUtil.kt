@@ -245,6 +245,14 @@ object IfwUtil {
         return true
     }
 
+    /**
+     * Сохраняет правила одного пакета [packageName] из [ifwEntry] в `/data/system/ifw`.
+     * Если у пакета не осталось заблокированных компонентов, удаляет системный файл `pkg.$.xml`.
+     */
+    fun savePackageIfwEntry(context: Context, packageName: String, ifwEntry: IfwEntry): Boolean {
+        return saveIfwEntryToSystemFile(context, packageName, ifwEntry, null)
+    }
+
     @JvmStatic
     fun saveIfwEntryToMySystemFile(context: Context, ifwEntry: IfwEntry): Boolean {
         val packageNameSet: MutableSet<String> = HashSet(ifwEntry.serviceMap.keys)

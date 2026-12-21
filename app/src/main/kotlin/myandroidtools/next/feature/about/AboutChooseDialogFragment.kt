@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.os.Bundle
-import android.os.Environment
 import android.text.format.Formatter
 import android.util.Log
 import android.view.LayoutInflater
@@ -28,19 +27,20 @@ import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.preference.PreferenceManager
-import myandroidtools.next.R
-import myandroidtools.next.core.privileges.IfwUtil
-import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import myandroidtools.next.R
+import myandroidtools.next.core.data.ComponentBackupManager
+import myandroidtools.next.core.data.ComponentBackupManager.BackupFileMeta
+import myandroidtools.next.core.data.ComponentBackupManager.Mechanism
+import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
+import myandroidtools.next.core.ui.theme.UiUtils
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
 
 /**
  * Диалог выбора параметров резервного копирования или файла для восстановления.
@@ -139,9 +139,13 @@ class AboutChooseDialogFragment : DialogFragment() {
 
     private fun createBackupDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
+        val isIfw = ComponentBackupManager.activeMechanism(context) == Mechanism.IFW
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
         if (savedInstanceState == null) {
             isOnly3rd = prefs.getBoolean(PREF_BACKUP_ONLY_3RD, false)
+        }
+        if (isIfw && checkedItems.size > 3) {
+            checkedItems[3] = false
         }
 
         val view = layoutInflater.inflate(R.layout.dialog_backup_choose, null)
@@ -164,15 +168,23 @@ class AboutChooseDialogFragment : DialogFragment() {
             val row = layoutInflater.inflate(R.layout.item_backup_type_option, typesContainer, false)
             val checkBox = row.findViewById<CheckBox>(R.id.checkbox)
             val labelView = row.findViewById<TextView>(R.id.label)
-            labelView.text = label
-            checkBox.isChecked = checkedItems.getOrElse(index) { true }
-            row.setOnClickListener {
-                val nextChecked = !checkBox.isChecked
-                checkBox.isChecked = nextChecked
-                if (index < checkedItems.size) {
-                    checkedItems[index] = nextChecked
+            val isProviderInIfw = isIfw && index == 3
+            if (isProviderInIfw) {
+                labelView.text = getString(R.string.backup_provider_ifw_unsupported, label)
+                checkBox.isChecked = false
+                row.isEnabled = false
+                row.alpha = 0.5f
+            } else {
+                labelView.text = label
+                checkBox.isChecked = checkedItems.getOrElse(index) { true }
+                row.setOnClickListener {
+                    val nextChecked = !checkBox.isChecked
+                    checkBox.isChecked = nextChecked
+                    if (index < checkedItems.size) {
+                        checkedItems[index] = nextChecked
+                    }
+                    updateOkButtonState(isIfw)
                 }
-                updateOkButtonState()
             }
             typesContainer.addView(row)
         }
@@ -202,23 +214,35 @@ class AboutChooseDialogFragment : DialogFragment() {
 
         alertDialog.setOnShowListener { d ->
             okButton = (d as AlertDialog).getButton(AlertDialog.BUTTON_POSITIVE)
-            updateOkButtonState()
+            updateOkButtonState(isIfw)
         }
         return alertDialog
     }
 
-    /** Кнопка «ОК» активна, только если отмечен хотя бы один тип компонентов. */
-    private fun updateOkButtonState() {
-        okButton?.isEnabled = checkedItems.any { it }
+    /** Кнопка «ОК» активна, только если отмечен хотя бы один поддерживаемый тип компонентов. */
+    private fun updateOkButtonState(isIfw: Boolean) {
+        val enabled = checkedItems.withIndex().any { (idx, checked) ->
+            checked && !(isIfw && idx == 3)
+        }
+        okButton?.isEnabled = enabled
     }
 
     private fun createRestoreDialog(): Dialog {
         val context = requireContext()
+        val isIfw = ComponentBackupManager.activeMechanism(context) == Mechanism.IFW
         val view = layoutInflater.inflate(R.layout.dialog_restore_view, null)
         val disableBtn = view.findViewById<RadioButton>(R.id.disable)
+        val enableBtn = view.findViewById<RadioButton>(R.id.enable)
+        val modeHint = view.findViewById<TextView>(R.id.mode_hint)
         disableBtn.isChecked = true
-        if (RootUtil.isPmByIfw(context)) {
-            view.findViewById<View>(R.id.mode_section).visibility = View.GONE
+        if (isIfw) {
+            disableBtn.setText(R.string.backup_action_block)
+            enableBtn.setText(R.string.backup_action_unblock)
+            modeHint.setText(R.string.restore_mode_hint_ifw)
+        } else {
+            disableBtn.setText(R.string.disable)
+            enableBtn.setText(R.string.enable)
+            modeHint.setText(R.string.restore_mode_hint)
         }
 
         listView = view.findViewById<ListView>(R.id.listview).apply {
@@ -275,8 +299,10 @@ class AboutChooseDialogFragment : DialogFragment() {
     private fun loadDataForPro() {
         lifecycleScope.launch {
             try {
-                val isPmByIfw = RootUtil.isPmByIfw(requireContext())
-                val files = withContext(Dispatchers.IO) { readBackupFiles(isPmByIfw) }
+                val mechanism = ComponentBackupManager.activeMechanism(requireContext())
+                val files = withContext(Dispatchers.IO) {
+                    ComponentBackupManager.listBackupFiles(mechanism)
+                }
                 if (!isAdded) return@launch
                 progressBar?.visibility = View.GONE
                 listView?.visibility = View.VISIBLE
@@ -302,22 +328,7 @@ class AboutChooseDialogFragment : DialogFragment() {
         }
     }
 
-    private fun readBackupFiles(isPmByIfw: Boolean): List<BackupFileInfo> {
-        val dir = File(Environment.getExternalStorageDirectory(), "MyAndroidTools")
-        val files = dir.listFiles() ?: return emptyList()
-        files.sortByDescending { it.lastModified() }
-        val result = ArrayList<BackupFileInfo>(files.size)
-        for (f in files) {
-            if (!f.isFile) continue
-            val isIfwFile = f.name.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)
-            if (isPmByIfw && !isIfwFile) continue
-            if (!isPmByIfw && isIfwFile) continue
-            result.add(BackupFileInfo(f.name, f.absolutePath, f.lastModified(), f.length()))
-        }
-        return result
-    }
-
-    private fun initListviewForPro(files: List<BackupFileInfo>) {
+    private fun initListviewForPro(files: List<BackupFileMeta>) {
         val currentList = listView ?: return
         val adapter = BackupFileAdapter(requireContext(), files).apply {
             onEditClick = { info -> editBackupFile(info) }
@@ -389,7 +400,7 @@ class AboutChooseDialogFragment : DialogFragment() {
         }
     }
 
-    private fun editBackupFile(info: BackupFileInfo) {
+    private fun editBackupFile(info: BackupFileMeta) {
         val currentDialog = dialog ?: return
         currentDialog.hide()
 
@@ -405,7 +416,7 @@ class AboutChooseDialogFragment : DialogFragment() {
             .commit()
     }
 
-    private fun confirmDeleteBackupFile(info: BackupFileInfo) {
+    private fun confirmDeleteBackupFile(info: BackupFileMeta) {
         if (childFragmentManager.findFragmentByTag(REQUEST_DELETE_BACKUP) != null) return
         val payload = Bundle().apply {
             putString(KEY_DELETE_PATH, info.path)
@@ -461,23 +472,16 @@ class AboutChooseDialogFragment : DialogFragment() {
         }
     }
 
-    private data class BackupFileInfo(
-        val name: String,
-        val path: String,
-        val lastModified: Long,
-        val size: Long
-    )
-
     private class BackupFileAdapter(
         context: Context,
-        files: List<BackupFileInfo>
+        files: List<BackupFileMeta>
     ) : BaseAdapter() {
         private val inflater = LayoutInflater.from(context)
         private val dateFormat = SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.getDefault())
         private val items = ArrayList(files)
 
-        var onEditClick: ((BackupFileInfo) -> Unit)? = null
-        var onDeleteClick: ((BackupFileInfo) -> Unit)? = null
+        var onEditClick: ((BackupFileMeta) -> Unit)? = null
+        var onDeleteClick: ((BackupFileMeta) -> Unit)? = null
 
         /** Позиция выбранного файла — единственный источник истины для выбора. */
         var checkedPosition = -1
@@ -499,7 +503,7 @@ class AboutChooseDialogFragment : DialogFragment() {
 
         override fun getCount(): Int = items.size
 
-        override fun getItem(position: Int): BackupFileInfo = items[position]
+        override fun getItem(position: Int): BackupFileMeta = items[position]
 
         override fun getItemId(position: Int): Long = position.toLong()
 
@@ -518,8 +522,12 @@ class AboutChooseDialogFragment : DialogFragment() {
             val isChecked = position == checkedPosition
             holder.title.text = info.name
             holder.radio.isChecked = isChecked
-            holder.subtitle.text = dateFormat.format(Date(info.lastModified)) + " · " +
-                Formatter.formatShortFileSize(inflater.context, info.size)
+            holder.subtitle.text = inflater.context.getString(
+                R.string.backup_file_meta_format,
+                dateFormat.format(Date(info.lastModified)),
+                Formatter.formatShortFileSize(inflater.context, info.size),
+                info.count
+            )
             holder.editBtn.setOnClickListener { onEditClick?.invoke(info) }
             holder.deleteBtn.setOnClickListener { onDeleteClick?.invoke(info) }
             return row

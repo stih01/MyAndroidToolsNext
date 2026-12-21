@@ -35,7 +35,9 @@ import myandroidtools.next.core.ui.theme.UiUtils
 
 class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
     private var packageName: String? = null
-    private var directoryPath: String? = null
+    private var ceDirectoryPath: String? = null
+    private var deDirectoryPath: String? = null
+    private var toolbarView: Toolbar? = null
     private var mAdapter: FileAdapter? = null
     private var type = 0
     private var loadJob: Job? = null
@@ -44,7 +46,18 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
         super.onCreate(savedInstanceState)
         arguments?.let { data ->
             packageName = data.getString("packageName")
-            directoryPath = data.getString("directoryPath")
+            ceDirectoryPath = data.getString("ceDirectoryPath")
+            deDirectoryPath = data.getString("deDirectoryPath")
+            if (ceDirectoryPath.isNullOrEmpty() && deDirectoryPath.isNullOrEmpty()) {
+                val legacyDir = data.getString("directoryPath")
+                if (!legacyDir.isNullOrEmpty()) {
+                    if (legacyDir.startsWith("/data/user_de/")) {
+                        deDirectoryPath = legacyDir
+                    } else {
+                        ceDirectoryPath = legacyDir
+                    }
+                }
+            }
             type = data.getInt("type")
         }
     }
@@ -57,7 +70,8 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
         arguments?.let { data ->
             initActionbar(1, data.getString("title"))
             setToolbarLogo(packageName)
-            view.findViewById<Toolbar?>(R.id.toolbar)?.subtitle = directoryPath
+            toolbarView = view.findViewById(R.id.toolbar)
+            updateSubtitle(null)
         }
         setSearchHint(getString(R.string.data_files_search_hint))
         startLoadFiles()
@@ -66,8 +80,27 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
     override fun onDestroyView() {
         loadJob?.cancel()
         loadJob = null
+        toolbarView = null
         mAdapter = null
         super.onDestroyView()
+    }
+
+    private fun updateSubtitle(sections: List<StorageSection>?) {
+        val tb = toolbarView ?: return
+        tb.subtitle = when {
+            sections == null -> {
+                val hasCe = !ceDirectoryPath.isNullOrEmpty()
+                val hasDe = !deDirectoryPath.isNullOrEmpty()
+                if (hasCe && hasDe) packageName else (ceDirectoryPath ?: deDirectoryPath ?: packageName)
+            }
+            sections.size == 1 -> sections[0].dir
+            sections.size >= 2 -> packageName
+            else -> {
+                val hasCe = !ceDirectoryPath.isNullOrEmpty()
+                val hasDe = !deDirectoryPath.isNullOrEmpty()
+                if (hasCe && hasDe) packageName else (ceDirectoryPath ?: deDirectoryPath ?: packageName)
+            }
+        }
     }
 
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
@@ -87,10 +120,15 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
     }
 
     private fun startLoadFiles() {
-        val dir = directoryPath
-        if (dir.isNullOrEmpty()) {
+        val dirsToScan = ArrayList<Pair<Boolean, String>>(2).apply {
+            val ce = ceDirectoryPath
+            val de = deDirectoryPath
+            if (!ce.isNullOrEmpty()) add(false to ce)
+            if (!de.isNullOrEmpty()) add(true to de)
+        }
+        if (dirsToScan.isEmpty()) {
             setEmptyText(getString(R.string.no_files_found))
-            mAdapter?.setList(emptyList())
+            mAdapter?.setSections(emptyList())
             setListShown(shown = true, animate = false)
             return
         }
@@ -101,52 +139,64 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
                 val result = withContext(Dispatchers.IO) {
                     if (!RootUtil.isRootGrantedOrInit()) return@withContext null
 
-                    val cmd = RootUtil.wrapRootFsCommand(
-                        "find ${RootUtil.quoteSh(dir)} -maxdepth 1 -not -type d 2>/dev/null"
-                    )
-                    val fileList = RootUtil.runRootCommandForResult(cmd) ?: return@withContext null
+                    var anyCommandSucceeded = false
+                    val sections = ArrayList<StorageSection>(dirsToScan.size)
 
-                    val entries = ArrayList<FileEntry>()
-                    val walFiles = HashSet<String>()
-
-                    for (fullPath in fileList) {
-                        if (fullPath.isNullOrBlank()) continue
-                        val fileName = fullPath.substring(fullPath.lastIndexOf("/") + 1)
-                        if (type == 1) { // Databases
-                            if (fileName.endsWith("-journal") || fileName.endsWith("-shm")) continue
-                            if (fileName.endsWith("-wal")) {
-                                walFiles.add(fullPath)
-                                continue
-                            }
-                        }
-                        entries.add(
-                            FileEntry(
-                                fileDir = dir,
-                                name = fileName
-                            )
+                    for ((isDe, dir) in dirsToScan) {
+                        val cmd = RootUtil.wrapRootFsCommand(
+                            "find ${RootUtil.quoteSh(dir)} -maxdepth 1 -not -type d 2>/dev/null"
                         )
-                    }
-                    if (type == 1) {
-                        for (entry in entries) {
-                            if (walFiles.contains("${entry.fileDir}/${entry.name}-wal")) {
-                                entry.hasWal = true
+                        val fileList = RootUtil.runRootCommandForResult(cmd) ?: continue
+                        anyCommandSucceeded = true
+
+                        val entries = ArrayList<FileEntry>()
+                        val walFiles = HashSet<String>()
+
+                        for (fullPath in fileList) {
+                            if (fullPath.isNullOrBlank()) continue
+                            val fileName = fullPath.substring(fullPath.lastIndexOf("/") + 1)
+                            if (type == 1) { // Databases
+                                if (fileName.endsWith("-journal") || fileName.endsWith("-shm")) continue
+                                if (fileName.endsWith("-wal")) {
+                                    walFiles.add(fullPath)
+                                    continue
+                                }
+                            }
+                            entries.add(
+                                FileEntry(
+                                    fileDir = dir,
+                                    name = fileName
+                                )
+                            )
+                        }
+                        if (type == 1) {
+                            for (entry in entries) {
+                                if (walFiles.contains("${entry.fileDir}/${entry.name}-wal")) {
+                                    entry.hasWal = true
+                                }
                             }
                         }
+                        if (entries.isNotEmpty()) {
+                            entries.sortWith { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
+                            sections.add(StorageSection(isDe = isDe, dir = dir, files = entries))
+                        }
                     }
-                    entries.sortWith { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
-                    entries
+
+                    if (!anyCommandSucceeded) return@withContext null
+                    sections
                 }
                 setListShown(true, isResumed)
                 if (result == null) {
                     setEmptyText(getString(R.string.failed_to_gain_root))
-                    mAdapter?.setList(emptyList())
+                    mAdapter?.setSections(emptyList())
                 } else {
+                    updateSubtitle(result)
                     if (result.isEmpty()) {
                         setEmptyText(getString(R.string.no_files_found))
                     } else {
                         setEmptyText(getString(R.string.empty))
                     }
-                    mAdapter?.setList(result)
+                    mAdapter?.setSections(result)
                     val currentQuery = searchView?.query
                     if (!TextUtils.isEmpty(currentQuery)) {
                         mAdapter?.filter?.filter(currentQuery)
@@ -157,11 +207,17 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
             } catch (e: Exception) {
                 Log.e(TAG, "Load files failed", e)
                 setEmptyText(getString(R.string.failed_to_gain_root))
-                mAdapter?.setList(emptyList())
+                mAdapter?.setSections(emptyList())
                 setListShown(shown = true, animate = true)
             }
         }
     }
+
+    private class StorageSection(
+        val isDe: Boolean,
+        val dir: String,
+        val files: List<FileEntry>
+    )
 
     private class FileEntry(
         val fileDir: String,
@@ -169,43 +225,67 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
         var hasWal: Boolean = false
     )
 
+    private sealed class ListRow {
+        class Header(val isDe: Boolean, val dir: String) : ListRow()
+        class FileItem(val entry: FileEntry) : ListRow()
+    }
+
     private class FileAdapter(
         private val context: Context,
         private val fragment: DataFileListFragment
-    ) : RecyclerView.Adapter<VHolder>(), Filterable {
+    ) : RecyclerView.Adapter<RecyclerView.ViewHolder>(), Filterable {
         private val mLock = Any()
-        private var list: MutableList<FileEntry> = ArrayList()
-        private var originalData: MutableList<FileEntry>? = null
+        private var allSections: List<StorageSection> = emptyList()
+        private var showHeaders: Boolean = false
+        private var rows: MutableList<ListRow> = ArrayList()
         private var mFilter: FileFilter? = null
 
-        fun setList(newList: List<FileEntry>?) {
-            list = ArrayList()
-            if (newList != null) list.addAll(newList)
+        fun setSections(newSections: List<StorageSection>) {
             synchronized(mLock) {
-                originalData = null
+                allSections = newSections
+                showHeaders = newSections.size >= 2
             }
+            rows = buildRows(newSections, showHeaders, null)
             notifyDataSetChanged()
         }
 
-        fun getItem(pos: Int): FileEntry = list[pos]
+        fun getRow(pos: Int): ListRow = rows[pos]
 
-        override fun getItemCount(): Int = list.size
+        override fun getItemCount(): Int = rows.size
 
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
-            return fragment.VHolder(
-                LayoutInflater.from(context).inflate(R.layout.item_data_in_app_list, parent, false)
-            )
+        override fun getItemViewType(position: Int): Int = when (rows[position]) {
+            is ListRow.Header -> VIEW_TYPE_HEADER
+            is ListRow.FileItem -> VIEW_TYPE_FILE
         }
 
-        override fun onBindViewHolder(holder: VHolder, position: Int) {
-            val item = list[position]
-            holder.textView.text = item.name
-            holder.descView.visibility = View.GONE
-            if (fragment.type == 1 && item.hasWal) {
-                holder.badgeView.visibility = View.VISIBLE
-                holder.badgeView.setText(R.string.data_badge_wal)
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val inflater = LayoutInflater.from(context)
+            return if (viewType == VIEW_TYPE_HEADER) {
+                HeaderHolder(inflater.inflate(R.layout.item_data_storage_header, parent, false))
             } else {
-                holder.badgeView.visibility = View.GONE
+                fragment.FileHolder(inflater.inflate(R.layout.item_data_in_app_list, parent, false))
+            }
+        }
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            when (val row = rows[position]) {
+                is ListRow.Header -> {
+                    val h = holder as HeaderHolder
+                    h.title.setText(if (row.isDe) R.string.data_storage_de else R.string.data_storage_ce)
+                    h.path.text = row.dir
+                }
+                is ListRow.FileItem -> {
+                    val h = holder as FileHolder
+                    val item = row.entry
+                    h.textView.text = item.name
+                    h.descView.visibility = View.GONE
+                    if (fragment.type == 1 && item.hasWal) {
+                        h.badgeView.visibility = View.VISIBLE
+                        h.badgeView.setText(R.string.data_badge_wal)
+                    } else {
+                        h.badgeView.visibility = View.GONE
+                    }
+                }
             }
         }
 
@@ -214,31 +294,56 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
             return mFilter!!
         }
 
+        private fun buildRows(
+            sections: List<StorageSection>,
+            withHeaders: Boolean,
+            constraint: CharSequence?
+        ): MutableList<ListRow> {
+            val result = ArrayList<ListRow>()
+            for (section in sections) {
+                val matched = ListQueryFilter.filter(section.files, constraint) { entry, query ->
+                    entry.name.lowercase(Locale.getDefault()).contains(query)
+                }
+                if (matched.isEmpty()) continue
+                if (withHeaders) {
+                    result.add(ListRow.Header(isDe = section.isDe, dir = section.dir))
+                }
+                for (entry in matched) {
+                    result.add(ListRow.FileItem(entry))
+                }
+            }
+            return result
+        }
+
         private inner class FileFilter : Filter() {
             @Suppress("UNCHECKED_CAST")
             override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                list = (results.values as? MutableList<FileEntry>) ?: ArrayList()
+                rows = (results.values as? MutableList<ListRow>) ?: ArrayList()
                 notifyDataSetChanged()
             }
 
             override fun performFiltering(constraint: CharSequence?): FilterResults {
-                val snapshot: List<FileEntry>
+                val sectionsSnapshot: List<StorageSection>
+                val headersSnapshot: Boolean
                 synchronized(mLock) {
-                    if (originalData == null) originalData = ArrayList(list)
-                    snapshot = ArrayList(originalData!!)
+                    sectionsSnapshot = allSections
+                    headersSnapshot = showHeaders
                 }
-                val filtered = ListQueryFilter.filter(snapshot, constraint) { entry, query ->
-                    entry.name.lowercase(Locale.getDefault()).contains(query)
-                }
+                val filteredRows = buildRows(sectionsSnapshot, headersSnapshot, constraint)
                 return FilterResults().apply {
-                    values = filtered.toMutableList()
-                    count = filtered.size
+                    values = filteredRows
+                    count = filteredRows.size
                 }
             }
         }
     }
 
-    private inner class VHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+    private class HeaderHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        val title: TextView = itemView.findViewById(R.id.header_title)
+        val path: TextView = itemView.findViewById(R.id.header_path)
+    }
+
+    private inner class FileHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         val textView: TextView = itemView.findViewById(R.id.name)
         val descView: TextView = itemView.findViewById(R.id.desc)
         val badgeView: TextView = itemView.findViewById(R.id.badge)
@@ -267,7 +372,8 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
                 }
                 val pos = bindingAdapterPosition
                 if (pos == RecyclerView.NO_POSITION) return@setOnClickListener
-                val file = mAdapter?.getItem(pos) ?: return@setOnClickListener
+                val row = mAdapter?.getRow(pos) as? ListRow.FileItem ?: return@setOnClickListener
+                val file = row.entry
                 val args = Bundle().apply {
                     putString("packageName", packageName)
                     putString("name", file.name)
@@ -291,6 +397,8 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
 
     companion object {
         private const val TAG = "DataFileListFragment"
+        private const val VIEW_TYPE_HEADER = 0
+        private const val VIEW_TYPE_FILE = 1
 
         fun newInstance(args: Bundle?): DataFileListFragment {
             return DataFileListFragment().apply {

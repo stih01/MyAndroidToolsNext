@@ -27,6 +27,7 @@ import androidx.core.view.MenuProvider
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
+import myandroidtools.next.feature.apps.AppInfoForManageFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -230,14 +231,10 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
         val args = Bundle()
         args.putString("packageName", entry.packageName)
         args.putString("title", entry.label)
+        args.putInt(AppInfoForManageFragment.ARG_INITIAL_TAB, type)
         clicked_pos = position
 
-        val fragment: Fragment = when (type) {
-            0 -> ServiceRecyclerListFragment.newInstance(args)
-            1 -> ReceiverRecyclerListFragment.newInstance(args)
-            2 -> ActivityRecyclerListFragment.newInstance(args)
-            else -> ProviderRecyclerListFragment.newInstance(args)
-        }
+        val fragment = AppInfoForManageFragment.newInstance(args)
 
         if (activity != null) {
             requireActivity().supportFragmentManager.beginTransaction()

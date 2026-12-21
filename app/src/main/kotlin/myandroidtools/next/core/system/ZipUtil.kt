@@ -13,35 +13,21 @@ object ZipUtil {
     @JvmStatic
     @Throws(Exception::class)
     fun zip(sourceFiles: Array<File>, zipFileName: String) {
-        if (sourceFiles.isEmpty()) {
-            val file = File(zipFileName)
-            if (file.exists()) {
-                file.delete()
+        require(sourceFiles.isNotEmpty()) { "No files to archive" }
+        val buffer = ByteArray(8192)
+        ZipOutputStream(BufferedOutputStream(FileOutputStream(zipFileName))).use { out ->
+            for (sourceFile in sourceFiles) {
+                BufferedInputStream(FileInputStream(sourceFile), buffer.size).use { origin ->
+                    val entry = ZipEntry(sourceFile.name)
+                    out.putNextEntry(entry)
+                    var count: Int
+                    while (origin.read(buffer).also { count = it } != -1) {
+                        out.write(buffer, 0, count)
+                    }
+                    out.closeEntry()
+                }
             }
-            file.createNewFile()
-            return
         }
-        var origin: BufferedInputStream?
-        val dest = FileOutputStream(zipFileName)
-        val out = ZipOutputStream(BufferedOutputStream(dest))
-        val buffer = 1024
-        val data = ByteArray(buffer)
-
-        for (sourceFile in sourceFiles) {
-            val fi = FileInputStream(sourceFile)
-            origin = BufferedInputStream(fi, buffer)
-
-            val path = sourceFile.absolutePath
-            val entry = ZipEntry(path.substring(path.lastIndexOf("/") + 1))
-            out.putNextEntry(entry)
-            var count: Int
-            while ((origin.read(data, 0, buffer).also { count = it }) != -1) {
-                out.write(data, 0, count)
-            }
-            origin.close()
-        }
-
-        out.close()
     }
 
 

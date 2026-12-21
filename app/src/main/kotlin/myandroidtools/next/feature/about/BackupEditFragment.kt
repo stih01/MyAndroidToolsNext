@@ -4,9 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.res.AssetManager
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.Log
@@ -24,43 +22,36 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
-import myandroidtools.next.MainActivity
-import myandroidtools.next.MainActivity.OnBackListener
-import myandroidtools.next.R
-import myandroidtools.next.core.system.ApkIconLoader
-import myandroidtools.next.core.privileges.IfwUtil
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.system.ZipUtil
-import myandroidtools.next.core.model.BackupEntry
-import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
-import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
-import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.xmlpull.v1.XmlPullParser
-import java.io.BufferedReader
+import myandroidtools.next.MainActivity
+import myandroidtools.next.MainActivity.OnBackListener
+import myandroidtools.next.R
+import myandroidtools.next.core.data.ComponentBackupManager
+import myandroidtools.next.core.data.ComponentBackupManager.BackupComponent
+import myandroidtools.next.core.data.ComponentBackupManager.BackupDocument
+import myandroidtools.next.core.data.ComponentBackupManager.ComponentKind
+import myandroidtools.next.core.data.ComponentBackupManager.Mechanism
+import myandroidtools.next.core.system.ApkIconLoader
+import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
+import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
+import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
+import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import java.io.File
-import java.io.FileReader
-import java.io.FileWriter
-import java.io.IOException
 import java.util.Locale
-import java.util.UUID
-import myandroidtools.next.core.data.DataFileHelper
-import myandroidtools.next.feature.components.ComponentInspector
 
 class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
     private var mAdapter: BackupAdapter? = null
     private var path: String? = null
+    private var loadedDocument: BackupDocument? = null
     private var toggleMenuItem: MenuItem? = null
     private var formatBadge: TextView? = null
     private var pathText: TextView? = null
     private var countText: TextView? = null
     private val mIconLoader = ApkIconLoader.instance
 
-    private var isIfwFile = false
-    private var isNewFormat = false
     private var hasSavedContent = false
     private var hasDeletedOrRenamed = false
     private var resultDispatched = false
@@ -90,13 +81,11 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
             val newFullPath = bundle.getString(RenameDialogFragment.RESULT_FULL_PATH)
             if (!newFullPath.isNullOrEmpty()) {
                 path = newFullPath
-                isIfwFile = newFullPath.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)
                 updateStatusHeader()
             } else if (!newName.isNullOrEmpty() && !path.isNullOrEmpty()) {
                 val parent = File(path!!).parentFile
                 if (parent != null) {
                     path = File(parent, newName).absolutePath
-                    isIfwFile = path!!.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)
                     updateStatusHeader()
                 }
             }
@@ -173,7 +162,6 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
         }
         countText = view.findViewById(R.id.count_text)
 
-        isIfwFile = currentPath.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)
         val adapter = BackupAdapter(requireContext(), mIconLoader) { visibleCount, totalCount, isFiltered ->
             updateCountText(visibleCount, totalCount, isFiltered)
         }
@@ -199,11 +187,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
         super.onCreateMenu(menu, inflater)
         setSearchHint(getString(R.string.backup_search_hint))
         inflater.inflate(R.menu.backup_edit, menu)
-
         toggleMenuItem = menu.findItem(R.id.toggle_name)
-        if (!isIfwFile) {
-            menu.findItem(R.id.save_as_ifw)?.isVisible = true
-        }
         ToolbarStyleHelper.tintMenu(menu, requireContext())
     }
 
@@ -223,12 +207,8 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                 return true
             }
             R.id.rename -> {
-                val renameDialog = RenameDialogFragment.newInstance(isIfwFile, path)
-                renameDialog.show(parentFragmentManager, "rename")
-                return true
-            }
-            R.id.save_as_ifw -> {
-                saveAsIfw()
+                RenameDialogFragment.newInstance(path)
+                    .show(parentFragmentManager, "rename")
                 return true
             }
         }
@@ -255,7 +235,22 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
 
     private fun updateStatusHeader() {
         val currentPath = path.orEmpty()
-        formatBadge?.setText(if (isIfwFile) R.string.backup_format_ifw else R.string.backup_format_pm)
+        val mechanism = loadedDocument?.mechanism
+        formatBadge?.let { badge ->
+            when (mechanism) {
+                Mechanism.IFW -> {
+                    badge.setText(R.string.backup_format_ifw)
+                    badge.visibility = View.VISIBLE
+                }
+                Mechanism.PM -> {
+                    badge.setText(R.string.backup_format_pm)
+                    badge.visibility = View.VISIBLE
+                }
+                null -> {
+                    badge.visibility = View.GONE
+                }
+            }
+        }
         pathText?.text = currentPath
     }
 
@@ -271,185 +266,32 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
     }
 
     private fun loadData() {
-        if (isIfwFile) {
-            loadDataIfw()
-        } else {
-            loadDataNotIfw()
-        }
-    }
-
-    private fun saveAsIfw() {
-        val snapshot = mAdapter?.getAllItemsSnapshot() ?: emptyList()
-        if (snapshot.isEmpty()) {
-            Toast.makeText(requireContext(), R.string.backup_content_empty, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val currentPath = path ?: return
-        val appContext = requireContext().applicationContext
-
-        viewLifecycleOwner.lifecycleScope.launch {
-            val fm = parentFragmentManager
-            CustomProgressDialogFragment.showProgressDialog("saveToIfw", fm)
-            try {
-                val newPath = withContext(Dispatchers.IO) {
-                    if (!isNewFormat) {
-                        fillComponentTypesFromManifests(appContext, snapshot)
-                    }
-                    val destPath = currentPath + IfwUtil.BACKUP_LOCAL_FILE_EXT
-                    saveToIfwFormat(destPath, snapshot)
-                    destPath
-                }
-                if (!isAdded) return@launch
-                Toast.makeText(
-                    requireContext(),
-                    getString(R.string.format_save_path, newPath),
-                    Toast.LENGTH_SHORT
-                ).show()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "saveAsIfw error", e)
-                if (isAdded) {
-                    Toast.makeText(requireContext(), R.string.operation_failed, Toast.LENGTH_SHORT).show()
-                }
-            } finally {
-                CustomProgressDialogFragment.hideProgressDialog("saveToIfw", fm)
-            }
-        }
-    }
-
-    private fun fillComponentTypesFromManifests(context: Context, entries: List<BackupEntry>) {
-        val pm = context.packageManager
-        val pkg2Coms = LinkedHashMap<String, MutableList<BackupEntry>>()
-        val systemCache = HashMap<String, Boolean>()
-
-        for (entry in entries) {
-            val pkg = entry.packageName ?: continue
-            val isSys = systemCache.getOrPut(pkg) {
-                try {
-                    (pm.getApplicationInfo(pkg, 0).flags and ApplicationInfo.FLAG_SYSTEM) > 0
-                } catch (_: Exception) {
-                    return@getOrPut false
-                }
-            }
-            entry.isSystem = isSys
-            pkg2Coms.getOrPut(pkg) { ArrayList() }.add(entry)
-        }
-
-        val addAssetPath = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-        val name2Com = HashMap<String?, BackupEntry>()
-        for ((packageName, coms) in pkg2Coms) {
-            name2Com.clear()
-            for (entry in coms) {
-                val cls = entry.className
-                if (cls != null && cls.startsWith(".")) {
-                    entry.className = packageName + cls
-                }
-                name2Com[entry.className] = entry
-            }
-            try {
-                val targetContext = context.createPackageContext(packageName, 0)
-                val assetManager = targetContext.assets
-                val sourceDir = pm.getApplicationInfo(packageName, 0).sourceDir
-                val cookie = addAssetPath.invoke(assetManager, sourceDir) as Int
-                val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
-                try {
-                    val resources = targetContext.resources
-                    val innerDepth = parser.depth
-                    var type: Int
-                    while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT &&
-                        (type != XmlPullParser.END_TAG || parser.depth > innerDepth)
-                    ) {
-                        if (type == XmlPullParser.END_TAG || type == XmlPullParser.TEXT) continue
-                        val typeName = parser.name
-                        if ("receiver" == typeName || "service" == typeName ||
-                            "activity" == typeName || "activity-alias" == typeName
-                        ) {
-                            val className = ComponentInspector.getAttributeValueByName(parser, resources, "name")
-                            val entry = name2Com[className] ?: continue
-                            when (typeName[0]) {
-                                'a' -> entry.cType = IfwUtil.COMPONENT_FLAG_ACTIVITY
-                                'r' -> entry.cType = IfwUtil.COMPONENT_FLAG_RECEIVER
-                                's' -> entry.cType = IfwUtil.COMPONENT_FLAG_SERVICE
-                            }
-                        }
-                    }
-                } finally {
-                    parser.close()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "parseComType error for $packageName", e)
-            }
-        }
-    }
-
-    /** Загрузка текстового файла бэкапа (не-IFW). */
-    private fun loadDataNotIfw() {
         val currentPath = path ?: return
         val appContext = requireContext().applicationContext
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 setListShown(shown = false, animate = true)
                 val loaded = withContext(Dispatchers.IO) {
-                    val entries = ArrayList<BackupEntry>()
+                    val doc = ComponentBackupManager.readDocument(File(currentPath))
                     val pm = appContext.packageManager
                     val labelCache = HashMap<String, String>()
-                    var detectedNewFormat = false
-
-                    BufferedReader(FileReader(currentPath)).use { reader ->
-                        var line: String?
-                        while (reader.readLine().also { line = it } != null) {
-                            val trimmed = line?.trim().orEmpty()
-                            if (trimmed.isEmpty()) continue
-                            val parts = trimmed.split("\\s+".toRegex())
-                            val componentPart = parts.firstOrNull().orEmpty()
-                            val slashIdx = componentPart.indexOf('/')
-                            if (slashIdx <= 0 || slashIdx >= componentPart.length - 1) {
-                                continue
-                            }
-
-                            val entry = BackupEntry()
-                            if (parts.size > 1) {
-                                val types = parts[1].trim()
-                                if (types.length > 1) {
-                                    detectedNewFormat = true
-                                    entry.isSystem = types[0] == 's'
-                                    when (types[1]) {
-                                        'a' -> entry.cType = IfwUtil.COMPONENT_FLAG_ACTIVITY
-                                        'r' -> entry.cType = IfwUtil.COMPONENT_FLAG_RECEIVER
-                                        's' -> entry.cType = IfwUtil.COMPONENT_FLAG_SERVICE
-                                    }
-                                }
-                            }
-
-                            val pkgName = componentPart.substring(0, slashIdx)
-                            var clsName = componentPart.substring(slashIdx + 1)
-                            if (clsName.startsWith(".")) {
-                                clsName = pkgName + clsName
-                            }
-                            entry.packageName = pkgName
-                            entry.className = clsName
-
-                            val appLabel = labelCache[pkgName] ?: try {
-                                val aInfo = pm.getApplicationInfo(pkgName, 0)
-                                val loadedLabel = aInfo.loadLabel(pm).toString()
-                                val resolved = if (TextUtils.isEmpty(loadedLabel)) pkgName else loadedLabel
-                                labelCache[pkgName] = resolved
-                                resolved
+                    val items = doc.components.map { comp ->
+                        val appLabel = labelCache.getOrPut(comp.packageName) {
+                            try {
+                                val aInfo = pm.getApplicationInfo(comp.packageName, 0)
+                                val label = aInfo.loadLabel(pm).toString()
+                                if (TextUtils.isEmpty(label)) comp.packageName else label
                             } catch (_: PackageManager.NameNotFoundException) {
-                                null
-                            }
-
-                            if (appLabel != null) {
-                                entry.appName = appLabel
-                                entries.add(entry)
+                                comp.packageName
                             }
                         }
+                        EditableItem(appName = appLabel, component = comp)
                     }
-                    Pair(detectedNewFormat, entries)
+                    Pair(doc, items)
                 }
                 if (!isAdded) return@launch
-                isNewFormat = loaded.first
+                loadedDocument = loaded.first
+                updateStatusHeader()
                 setListShown(shown = true, animate = true)
                 mAdapter?.setData(loaded.second)
                 if (loaded.second.isEmpty()) {
@@ -458,108 +300,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "loadDataNotIfw error", e)
-                if (isAdded) {
-                    setListShown(shown = true, animate = false)
-                    setEmptyText(getString(R.string.failed_to_load_backup_file))
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.failed_to_load_backup_file,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            }
-        }
-    }
-
-    private fun loadDataIfw() {
-        val currentPath = path ?: return
-        val appContext = requireContext().applicationContext
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                setListShown(shown = false, animate = true)
-                val result = withContext(Dispatchers.IO) {
-                    fun collectComponents(
-                        out: MutableList<BackupEntry>,
-                        componentMap: MutableMap<*, MutableSet<String?>>?,
-                        appName: String,
-                        pkgName: String,
-                        cType: Int
-                    ) {
-                        val componentSet = componentMap?.get(pkgName) ?: return
-                        for (comp in componentSet) {
-                            if (comp.isNullOrEmpty()) continue
-                            out.add(BackupEntry().apply {
-                                this.appName = appName
-                                this.className = comp
-                                this.packageName = pkgName
-                                this.cType = cType
-                            })
-                        }
-                    }
-
-                    val cacheBase = appContext.externalCacheDir ?: appContext.cacheDir
-                    val dir = File(cacheBase, UUID.randomUUID().toString())
-                    if (!dir.exists() && !dir.mkdirs()) {
-                        throw IOException("Failed to create temp dir: ${dir.absolutePath}")
-                    }
-                    try {
-                        ZipUtil.unzip(currentPath, dir)
-                        val files = dir.listFiles { _, name ->
-                            name.endsWith(IfwUtil.BACKUP_SYSTEM_FILE_EXT_OF_MINE)
-                        } ?: emptyArray()
-
-                        val entries = ArrayList<BackupEntry>()
-                        val pm = appContext.packageManager
-                        for (f in files) {
-                            val pkgName = f.name.substring(
-                                0,
-                                f.name.length - IfwUtil.BACKUP_SYSTEM_FILE_EXT_OF_MINE.length
-                            )
-                            val aInfo = try {
-                                pm.getApplicationInfo(pkgName, 0)
-                            } catch (_: PackageManager.NameNotFoundException) {
-                                continue
-                            }
-                            val appLabel = aInfo.loadLabel(pm).toString().ifEmpty { pkgName }
-                            val ifwEntry = IfwUtil.parseIfwFile(IfwUtil.COMPONENT_FLAG_ALL, pkgName, f)
-                            collectComponents(
-                                entries,
-                                ifwEntry.serviceMap,
-                                appLabel,
-                                pkgName,
-                                IfwUtil.COMPONENT_FLAG_SERVICE
-                            )
-                            collectComponents(
-                                entries,
-                                ifwEntry.receiverMap,
-                                appLabel,
-                                pkgName,
-                                IfwUtil.COMPONENT_FLAG_RECEIVER
-                            )
-                            collectComponents(
-                                entries,
-                                ifwEntry.activityMap,
-                                appLabel,
-                                pkgName,
-                                IfwUtil.COMPONENT_FLAG_ACTIVITY
-                            )
-                        }
-                        entries
-                    } finally {
-                        DataFileHelper.deleteFile(dir)
-                    }
-                }
-                if (!isAdded) return@launch
-                setListShown(shown = true, animate = true)
-                mAdapter?.setData(result)
-                if (result.isEmpty()) {
-                    handleEmptyBackupFile()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "loadDataIfw error", e)
+                Log.e(TAG, "loadData error", e)
                 if (isAdded) {
                     setListShown(shown = true, animate = false)
                     setEmptyText(getString(R.string.failed_to_load_backup_file))
@@ -575,23 +316,22 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
 
     private fun save() {
         val currentPath = path ?: return
+        val doc = loadedDocument ?: return
         val snapshot = mAdapter?.getAllItemsSnapshot() ?: emptyList()
         if (snapshot.isEmpty()) {
             handleEmptyBackupFile()
             return
         }
 
+        val updatedDoc = doc.copy(components = snapshot.map { it.component })
         viewLifecycleOwner.lifecycleScope.launch {
             val fm = parentFragmentManager
             CustomProgressDialogFragment.showProgressDialog("save", fm)
             try {
                 withContext(Dispatchers.IO) {
-                    if (isIfwFile) {
-                        saveToIfwFormat(currentPath, snapshot)
-                    } else {
-                        saveNoIfw(currentPath, snapshot)
-                    }
+                    ComponentBackupManager.writeDocumentAtomic(File(currentPath), updatedDoc)
                 }
+                loadedDocument = updatedDoc
                 hasSavedContent = true
                 if (isAdded) {
                     Toast.makeText(
@@ -613,57 +353,6 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
         }
     }
 
-    @Throws(Exception::class)
-    private fun saveToIfwFormat(destIfwPath: String, entries: List<BackupEntry>) {
-        val appContext = requireContext().applicationContext
-        val cacheBase = appContext.externalCacheDir ?: appContext.cacheDir
-        val dir = File(cacheBase, UUID.randomUUID().toString())
-        if (!dir.exists() && !dir.mkdirs()) {
-            throw IOException("Failed to create temp dir: ${dir.absolutePath}")
-        }
-        try {
-            val grouped = entries
-                .filter { !it.packageName.isNullOrEmpty() }
-                .groupBy { it.packageName!! }
-            for ((pkgName, pkgEntries) in grouped) {
-                IfwUtil.saveComponentIfwToLocal(
-                    pkgName,
-                    pkgEntries.toMutableList(),
-                    dir.absolutePath
-                )
-            }
-            val files = dir.listFiles() ?: emptyArray()
-            ZipUtil.zip(files, destIfwPath)
-        } finally {
-            DataFileHelper.deleteFile(dir)
-        }
-    }
-
-    @Throws(IOException::class)
-    private fun saveNoIfw(destPath: String, entries: List<BackupEntry>) {
-        val sb = StringBuilder()
-        for (entry in entries) {
-            val pkg = entry.packageName ?: continue
-            val cls = entry.className ?: continue
-            sb.append(pkg).append('/').append(cls)
-            val typeChar = when (entry.cType) {
-                IfwUtil.COMPONENT_FLAG_ACTIVITY -> 'a'
-                IfwUtil.COMPONENT_FLAG_RECEIVER -> 'r'
-                IfwUtil.COMPONENT_FLAG_SERVICE -> 's'
-                else -> null
-            }
-            if (typeChar != null) {
-                sb.append(' ')
-                    .append(if (entry.isSystem) 's' else '3')
-                    .append(typeChar)
-            }
-            sb.append('\n')
-        }
-        FileWriter(destPath).use { writer ->
-            writer.write(sb.toString())
-        }
-    }
-
     private fun handleEmptyBackupFile() {
         if (!isAdded || childFragmentManager.findFragmentByTag(REQUEST_DELETE_EMPTY) != null) return
         EnsureDialogFragment.newInstance(
@@ -675,17 +364,22 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
         ).show(childFragmentManager, REQUEST_DELETE_EMPTY)
     }
 
+    private data class EditableItem(
+        val appName: String,
+        val component: BackupComponent
+    )
+
     private class BackupAdapter(
         private val context: Context,
         private val iconLoader: ApkIconLoader,
         private val onCountChanged: (visibleCount: Int, totalCount: Int, isFiltered: Boolean) -> Unit
     ) : RecyclerView.Adapter<BackupViewHolder>(), Filterable {
-        private val allItems = ArrayList<BackupEntry>()
-        private val visibleItems = ArrayList<BackupEntry>()
+        private val allItems = ArrayList<EditableItem>()
+        private val visibleItems = ArrayList<EditableItem>()
         private var currentQuery = ""
         private var isFullName = false
 
-        fun setData(list: List<BackupEntry>) {
+        fun setData(list: List<EditableItem>) {
             synchronized(allItems) {
                 allItems.clear()
                 allItems.addAll(list)
@@ -693,7 +387,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
             applyFilter(currentQuery)
         }
 
-        fun getAllItemsSnapshot(): List<BackupEntry> = synchronized(allItems) {
+        fun getAllItemsSnapshot(): List<EditableItem> = synchronized(allItems) {
             ArrayList(allItems)
         }
 
@@ -701,6 +395,12 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
             isFullName = !isFullName
             notifyDataSetChanged()
             return isFullName
+        }
+
+        private fun matches(item: EditableItem, lowerQuery: String): Boolean {
+            return item.appName.lowercase(Locale.getDefault()).contains(lowerQuery) ||
+                item.component.packageName.lowercase(Locale.getDefault()).contains(lowerQuery) ||
+                item.component.className.lowercase(Locale.getDefault()).contains(lowerQuery)
         }
 
         private fun applyFilter(query: String) {
@@ -712,10 +412,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
             } else {
                 val lower = currentQuery.lowercase(Locale.getDefault())
                 for (entry in snapshot) {
-                    val matchApp = entry.appName?.lowercase(Locale.getDefault())?.contains(lower) == true
-                    val matchPkg = entry.packageName?.lowercase(Locale.getDefault())?.contains(lower) == true
-                    val matchCls = entry.className?.lowercase(Locale.getDefault())?.contains(lower) == true
-                    if (matchApp || matchPkg || matchCls) {
+                    if (matches(entry, lower)) {
                         visibleItems.add(entry)
                     }
                 }
@@ -732,11 +429,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                     snapshot
                 } else {
                     val lower = q.lowercase(Locale.getDefault())
-                    snapshot.filterTo(ArrayList()) { entry ->
-                        entry.appName?.lowercase(Locale.getDefault())?.contains(lower) == true ||
-                            entry.packageName?.lowercase(Locale.getDefault())?.contains(lower) == true ||
-                            entry.className?.lowercase(Locale.getDefault())?.contains(lower) == true
-                    }
+                    snapshot.filterTo(ArrayList()) { matches(it, lower) }
                 }
                 return FilterResults().apply {
                     values = filtered
@@ -748,7 +441,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
             override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
                 currentQuery = constraint?.toString()?.trim().orEmpty()
                 visibleItems.clear()
-                val list = results?.values as? List<BackupEntry>
+                val list = results?.values as? List<EditableItem>
                 if (list != null) {
                     visibleItems.addAll(list)
                 }
@@ -766,28 +459,24 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
 
         override fun onBindViewHolder(holder: BackupViewHolder, position: Int) {
             val entry = visibleItems[position]
-            val cn = entry.className
-            holder.className.text = if (isFullName || cn == null) {
+            val cn = entry.component.className
+            holder.className.text = if (isFullName) {
                 cn
             } else {
                 cn.substring(cn.lastIndexOf('.') + 1)
             }
             holder.appName.text = entry.appName
 
-            val typeText = when (entry.cType) {
-                IfwUtil.COMPONENT_FLAG_ACTIVITY -> context.getString(R.string.backup_type_activity)
-                IfwUtil.COMPONENT_FLAG_SERVICE -> context.getString(R.string.backup_type_service)
-                IfwUtil.COMPONENT_FLAG_RECEIVER -> context.getString(R.string.backup_type_receiver)
-                else -> null
+            val typeText = when (entry.component.type) {
+                ComponentKind.ACTIVITY -> context.getString(R.string.backup_type_activity)
+                ComponentKind.SERVICE -> context.getString(R.string.backup_type_service)
+                ComponentKind.RECEIVER -> context.getString(R.string.backup_type_receiver)
+                ComponentKind.PROVIDER -> context.getString(R.string.backup_type_provider)
             }
-            if (typeText != null) {
-                holder.componentType.text = typeText
-                holder.componentType.visibility = View.VISIBLE
-            } else {
-                holder.componentType.visibility = View.GONE
-            }
+            holder.componentType.text = typeText
+            holder.componentType.visibility = View.VISIBLE
 
-            iconLoader.load(context, entry.packageName, holder.icon)
+            iconLoader.load(context, entry.component.packageName, holder.icon)
 
             holder.close.setOnClickListener {
                 val adapterPos = holder.bindingAdapterPosition

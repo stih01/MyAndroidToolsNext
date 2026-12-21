@@ -8,7 +8,8 @@
     <string name="delete_current_page_warning">Вы действительно хотите удалить все данные на текущей странице?</string>
     <string name="apk_path">Путь к APK</string>
     <string name="app_has_been_uninstalled">Это приложение было удалено.</string>
-    <string name="app_manage_all_info">Вся информация</string>
+    <string name="app_manage_all_info">Компоненты</string>
+    <string name="app_manage_system_info">О приложении в системе</string>
     <string name="apps">Приложения</string>
     <string name="backup">Резервирование</string>
     <string name="backup_category">Резервная копия отключённых компонентов</string>
@@ -114,7 +115,6 @@
     <string name="backup_select_first">Сначала выберите файл резервной копии</string>
     <string name="backup_only_3rd_party">Без системных приложений</string>
     <string name="backup_rename_title">Имя файла резервной копии</string>
-    <string name="backup_to_ifw_format">Сохранить копию в IFW</string>
     <string name="choose_db_from_sdcard">Выбор файла БД</string>
     <string name="create_table_statement">SQL создания таблицы</string>
     <string name="invalid_db_file">Недопустимый файл базы данных</string>
@@ -194,6 +194,8 @@
     <!-- SharedPreferences и экраны данных -->
     <string name="data_files_search_hint">Поиск по файлам</string>
     <string name="data_badge_wal">WAL</string>
+    <string name="data_storage_ce">CE</string>
+    <string name="data_storage_de">DE</string>
     <string name="spref_search_hint">Поиск по ключу или значению</string>
     <string name="spref_count">%d зап.</string>
     <string name="spref_count_filtered">%1$d / %2$d</string>
@@ -245,7 +247,7 @@
 
     <!-- Резервное копирование и восстановление -->
     <string name="backup_content_empty">Содержимое файла пусто</string>
-    <string name="backup_file_ext_wrong">Имя файла должно оканчиваться на «.ifw»</string>
+    <string name="backup_file_ext_wrong">Имя файла должно оканчиваться на «.json»</string>
     <string name="failed_to_load_backup_file">Не удалось загрузить файл резервной копии</string>
     <string name="hint_delete_empty_backup_file">В этом файле не найдено ни одного компонента. Удалить файл?</string>
     <string name="ifw_save_failed">Не удалось сохранить файл Intent Firewall!</string>
@@ -269,6 +271,27 @@
     <string name="backup_type_activity">A</string>
     <string name="backup_type_service">S</string>
     <string name="backup_type_receiver">R</string>
+    <string name="backup_type_provider">P</string>
+    <string name="backup_done_count">Готово! Сохранено компонентов: %1$d (%2$s)</string>
+    <string name="backup_no_disabled_found">Отключённых или заблокированных компонентов не найдено</string>
+    <string name="backup_no_types_selected">Выберите хотя бы один тип компонентов</string>
+    <string name="backup_provider_ifw_unsupported">%s (не поддерживается IFW)</string>
+    <string name="backup_action_block">Заблокировать</string>
+    <string name="backup_action_unblock">Разблокировать</string>
+    <string name="restore_mode_hint_ifw">Выбранные компоненты будут объединены с текущими правилами IFW (добавлены или удалены)</string>
+    <string name="backup_file_meta_format">%1$s · %2$s · %3$d комп.</string>
+    <string name="restore_mechanism_mismatch">Тип резервной копии не совпадает с активным каналом</string>
+    <string name="restore_shizuku_unavailable">Shizuku не запущен или нет разрешения</string>
+    <string name="restore_summary_ok">Готово: применено %1$d, пропущено %2$d</string>
+    <string name="restore_summary_with_issues">Применено: %1$d · Пропущено: %2$d · Ошибок: %3$d</string>
+    <string name="restore_report_title">Отчёт о восстановлении</string>
+    <string name="restore_reason_app_not_installed">Приложение не установлено</string>
+    <string name="restore_reason_component_not_found">Компонент не найден (возможно, приложение обновилось)</string>
+    <string name="restore_reason_ifw_read_failed">Не удалось прочитать правила IFW</string>
+    <string name="restore_reason_ifw_write_failed">Не удалось записать правила IFW</string>
+    <string name="restore_reason_provider_unsupported">Провайдеры не поддерживаются в IFW</string>
+    <string name="restore_reason_channel_failed">Ошибка выполнения через привилегированный канал</string>
+    <string name="restore_reason_command_failed">Команда завершилась с ошибкой</string>
 
     <string name="crash_report_title">Обнаружен отчёт о сбое</string>
     <string name="crash_report_message">Предыдущий сеанс завершился с ошибкой. Вы можете отправить отчёт или поделиться им, чтобы помочь исправить проблему.</string>

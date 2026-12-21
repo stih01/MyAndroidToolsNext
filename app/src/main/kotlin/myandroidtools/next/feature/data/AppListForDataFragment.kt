@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Environment
+import android.os.Process
 import android.text.TextUtils
 import android.util.Log
 import android.view.LayoutInflater
@@ -108,33 +109,45 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
 
     private fun performSearch(pm: PackageManager): MutableList<AppItem> {
         val target = if (type == 0) "shared_prefs" else "databases"
-        val allFoundPaths: MutableSet<String> = HashSet()
+        val userId = Process.myUid() / 100_000
+        val userCeRoot = "/data/user/$userId"
+        val userDeRoot = "/data/user_de/$userId"
+        val allFoundPaths: MutableSet<String> = LinkedHashSet()
 
+        // На Android 11+ /data/data — симлинк на /data/user/0, поэтому сканируем CE/DE без дублей.
+        // Точная глубина 2 (/<root>/<pkg>/<target>) исключает ложные совпадения внутри files/cache.
         val findCmd = RootUtil.wrapRootFsCommand(
-            "find /data/data /data/user/0 /data/user_de/0 -maxdepth 4 -name \"$target\" -type d 2>/dev/null"
+            "find ${RootUtil.quoteSh(userCeRoot)} ${RootUtil.quoteSh(userDeRoot)} " +
+                "-mindepth 2 -maxdepth 2 -name ${RootUtil.quoteSh(target)} -type d 2>/dev/null"
         )
         val findResult = RootUtil.runRootCommandForResult(findCmd)
         if (findResult != null) {
             for (line in findResult) {
-                if (!line.isNullOrBlank()) allFoundPaths.add(line)
+                if (!line.isNullOrBlank()) allFoundPaths.add(line.trim())
             }
         }
 
         if (allFoundPaths.size < 10) {
-            val packageNames: MutableSet<String> = HashSet()
+            val packageNames: MutableSet<String> = LinkedHashSet()
             try {
                 val apps = pm.getInstalledApplications(0)
                 for (app in apps) packageNames.add(app.packageName)
             } catch (_: Exception) {
             }
 
-            val pmList = RootUtil.runRootCommandForResult("pm list packages")
+            val pmList = RootUtil.runRootCommandForResult("pm list packages --user $userId")
             if (pmList != null) {
                 for (line in pmList) {
                     if (line != null && line.startsWith("package:")) {
                         packageNames.add(line.substring(8).trim { it <= ' ' })
                     }
                 }
+            }
+
+            val fallbackRoots = ArrayList<String>(3).apply {
+                add(userCeRoot)
+                add(userDeRoot)
+                if (userId == 0) add("/data/data")
             }
 
             val pkgs: List<String> = ArrayList(packageNames)
@@ -145,63 +158,94 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
                 val sb = StringBuilder()
                 for (j in i until end) {
                     val p = pkgs[j]
-                    sb.append("[ -d /data/data/").append(p).append("/").append(target)
-                        .append(" ] && echo /data/data/").append(p).append("/").append(target)
-                        .append("; ")
-                    sb.append("[ -d /data/user/0/").append(p).append("/").append(target)
-                        .append(" ] && echo /data/user/0/").append(p).append("/").append(target)
-                        .append("; ")
+                    for (root in fallbackRoots) {
+                        val candidate = "$root/$p/$target"
+                        val quoted = RootUtil.quoteSh(candidate)
+                        sb.append("[ -d ").append(quoted).append(" ] && echo ").append(quoted).append("; ")
+                    }
                 }
                 val batchResult = RootUtil.runRootCommandForResult(
                     RootUtil.wrapRootFsCommand(sb.toString())
                 )
                 if (batchResult != null) {
                     for (line in batchResult) {
-                        if (!line.isNullOrBlank()) allFoundPaths.add(line)
+                        if (!line.isNullOrBlank()) allFoundPaths.add(line.trim())
                     }
                 }
                 i += batchSize
             }
         }
 
-        val resultList: MutableList<AppItem> = ArrayList()
-        val seenPackages: MutableSet<String> = HashSet()
-
+        // Группируем по packageName: одна строка на приложение, оба хранилища (CE и DE) храним вместе.
+        val pathsByPkg: MutableMap<String, StoragePaths> = LinkedHashMap()
         for (rawPath in allFoundPaths) {
             val path = rawPath.trim { it <= ' ' }
-            if (path.isEmpty()) continue
-            var pkgName: String? = null
-            val segments = path.split("/").filter { it.isNotEmpty() }
-            for (i in segments.size - 1 downTo 1) {
-                if (target == segments[i]) {
-                    pkgName = segments[i - 1]
-                    break
+            val parsed = parseDataDir(path, target) ?: continue
+            val slot = pathsByPkg.getOrPut(parsed.packageName) { StoragePaths() }
+            if (parsed.isDe) {
+                if (slot.dePath == null) slot.dePath = path
+            } else {
+                val existingCe = slot.cePath
+                if (existingCe == null || (existingCe.startsWith("/data/data/") && path.startsWith("/data/user/"))) {
+                    slot.cePath = path
                 }
             }
-            if (pkgName == null || "0" == pkgName || "data" == pkgName || !seenPackages.add(pkgName)) {
-                continue
-            }
+        }
 
-            val item = AppItem()
-            item.packageName = pkgName
-            item.directoryPath = path
-            try {
-                val aInfo = pm.getApplicationInfo(pkgName, 0)
-                item.label = aInfo.loadLabel(pm).toString()
-            } catch (_: PackageManager.NameNotFoundException) {
-                item.label = pkgName
+        val labelCache = HashMap<String, String>()
+        val resultList: MutableList<AppItem> = ArrayList(pathsByPkg.size)
+        for ((pkgName, slot) in pathsByPkg) {
+            val label = labelCache.getOrPut(pkgName) {
+                try {
+                    pm.getApplicationInfo(pkgName, 0).loadLabel(pm).toString()
+                } catch (_: PackageManager.NameNotFoundException) {
+                    pkgName
+                }
             }
-            resultList.add(item)
+            resultList.add(
+                AppItem().apply {
+                    this.packageName = pkgName
+                    this.cePath = slot.cePath
+                    this.dePath = slot.dePath
+                    this.label = label
+                }
+            )
         }
 
         val collator = Collator.getInstance(Locale.getDefault())
         resultList.sortWith { lhs, rhs ->
-            collator.compare(
+            val cmp = collator.compare(
                 ComponentInspector.trimFor160(lhs.label ?: ""),
                 ComponentInspector.trimFor160(rhs.label ?: "")
             )
+            if (cmp != 0) cmp else (lhs.packageName ?: "").compareTo(rhs.packageName ?: "")
         }
         return resultList
+    }
+
+    private class StoragePaths(
+        var cePath: String? = null,
+        var dePath: String? = null
+    )
+
+    private data class ParsedDataDir(
+        val packageName: String,
+        val isDe: Boolean
+    )
+
+    private fun parseDataDir(path: String, target: String): ParsedDataDir? {
+        if (path.isEmpty()) return null
+        val segments = path.split('/').filter { it.isNotEmpty() }
+        if (segments.firstOrNull() != "data" || segments.lastOrNull() != target) return null
+        return when {
+            segments.size == 5 && segments[1] == "user" && segments[2].toIntOrNull() != null ->
+                ParsedDataDir(segments[3], isDe = false)
+            segments.size == 5 && segments[1] == "user_de" && segments[2].toIntOrNull() != null ->
+                ParsedDataDir(segments[3], isDe = true)
+            segments.size == 4 && segments[1] == "data" ->
+                ParsedDataDir(segments[2], isDe = false)
+            else -> null
+        }
     }
 
     override fun onPrepareMenu(menu: Menu) {
@@ -321,7 +365,8 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
     private class AppItem {
         var label: String? = null
         var packageName: String? = null
-        var directoryPath: String? = null
+        var cePath: String? = null
+        var dePath: String? = null
     }
 
     private inner class AppAdapter(private val context: Context) :
@@ -351,7 +396,8 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
         override fun onBindViewHolder(holder: VHolder, position: Int) {
             val item = list[position]
             holder.label.text = item.label
-            holder.desc.text = item.directoryPath
+            holder.desc.text = item.packageName
+            holder.badge.visibility = View.GONE
             mIconLoader.load(context, item.packageName, holder.icon)
         }
 
@@ -377,7 +423,8 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
                 }
                 return ListQueryFilter.filter(snapshot, constraint) { entry, query ->
                     ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, query) ||
-                        (entry.directoryPath?.lowercase(Locale.getDefault())?.contains(query) == true)
+                        (entry.cePath?.lowercase(Locale.getDefault())?.contains(query) == true) ||
+                        (entry.dePath?.lowercase(Locale.getDefault())?.contains(query) == true)
                 }.let { filtered ->
                     FilterResults().apply {
                         values = filtered.toMutableList()
@@ -392,6 +439,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
         val icon: ImageView = itemView.findViewById(R.id.icon)
         val label: TextView = itemView.findViewById(R.id.name)
         val desc: TextView = itemView.findViewById(R.id.desc)
+        val badge: TextView = itemView.findViewById(R.id.badge)
 
         init {
             itemView.setOnClickListener {
@@ -408,7 +456,8 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
                     putString("packageName", item.packageName)
                     putString("title", item.label)
                     putInt("type", type)
-                    putString("directoryPath", item.directoryPath)
+                    putString("ceDirectoryPath", item.cePath)
+                    putString("deDirectoryPath", item.dePath)
                 }
                 activity?.supportFragmentManager?.beginTransaction()
                     ?.replace(R.id.content, DataFileListFragment.newInstance(args))

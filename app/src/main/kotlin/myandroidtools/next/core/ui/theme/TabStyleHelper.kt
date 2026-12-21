@@ -20,10 +20,13 @@ object TabStyleHelper {
     // Кэш счётчиков по родительскому фрагменту переживает onDestroyView при навигации в backstack.
     private val tabCountsByHost = WeakHashMap<Fragment, MutableMap<Int, Int>>()
 
+    private const val DEFAULT_SCROLLABLE_PADDING_DP = 14f
+
     fun applySoftTint(
         tabLayout: TabLayout?,
         hostFragment: Fragment? = null,
-        forceScrollable: Boolean = false
+        forceScrollable: Boolean = false,
+        scrollablePaddingDp: Float = DEFAULT_SCROLLABLE_PADDING_DP
     ) {
         if (tabLayout == null) return
         val headerContainer = tabLayout.parent as? View
@@ -44,7 +47,7 @@ object TabStyleHelper {
 
         // Единый горизонтальный отступ для всех скроллируемых вкладок (в т.ч. при 4+ вкладках).
         val scrollablePaddingPx = if (isScrollable) {
-            (14f * tabLayout.resources.displayMetrics.density).roundToInt()
+            (scrollablePaddingDp * tabLayout.resources.displayMetrics.density).roundToInt()
         } else {
             null
         }

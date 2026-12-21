@@ -16,10 +16,4 @@
         android:id="@+id/rename"
         android:title="@string/backup_rename_title"
         app:showAsAction="never" />
-
-    <item
-        android:id="@+id/save_as_ifw"
-        android:title="@string/backup_to_ifw_format"
-        android:visible="false"
-        app:showAsAction="never" />
 </menu>

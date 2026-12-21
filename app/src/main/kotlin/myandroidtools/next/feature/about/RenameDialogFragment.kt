@@ -11,7 +11,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
-import myandroidtools.next.core.privileges.IfwUtil
+import myandroidtools.next.core.data.ComponentBackupManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -38,7 +38,7 @@ class RenameDialogFragment : DialogFragment() {
             val fileName = File(path!!).name
             editText.setText(fileName)
             val dotIdx = fileName.lastIndexOf('.')
-            if (dotIdx > 0 && fileName.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)) {
+            if (dotIdx > 0 && fileName.endsWith(ComponentBackupManager.FILE_EXT, ignoreCase = true)) {
                 editText.setSelection(0, dotIdx)
             } else {
                 editText.setSelection(fileName.length)
@@ -69,8 +69,7 @@ class RenameDialogFragment : DialogFragment() {
                 editText.error = getString(R.string.backup_file_name_invalid)
                 return@setOnClickListener
             }
-            val isIfw = arguments?.getBoolean(ARG_IS_IFW, false) == true
-            if (isIfw && !newName.endsWith(IfwUtil.BACKUP_LOCAL_FILE_EXT)) {
+            if (!newName.endsWith(ComponentBackupManager.FILE_EXT, ignoreCase = true)) {
                 editText.error = getString(R.string.backup_file_ext_wrong)
                 return@setOnClickListener
             }
@@ -182,13 +181,11 @@ class RenameDialogFragment : DialogFragment() {
         private const val TAG = "RenameDialogFragment"
         const val RESULT_KEY = "rename"
         const val RESULT_FULL_PATH = "fullPath"
-        private const val ARG_IS_IFW = "isIfw"
         private const val ARG_PATH = "path"
 
         @JvmStatic
-        fun newInstance(isIfw: Boolean, backupFilePath: String?): RenameDialogFragment {
+        fun newInstance(backupFilePath: String?): RenameDialogFragment {
             val args = Bundle().apply {
-                putBoolean(ARG_IS_IFW, isIfw)
                 putString(ARG_PATH, backupFilePath)
             }
             return RenameDialogFragment().apply { arguments = args }
