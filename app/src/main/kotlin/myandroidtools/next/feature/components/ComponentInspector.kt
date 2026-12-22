@@ -52,8 +52,43 @@ object ComponentInspector {
     private val SERVICE_APP_PATTERN: Pattern =
         Pattern.compile(" +app=ProcessRecord\\{\\w+ (\\d+):\\S+")
 
-    internal val addAssetPathMethod: Method by lazy {
+    private val addAssetPathMethod: Method by lazy {
         AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+    }
+
+    /** Открытый бинарный `AndroidManifest.xml` пакета и его [Resources]. */
+    class ManifestXmlHandle(
+        val parser: XmlResourceParser,
+        val resources: Resources
+    ) : AutoCloseable {
+        override fun close() {
+            try {
+                parser.close()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    /** Открывает бинарный `AndroidManifest.xml` указанного пакета через [AssetManager.openXmlResourceParser]. */
+    fun openManifestXml(
+        context: Context,
+        packageName: String,
+        sourceDir: String? = null
+    ): ManifestXmlHandle? {
+        val targetContext = context.createPackageContext(packageName, 0)
+        val assetManager = targetContext.assets
+        val apkPath = sourceDir ?: context.packageManager.getApplicationInfo(packageName, 0).sourceDir
+        val cookie = (addAssetPathMethod.invoke(assetManager, apkPath) as? Int) ?: 0
+        if (cookie == 0) return null
+        val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
+        return ManifestXmlHandle(parser, targetContext.resources)
+    }
+
+    /** Приводит краткое имя компонента из манифеста (`.Foo` / `Foo`) к полному имени класса. */
+    fun normalizeClassName(packageName: String, rawClassName: String): String = when {
+        rawClassName.startsWith(".") -> packageName + rawClassName
+        !rawClassName.contains('.') -> "$packageName.$rawClassName"
+        else -> rawClassName
     }
 
     private class CachedPackageComponents(
@@ -131,21 +166,12 @@ object ComponentInspector {
     }
 
     /** Возвращает список приложений, содержащих компоненты типа [type] (0..3). */
-    fun getAppsWithType(
+    suspend fun getAppsWithType(
         context: Context,
         isSystemApp: Boolean,
         type: Int
     ): MutableList<AppEntry?>? {
         return if (type in 0..3) getAppsForComponent(context, isSystemApp, type) else null
-    }
-
-    /** Параллельная версия [getAppsWithType] для вызова из корутин на `Dispatchers.IO`. */
-    suspend fun getAppsWithTypeAsync(
-        context: Context,
-        isSystemApp: Boolean,
-        type: Int
-    ): MutableList<AppEntry?>? {
-        return if (type in 0..3) getAppsForComponentAsync(context, isSystemApp, type) else null
     }
 
     /**
@@ -160,36 +186,7 @@ object ComponentInspector {
      *   Intent Firewall не управляет провайдерами (в ifw-XML нет тега <provider>).
      *   Для остальных типов в режиме IFW в disabledNum считается число IFW-блокировок.
      */
-    private fun getAppsForComponent(
-        context: Context,
-        isSystemApp: Boolean,
-        componentType: Int
-    ): MutableList<AppEntry?> {
-        val isService = componentType == 0
-        val runningCounts = if (isService) {
-            buildRunningServiceCounts(getRunningServiceInfos(context, null))
-        } else {
-            emptyMap()
-        }
-        val ifwFlag = IfwUtil.ifwFlagForComponentType(componentType)
-        val isIfw = ifwFlag != null && RootUtil.isPmByIfw(context)
-        val ifwEntry = if (isIfw) IfwUtil.loadAllIfwSnapshot(context, ifwFlag!!) else null
-
-        val pm = context.packageManager
-        val pkgInfos = pm.getInstalledPackages(0)
-        val result: MutableList<AppEntry?> = ArrayList()
-        for (pkgInfo in pkgInfos) {
-            val entry = buildAppEntry(
-                context, pm, pkgInfo, isSystemApp, componentType,
-                isService, runningCounts, isIfw, ifwFlag, ifwEntry
-            ) ?: continue
-            result.add(entry)
-        }
-        finalizeAppsResult(context, result, isSystemApp, isService, componentType)
-        return result
-    }
-
-    private suspend fun getAppsForComponentAsync(
+    private suspend fun getAppsForComponent(
         context: Context,
         isSystemApp: Boolean,
         componentType: Int
@@ -511,48 +508,35 @@ object ComponentInspector {
         val receivers = ArrayList<ComponentModel>()
         val activities = ArrayList<ComponentModel>()
         val providers = ArrayList<ComponentModel>()
-        var parser: XmlResourceParser? = null
         return try {
-            val targetContext = context.createPackageContext(packageName, 0)
-            val assetManager = targetContext.assets
-            val apkPath = sourceDir ?: context.packageManager.getApplicationInfo(packageName, 0).sourceDir
-            val cookie = addAssetPathMethod.invoke(assetManager, apkPath) as Int
-            parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
-            val resources = targetContext.resources
+            openManifestXml(context, packageName, sourceDir)?.use { handle ->
+                val parser = handle.parser
+                val resources = handle.resources
+                var type: Int
+                while ((parser.next().also { type = it }) != XmlResourceParser.END_DOCUMENT) {
+                    if (type != XmlResourceParser.START_TAG) continue
+                    val targetList = when (parser.name) {
+                        "service" -> services
+                        "receiver" -> receivers
+                        "activity", "activity-alias" -> activities
+                        "provider" -> providers
+                        else -> continue
+                    }
 
-            var type: Int
-            while ((parser.next().also { type = it }) != XmlResourceParser.END_DOCUMENT) {
-                if (type != XmlResourceParser.START_TAG) continue
-                val targetList = when (parser.name) {
-                    "service" -> services
-                    "receiver" -> receivers
-                    "activity", "activity-alias" -> activities
-                    "provider" -> providers
-                    else -> continue
+                    val name = getAttributeValueByName(parser, resources, "name") ?: continue
+                    val component = ComponentModel()
+                    component.className = normalizeClassName(packageName, name)
+                    component.packageName = packageName
+                    component.enabledInManifest = parser.getAttributeBooleanValue(
+                        ANDROID_NAMESPACE, "enabled", true
+                    )
+                    targetList.add(component)
                 }
-
-                val name = getAttributeValueByName(parser, resources, "name") ?: continue
-                val component = ComponentModel()
-                component.className = when {
-                    !name.contains('.') -> "$packageName.$name"
-                    name.startsWith('.') -> "$packageName$name"
-                    else -> name
-                }
-                component.packageName = packageName
-                component.enabledInManifest = parser.getAttributeBooleanValue(
-                    ANDROID_NAMESPACE, "enabled", true
-                )
-                targetList.add(component)
+                CachedPackageComponents(lastUpdateTime, services, receivers, activities, providers)
             }
-            CachedPackageComponents(lastUpdateTime, services, receivers, activities, providers)
         } catch (e: Exception) {
             Log.e(TAG, "getComponentModels error, package=$packageName", e)
             null
-        } finally {
-            try {
-                parser?.close()
-            } catch (_: Exception) {
-            }
         }
     }
 
@@ -610,11 +594,19 @@ object ComponentInspector {
         cInfo: ComponentModel,
         pm: PackageManager
     ): Boolean {
-        val enabled = pm.getComponentEnabledSetting(
-            ComponentName(cInfo.packageName!!, cInfo.className!!)
-        )
+        return isComponentEnabled(cInfo.packageName!!, cInfo.className!!, cInfo.enabledInManifest, pm)
+    }
+
+    /** Проверяет, включён ли компонент [packageName]/[className] с учётом [enabledInManifest] и `PackageManager`. */
+    fun isComponentEnabled(
+        packageName: String,
+        className: String,
+        enabledInManifest: Boolean,
+        pm: PackageManager
+    ): Boolean {
+        val enabled = pm.getComponentEnabledSetting(ComponentName(packageName, className))
         return if (enabled == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT) {
-            cInfo.enabledInManifest
+            enabledInManifest
         } else {
             enabled <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         }
@@ -652,24 +644,5 @@ object ComponentInspector {
             set.add(service)
         }
         return set
-    }
-
-    /** Проверяет, запущен ли конкретный сервис [packageName]/[className]. */
-    fun isRunning(
-        packageName: String?,
-        className: String?,
-        rInfos: MutableList<ActivityManager.RunningServiceInfo>
-    ): Boolean {
-        for (rInfo in rInfos) {
-            if (rInfo.restarting != 0L || rInfo.pid == 0) {
-                continue
-            }
-            if (rInfo.service != null && rInfo.service.packageName == packageName
-                && rInfo.service.className == className
-            ) {
-                return true
-            }
-        }
-        return false
     }
 }

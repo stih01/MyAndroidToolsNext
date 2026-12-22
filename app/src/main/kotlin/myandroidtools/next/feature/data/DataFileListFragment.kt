@@ -19,9 +19,12 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.Toolbar
 import androidx.core.widget.ImageViewCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import kotlinx.coroutines.CancellationException
@@ -41,6 +44,7 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
     private var mAdapter: FileAdapter? = null
     private var type = 0
     private var loadJob: Job? = null
+    private var loadedChannel: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -75,6 +79,16 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
         }
         setSearchHint(getString(R.string.data_files_search_hint))
         startLoadFiles()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RootUtil.channelFlow.collect { channel ->
+                    if (loadedChannel != null && loadedChannel != channel) {
+                        startLoadFiles()
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroyView() {
@@ -133,6 +147,15 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
             return
         }
         loadJob?.cancel()
+        val taskChannel = RootUtil.channelFlow.value
+        val useShizuku = taskChannel == BaseActivity.PM_CHANNEL_SHIZUKU
+        if (useShizuku) {
+            loadedChannel = taskChannel
+            setEmptyText(getString(R.string.data_requires_root))
+            mAdapter?.setSections(emptyList())
+            setListShown(shown = true, animate = false)
+            return
+        }
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
@@ -144,7 +167,7 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
 
                     for ((isDe, dir) in dirsToScan) {
                         val cmd = RootUtil.wrapRootFsCommand(
-                            "find ${RootUtil.quoteSh(dir)} -maxdepth 1 -not -type d 2>/dev/null"
+                            "find ${RootUtil.quoteSh(dir)} -maxdepth 1 -not -type d 2>/dev/null; true"
                         )
                         val fileList = RootUtil.runRootCommandForResult(cmd) ?: continue
                         anyCommandSucceeded = true
@@ -185,6 +208,7 @@ class DataFileListFragment : SearchWithToolbarRecyclerFragment() {
                     if (!anyCommandSucceeded) return@withContext null
                     sections
                 }
+                loadedChannel = taskChannel
                 setListShown(true, isResumed)
                 if (result == null) {
                     setEmptyText(getString(R.string.failed_to_gain_root))

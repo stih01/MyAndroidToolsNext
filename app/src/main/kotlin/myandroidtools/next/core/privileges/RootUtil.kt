@@ -319,16 +319,32 @@ object RootUtil {
         analyzePmDisableResult(Shell.cmd(command).exec().err)
 
     /**
-     * Определяет, требуется ли `su -mm -c` для доступа к приватным каталогам `/data/data`
-     * (mount namespace). Результат кэшируется на время жизни процесса.
+     * Определяет, требуется ли `su -mm/-M/--mount-master -c` для доступа к приватным
+     * каталогам `/data/user/0` (mount namespace). Рабочий префикс кэшируется на время
+     * жизни процесса; при отказе root результат не кэшируется.
      */
     @JvmStatic
     fun getRootFsPrefix(): String {
         cachedRootFsPrefix?.let { return it }
-        val mmDiag = runRootCommandForResult("su -mm -c 'ls -1 /data/data 2>/dev/null'")
-        val prefix = if (mmDiag != null && mmDiag.size > 5) "su -mm -c " else ""
-        cachedRootFsPrefix = prefix
-        return prefix
+        if (!isRootGrantedOrInit()) return ""
+
+        val direct = runRootCommandForResult("ls -1 /data/user/0 2>/dev/null | head -n 6")
+        if (direct != null && direct.size > 5) {
+            cachedRootFsPrefix = ""
+            return ""
+        }
+
+        val candidates = arrayOf("su -mm -c ", "su -M -c ", "su --mount-master -c ")
+        for (candidate in candidates) {
+            val diag = runRootCommandForResult(
+                "${candidate}'ls -1 /data/user/0 2>/dev/null | head -n 6'"
+            )
+            if (diag != null && diag.size > 5) {
+                cachedRootFsPrefix = candidate
+                return candidate
+            }
+        }
+        return ""
     }
 
     /** Безопасное экранирование аргумента для sh в одинарных кавычках. */

@@ -1,8 +1,6 @@
 package myandroidtools.next.feature.about
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
@@ -39,6 +37,7 @@ import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.ui.theme.UiUtils
 import java.io.File
 import java.util.Locale
 
@@ -155,9 +154,11 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
         pathText = view.findViewById<TextView>(R.id.path_text)?.apply {
             setOnClickListener {
                 val actualPath = path ?: return@setOnClickListener
-                val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), actualPath))
-                Toast.makeText(requireContext(), R.string.copy_toast, Toast.LENGTH_SHORT).show()
+                UiUtils.copyToClipboard(
+                    requireContext(),
+                    actualPath,
+                    label = getString(R.string.app_name)
+                )
             }
         }
         countText = view.findViewById(R.id.count_text)

@@ -1,7 +1,5 @@
 package myandroidtools.next.feature.about
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
@@ -23,7 +21,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import myandroidtools.next.R
 import myandroidtools.next.core.data.ComponentBackupManager
-import myandroidtools.next.core.data.ComponentBackupManager.BackupErrorType
 import myandroidtools.next.core.data.ComponentBackupManager.BackupResult
 import myandroidtools.next.core.data.ComponentBackupManager.ComponentKind
 import myandroidtools.next.core.data.ComponentBackupManager.FatalRestoreError
@@ -316,12 +313,11 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                         ).show()
                     }
                     is BackupResult.Error -> {
-                        val msgRes = when (result.errorType) {
-                            BackupErrorType.ROOT_UNAVAILABLE -> R.string.failed_to_gain_root
-                            BackupErrorType.EMPTY_TYPES -> R.string.backup_no_types_selected
-                            BackupErrorType.IO_ERROR -> R.string.operation_failed
-                        }
-                        Toast.makeText(requireContext(), msgRes, Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            requireContext(),
+                            result.errorType.toMessageRes(),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             } catch (e: CancellationException) {
@@ -432,9 +428,11 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
             .setMessage(details)
             .setPositiveButton(R.string.ok, null)
             .setNeutralButton(R.string.copy) { _, _ ->
-                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.restore_report_title), details))
-                Toast.makeText(ctx, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+                UiUtils.copyToClipboard(
+                    ctx,
+                    details,
+                    getString(R.string.restore_report_title)
+                )
             }
             .show()
     }

@@ -34,6 +34,10 @@
     <string name="clear">Clear</string>
     <string name="failed_to_gain_root">Failed to gain root access!</string>
     <string name="failed_to_stop_process">Failed to stop process</string>
+    <string name="process_stop_requires_root">This process can only be stopped with Root access</string>
+    <string name="cache_clear_requires_root">Failed to clear cache via Shizuku. Root access may be required on this Android version</string>
+    <string name="data_requires_root">Root access is required to read app data (/data/data)</string>
+    <string name="data_db_requires_root_hint">Root access is required to browse app databases (/data/data). You can still open a .db file from storage via the menu.</string>
     <string name="no_files_found">No files found</string>
     <string name="no_apps_found">No apps found. Ensure Global Mount Namespace Mode is enabled in your root manager.</string>
     <string name="full_or_short">Full/Short</string>
@@ -202,11 +206,18 @@
     <string name="a_component_not_exist">A component does not exist actually.</string>
 
     <string name="pm_channel">Package manager channel</string>
+    <string name="channel_help_button">Help</string>
+    <string name="channel_help_title">Control channels</string>
+    <string name="channel_help_close">Back</string>
+    <string name="channel_help_message"><![CDATA[<b>Pm command</b><br>Requires Root. Full control over individual components (pm enable/disable), whole apps, processes, UIDs, Current overlay, logs, cache clearing, and app data (/data/data).<br><br><b>Shizuku</b><br>Works via ADB without Root. Supports logs, UIDs, Current overlay, component inspection (dumpsys), whole-app actions (including clear data), and stopping app processes via force-stop. On Android 14–15+, toggling individual components, stopping system processes, clearing app cache (on most firmwares), and accessing /data/data are restricted by the OS.<br><br><b>Intent firewall (IFW)</b><br>Requires Root. Blocks activities, services, and receivers via rules in /data/system/ifw/ without changing PackageManager state. Does not support ContentProvider, and on Android 14+ or some firmwares (such as HyperOS) may not block implicit broadcasts.]]></string>
     <string name="shizuku_not_installed">Please install "Shizuku Manager" at first!</string>
     <string name="shizuku_not_running">"Shizuku Manager" is installed, but the Shizuku service is not running. Start "Shizuku Manager" (or Sui) and try again.</string>
     <string name="shizuku_auth_failed">Shizuku authorization failed!</string>
     <string name="shizuku_run_command_failed">Failed to execute command by Shizuku: %s!</string>
     <string name="shizuku_auth_success">Shizuku authorization success!</string>
+    <string name="ifw_warning_title">IFW limitation</string>
+    <string name="ifw_warning_message">On Android 14+ and some firmwares (such as HyperOS), Intent Firewall may fail to block implicit broadcasts (receiver auto-start), while services, activities, and explicit calls remain blocked.\n\nIf an app still launches in the background, you can try disabling receivers via Root or Shizuku, though the app itself may re-enable its components when launched.</string>
+    <string name="ifw_warning_confirm">Got it</string>
     <string name="ifw_save_failed">Faild to save intent firewall file!</string>
     <string name="load_ifw_by_root_failed">Faild to retrive the IFW file</string>
     <string name="failed_to_load_backup_file">Failed to load the backup file</string>

@@ -38,6 +38,10 @@
     <string name="enabled">Включенные</string>
     <string name="failed_to_gain_root">Не удалось получить права суперпользователя!</string>
     <string name="failed_to_stop_process">Не удалось остановить процесс</string>
+    <string name="process_stop_requires_root">Этот процесс можно остановить только с правами Root</string>
+    <string name="cache_clear_requires_root">Не удалось очистить кэш через Shizuku. На этой версии Android могут требоваться права Root</string>
+    <string name="data_requires_root">Для доступа к данным приложений (/data/data) требуются права Root</string>
+    <string name="data_db_requires_root_hint">Для просмотра баз данных приложений (/data/data) требуются права Root. Файл .db из памяти устройства можно открыть через меню.</string>
     <string name="no_files_found">Файлы не найдены</string>
     <string name="no_apps_found">Приложения не найдены. Убедитесь, что в root-менеджере включён глобальный режим пространства имён (Global Mount Namespace).</string>
     <string name="format_save_path">Сохранено в %s</string>
@@ -180,6 +184,10 @@
     <string name="parent_directory">Родительский каталог</string>
     <string name="usage_permission_hint">Вам необходимо предоставить разрешение на доступ к данным об использовании приложений.</string>
     <string name="pm_channel">Способ доступа к системе</string>
+    <string name="channel_help_button">Справка</string>
+    <string name="channel_help_title">Каналы управления</string>
+    <string name="channel_help_close">Назад</string>
+    <string name="channel_help_message"><![CDATA[<b>Root</b><br>Требуются Root-права. Полное управление отдельными компонентами (pm enable/disable), приложениями целиком, процессами, UID, оверлеем «Текущие», логами, очисткой кэша и данными (/data/data).<br><br><b>Shizuku</b><br>Работает через ADB без Root. Доступны логи, UID, оверлей «Текущие», инспекция компонентов (dumpsys), действия с приложениями целиком (включая сброс данных) и остановка процессов приложений через force-stop. На Android 14–15+ переключение отдельных компонентов, остановка системных процессов, очистка кэша (на большинстве прошивок) и доступ к /data/data ограничены системой.<br><br><b>IFW (Intent Firewall)</b><br>Требуются Root-права. Блокирует activity, сервисы и ресиверы правилами в /data/system/ifw/ без изменения состояния в PackageManager. Не поддерживает ContentProvider, а на Android 14+ и некоторых прошивках (например, HyperOS) может не блокировать неявные broadcast-сообщения.]]></string>
     <string name="shizuku_not_installed">Пожалуйста, сначала установите "Shizuku Manager"!</string>
     <string name="shizuku_not_running">"Shizuku Manager" установлен, но сервис Shizuku не запущен. Запустите "Shizuku Manager" (или Sui) и повторите попытку.</string>
     <string name="component_not_exist">Этот компонент отсутствует в данном приложении.</string>
@@ -187,6 +195,9 @@
     <string name="shizuku_auth_failed">Не удалось авторизоваться в Shizuku!</string>
     <string name="shizuku_run_command_failed">Не удалось выполнить команду через Shizuku: %s!</string>
     <string name="shizuku_auth_success">Авторизация в Shizuku выполнена!</string>
+    <string name="ifw_warning_title">Особенность работы IFW</string>
+    <string name="ifw_warning_message">На Android 14+ и некоторых прошивках (включая HyperOS) Intent Firewall может не блокировать неявные broadcast-сообщения (автозапуск ресиверов), хотя сервисы, activity и явные вызовы блокируются.\n\nЕсли приложение всё равно запускается в фоне, можно попробовать отключать ресиверы через Root или Shizuku, однако само приложение при запуске может снова включать свои компоненты.</string>
+    <string name="ifw_warning_confirm">Понятно</string>
     <string name="app_icon">Иконка приложения</string>
     <string name="drawer_version_format">Версия %s</string>
     <string name="drawer_control_channel">Канал управления</string>

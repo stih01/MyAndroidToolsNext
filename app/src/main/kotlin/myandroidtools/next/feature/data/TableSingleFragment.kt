@@ -1,7 +1,5 @@
 package myandroidtools.next.feature.data
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
@@ -592,9 +590,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                     .setTitle(R.string.create_table_statement)
                     .setView(scroll)
                     .setNeutralButton(R.string.copy) { _, _ ->
-                        val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
-                        cm?.setPrimaryClip(ClipData.newPlainText("create_table_sql", sql))
-                        Toast.makeText(ctx, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+                        UiUtils.copyToClipboard(ctx, sql, label = "create_table_sql")
                     }
                     .setPositiveButton(R.string.ok, null)
                     .show()

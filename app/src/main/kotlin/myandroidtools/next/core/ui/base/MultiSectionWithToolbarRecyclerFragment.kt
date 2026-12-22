@@ -6,13 +6,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewStub
 import androidx.appcompat.app.ActionBar
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.widget.Toolbar
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment
-import java.util.Objects
 
 abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
     : MultiSelectionRecyclerListFragment<T>() {
@@ -37,14 +34,7 @@ abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
         val viewStub = view.findViewById<ViewStub>(R.id.view_stub)
         viewStub.inflate()
 
-        val toolbar = view.findViewById<Toolbar?>(R.id.toolbar) ?: return
-        val activity = activity as AppCompatActivity?
-        Objects.requireNonNull<AppCompatActivity?>(activity).setSupportActionBar(toolbar)
-        mActionBar = activity!!.supportActionBar
-        if (mActionBar != null) {
-            mActionBar!!.setDisplayHomeAsUpEnabled(true)
-        }
-        ToolbarStyleHelper.setup(toolbar)
+        mActionBar = ToolbarStyleHelper.attachActionBar(this, view.findViewById(R.id.toolbar))
 
         // Если это дочерний фрагмент — заголовок устанавливает родительский
         if (args != null && !args.getBoolean("part")) {
@@ -52,26 +42,26 @@ abstract class MultiSectionWithToolbarRecyclerFragment<T : ComponentEntry>
         }
     }
 
+    override fun onDestroyView() {
+        mActionBar = null
+        super.onDestroyView()
+    }
 
     protected fun initActionbar(title: String?) {
-        if (mActionBar == null) {
-            return
-        }
-        if (title == null) {
-            mActionBar!!.setTitle(R.string.app_name)
-        } else {
-            mActionBar!!.title = title
-        }
-
-        mActionBar!!.setHomeAsUpIndicator(R.drawable.ic_arrow_back_white_24dp)
-        ToolbarStyleHelper.tintToolbarIcons(view?.findViewById(R.id.toolbar))
+        ToolbarStyleHelper.initActionBar(
+            mActionBar,
+            view?.findViewById(R.id.toolbar),
+            1,
+            title
+        )
     }
 
     protected fun setToolbarLogo(packageName: String?) {
-        if (mActionBar == null) {
-            return
-        }
-        ToolbarStyleHelper.setToolbarLogo(view?.findViewById(R.id.toolbar), packageName)
+        ToolbarStyleHelper.setToolbarLogo(
+            mActionBar,
+            view?.findViewById(R.id.toolbar),
+            packageName
+        )
     }
 
     override fun onDestroy() {

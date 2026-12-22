@@ -1,8 +1,6 @@
 package myandroidtools.next.core.ui.list
 
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
@@ -31,7 +29,9 @@ import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
 import myandroidtools.next.core.privileges.IfwUtil.loadAllIfwFile
 import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.ui.theme.UiUtils
 import myandroidtools.next.core.model.ComponentEntry
+import myandroidtools.next.core.model.ReceiverWithActionEntry
 import myandroidtools.next.core.model.ServiceEntry
 import myandroidtools.next.core.ui.base.RecyclerListFragment
 import myandroidtools.next.core.ui.list.RecyclerListView.OnRecyclerItemClickListener
@@ -51,7 +51,6 @@ import myandroidtools.next.feature.components.ComponentInspector
 import java.io.File
 import java.util.Objects
 import java.util.concurrent.Semaphore
-import java.util.regex.Matcher
 import kotlin.math.max
 import myandroidtools.next.core.privileges.RootUtil
 
@@ -372,7 +371,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         mIfwEntry = null
     }
 
-    protected abstract fun loadData(): MutableList<T?>?
+    protected abstract suspend fun loadData(): MutableList<T?>?
 
     protected abstract fun generateAdapter(): AbstractComponentAdapter<T?>?
 
@@ -446,10 +445,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                     }
                     sb.append(" ")
                 }
-                val clipboardManager =
-                    mContext!!.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
-                clipboardManager?.setPrimaryClip(ClipData.newPlainText(null, sb.toString()))
-                Toast.makeText(mContext, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+                UiUtils.copyToClipboard(mContext!!, sb.toString())
                 return true
             }
 
@@ -609,21 +605,76 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         }
     }
 
-    private fun disableByShizuku(params: Array<Int?>, batchAction: BatchAction): DisableResult {
-        val result = DisableResult()
-        val pm = mContext!!.getPackageManager()
+    protected fun saveGroupedIfw(
+        positions: Array<out Int?>,
+        componentFlag: Int,
+        tempDir: File?,
+        targetIfw: IfwEntry,
+        adapter: AbstractComponentAdapter<T?>
+    ): Boolean {
+        val ctx = mContext ?: return false
+        val grouped = LinkedHashMap<String, MutableList<Int>>()
+        val itemCount = adapter.itemCount
+        for (pos in positions) {
+            if (pos == null || pos < 0 || pos >= itemCount) continue
+            val entry = adapter.getItem(pos) ?: continue
+            val pkg = entry.packageName ?: continue
+            grouped.getOrPut(pkg) { ArrayList() }.add(pos)
+        }
+        for ((pkg, pkgPositions) in grouped) {
+            val saved = IfwUtil.saveComponentIfw(
+                ctx,
+                pkg,
+                targetIfw,
+                adapter,
+                componentFlag,
+                tempDir,
+                *pkgPositions.toIntArray()
+            )
+            if (!saved) {
+                return false
+            }
+        }
+        return true
+    }
+
+    private fun resolveTargetStates(
+        params: Array<Int?>,
+        batchAction: BatchAction
+    ): List<Pair<ComponentName, Boolean>> {
+        val adapterRef = mAdapter ?: return emptyList()
+        val pm = mContext!!.packageManager
+        val targets = ArrayList<Pair<ComponentName, Boolean>>(params.size)
         for (i in params) {
-            if (i!! >= mAdapter!!.itemCount) continue
-            val entry: T = mAdapter!!.getItem(i) ?: continue
+            if (i == null || i >= adapterRef.itemCount) continue
+            val entry: T = adapterRef.getItem(i) ?: continue
             val cName = ComponentName(entry.packageName!!, entry.className!!)
             val enableTarget = when (batchAction) {
                 BatchAction.ENABLE -> true
                 BatchAction.DISABLE -> false
-                BatchAction.TOGGLE -> pm.getComponentEnabledSetting(cName) > PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                BatchAction.TOGGLE -> {
+                    val state = pm.getComponentEnabledSetting(cName)
+                    val currentlyEnabled = when {
+                        state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ->
+                            state <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        entry is ReceiverWithActionEntry -> entry.enabled
+                        else -> entry.enabledInManifest
+                    }
+                    !currentlyEnabled
+                }
             }
+            targets.add(cName to enableTarget)
+        }
+        return targets
+    }
+
+    private fun disableByShizuku(params: Array<Int?>, batchAction: BatchAction): DisableResult {
+        val result = DisableResult()
+        for ((cName, enableTarget) in resolveTargetStates(params, batchAction)) {
             try {
                 val cmd =
-                    "pm " + (if (enableTarget) "enable " else "disable ") + cName.flattenToString()
+                    "pm " + (if (enableTarget) "enable " else "disable ") +
+                        RootUtil.quoteSh(cName.flattenToString())
                 val process = ShizukuUtil.newShizukuProcess(cmd)
                 if (process.waitFor() != 0) throw Exception("Exit code " + process.exitValue())
             } catch (e: Exception) {
@@ -639,19 +690,10 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     private fun disableByPm(params: Array<Int?>, batchAction: BatchAction): DisableResult {
         val result = DisableResult()
         val builder = StringBuilder()
-        val pm = mContext!!.getPackageManager()
-        for (i in params) {
-            if (i!! >= mAdapter!!.itemCount) continue
-            val entry: T = mAdapter!!.getItem(i) ?: continue
-            val cName = ComponentName(entry.packageName!!, entry.className!!)
-            val enableTarget = when (batchAction) {
-                BatchAction.ENABLE -> true
-                BatchAction.DISABLE -> false
-                BatchAction.TOGGLE -> pm.getComponentEnabledSetting(cName) > PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-            }
+        for ((cName, enableTarget) in resolveTargetStates(params, batchAction)) {
             builder.append(if (enableTarget) "pm enable " else "pm disable ")
-            builder.append(entry.packageName).append("/")
-                .append(Matcher.quoteReplacement(entry.className)).append("\n")
+                .append(RootUtil.quoteSh(cName.flattenToString()))
+                .append("\n")
         }
 
         if (RootUtil.isRootGrantedOrInit()) {

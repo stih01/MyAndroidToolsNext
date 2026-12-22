@@ -4,11 +4,12 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.content.res.AssetManager
 import android.content.res.XmlResourceParser
 import android.os.Environment
 import android.util.Log
+import androidx.annotation.StringRes
 import com.topjohnwu.superuser.Shell
+import myandroidtools.next.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -60,10 +61,6 @@ object ComponentBackupManager {
     private const val PM_CHUNK_SIZE = 80
     private const val MARKER_BEGIN = "__MAT_B__"
     private const val MARKER_END = "__MAT_E__"
-
-    private val addAssetPathMethod by lazy {
-        AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-    }
 
     private val componentNotFoundRegex =
         Regex("Component class [^ ]+ does not exist in [^ ]+")
@@ -144,7 +141,14 @@ object ComponentBackupManager {
     enum class BackupErrorType {
         ROOT_UNAVAILABLE,
         EMPTY_TYPES,
-        IO_ERROR
+        IO_ERROR;
+
+        @StringRes
+        fun toMessageRes(): Int = when (this) {
+            ROOT_UNAVAILABLE -> R.string.failed_to_gain_root
+            EMPTY_TYPES -> R.string.backup_no_types_selected
+            IO_ERROR -> R.string.operation_failed
+        }
     }
 
     data class RestoreIssue(
@@ -313,57 +317,49 @@ object ComponentBackupManager {
     ): List<BackupComponent> {
         val result = ArrayList<BackupComponent>()
         val isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-        var parser: XmlResourceParser? = null
         try {
-            val targetContext = context.createPackageContext(aInfo.packageName, 0)
-            val assetManager = targetContext.assets
-            val cookie = addAssetPathMethod.invoke(assetManager, aInfo.sourceDir) as Int
-            parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
-            val resources = targetContext.resources
+            ComponentInspector.openManifestXml(context, aInfo.packageName, aInfo.sourceDir)?.use { handle ->
+                val parser = handle.parser
+                val resources = handle.resources
+                var eventType: Int
+                while (parser.next().also { eventType = it } != XmlResourceParser.END_DOCUMENT) {
+                    if (eventType != XmlResourceParser.START_TAG) continue
+                    val kind = when (parser.name) {
+                        "service" -> ComponentKind.SERVICE
+                        "receiver" -> ComponentKind.RECEIVER
+                        "activity", "activity-alias" -> ComponentKind.ACTIVITY
+                        "provider" -> ComponentKind.PROVIDER
+                        else -> null
+                    } ?: continue
+                    if (kind !in types) continue
 
-            var eventType: Int
-            while (parser.next().also { eventType = it } != XmlResourceParser.END_DOCUMENT) {
-                if (eventType != XmlResourceParser.START_TAG) continue
-                val kind = when (parser.name) {
-                    "service" -> ComponentKind.SERVICE
-                    "receiver" -> ComponentKind.RECEIVER
-                    "activity", "activity-alias" -> ComponentKind.ACTIVITY
-                    "provider" -> ComponentKind.PROVIDER
-                    else -> null
-                } ?: continue
-                if (kind !in types) continue
-
-                val rawName = ComponentInspector.getAttributeValueByName(parser, resources, "name")
-                    ?: continue
-                val className = normalizeClassName(aInfo.packageName, rawName)
-                val state = try {
-                    pm.getComponentEnabledSetting(ComponentName(aInfo.packageName, className))
-                } catch (_: Exception) {
-                    continue
-                }
-                // Только явно отключённые (DISABLED, DISABLED_USER, DISABLED_UNTIL_USED).
-                // DEFAULT (в т.ч. android:enabled="false" в манифесте) игнорируем.
-                if (state > PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                    result.add(
-                        BackupComponent(
-                            packageName = aInfo.packageName,
-                            className = className,
-                            type = kind,
-                            isSystem = isSystem,
-                            state = state
+                    val rawName = ComponentInspector.getAttributeValueByName(parser, resources, "name")
+                        ?: continue
+                    val className = ComponentInspector.normalizeClassName(aInfo.packageName, rawName)
+                    val state = try {
+                        pm.getComponentEnabledSetting(ComponentName(aInfo.packageName, className))
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    // Только явно отключённые (DISABLED, DISABLED_USER, DISABLED_UNTIL_USED).
+                    // DEFAULT (в т.ч. android:enabled="false" в манифесте) игнорируем.
+                    if (state > PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                        result.add(
+                            BackupComponent(
+                                packageName = aInfo.packageName,
+                                className = className,
+                                type = kind,
+                                isSystem = isSystem,
+                                state = state
+                            )
                         )
-                    )
+                    }
                 }
             }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "collectPmDisabledForApp skipped ${aInfo.packageName}: ${e.message}")
-        } finally {
-            try {
-                parser?.close()
-            } catch (_: Exception) {
-            }
         }
         return result
     }
@@ -433,7 +429,7 @@ object ComponentBackupManager {
                 if (only3rd && targetPackage.isNullOrEmpty() && isSysNullable) continue
                 for (rawCls in classSet) {
                     if (rawCls.isNullOrEmpty()) continue
-                    val normalized = normalizeClassName(pkg, rawCls)
+                    val normalized = ComponentInspector.normalizeClassName(pkg, rawCls)
                     dedup["$pkg/$normalized#${kind.key}"] = BackupComponent(
                         packageName = pkg,
                         className = normalized,
@@ -525,7 +521,7 @@ object ComponentBackupManager {
             components.add(
                 BackupComponent(
                     packageName = pkg,
-                    className = normalizeClassName(pkg, rawCls),
+                    className = ComponentInspector.normalizeClassName(pkg, rawCls),
                     type = kind,
                     isSystem = isSystem,
                     state = state
@@ -980,11 +976,5 @@ object ComponentBackupManager {
             skipped = skipped,
             issues = issues
         )
-    }
-
-    fun normalizeClassName(packageName: String, rawClassName: String): String = when {
-        rawClassName.startsWith(".") -> packageName + rawClassName
-        !rawClassName.contains('.') -> "$packageName.$rawClassName"
-        else -> rawClassName
     }
 }

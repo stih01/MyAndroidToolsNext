@@ -111,6 +111,14 @@
     <color name="log_badge_error_bg_dark">#331922</color>
     <color name="log_badge_error_fg_dark">#FB7185</color>
 
+    <!-- Semantic status indicators (independent of theme accent) -->
+    <color name="status_active_light">#16A34A</color>
+    <color name="status_active_dark">#22C55E</color>
+    <color name="status_inactive_light">#E11D48</color>
+    <color name="status_inactive_dark">#FB7185</color>
+    <color name="status_glyph_light">#FFFFFF</color>
+    <color name="status_glyph_dark">#0F172A</color>
+
     <color name="floating_background_default">#50000000</color>
     <color name="splash_dark_background">#161B22</color>
     <color name="dark_black">#161B22</color>

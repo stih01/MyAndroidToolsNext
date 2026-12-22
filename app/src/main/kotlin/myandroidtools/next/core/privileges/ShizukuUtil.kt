@@ -130,6 +130,20 @@ object ShizukuUtil {
     }
 
     /**
+     * Синхронно проверяет, запущен ли Shizuku и выдано ли разрешение приложению.
+     */
+    @JvmStatic
+    fun isAuthorisedSync(): Boolean {
+        return try {
+            Shizuku.pingBinder() &&
+                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (e: Throwable) {
+            Log.e(TAG, "Shizuku check error", e)
+            false
+        }
+    }
+
+    /**
      * Проверяет, авторизован ли Shizuku.
      *
      * @return true, если Shizuku авторизован, иначе false
@@ -137,18 +151,7 @@ object ShizukuUtil {
     @JvmStatic
     suspend fun isAuthorised(): Boolean {
         return withContext(Dispatchers.IO) {
-            var isAuthorized = false
-            try {
-                if (Shizuku.pingBinder()) {
-                    isAuthorized =
-                        Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                Log.e(TAG, "Shizuku check error", e)
-            }
-            isAuthorized
+            isAuthorisedSync()
         }
     }
 

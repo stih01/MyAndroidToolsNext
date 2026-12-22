@@ -3,8 +3,6 @@ package myandroidtools.next.feature.runtime
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -346,16 +344,20 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
         val ctx = context ?: return
         val dot = statusDot ?: return
         val tv = statusText ?: return
+        val isNight = UiUtils.isSystemNightMode(ctx)
         if (isUserPaused) {
             tv.setText(R.string.log_paused_status)
             val color = ContextCompat.getColor(
                 ctx,
-                if (UiUtils.isSystemNightMode(ctx)) R.color.log_badge_warn_fg_dark else R.color.log_badge_warn_fg_light
+                if (isNight) R.color.log_badge_warn_fg_dark else R.color.log_badge_warn_fg_light
             )
             ViewCompat.setBackgroundTintList(dot, ColorStateList.valueOf(color))
         } else {
             tv.setText(R.string.log_live_status)
-            val color = UiUtils.getColorFromAttr(ctx, R.attr.matAccentColor)
+            val color = ContextCompat.getColor(
+                ctx,
+                if (isNight) R.color.status_active_dark else R.color.status_active_light
+            )
             ViewCompat.setBackgroundTintList(dot, ColorStateList.valueOf(color))
         }
     }
@@ -727,10 +729,8 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
                 .setTitle(R.string.detail)
                 .setView(root)
                 .setNeutralButton(R.string.copy) { _, _ ->
-                    val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     val formatted = "$time $levelVal/$tag($pid): $log"
-                    cm.setPrimaryClip(ClipData.newPlainText("logcat", formatted))
-                    Toast.makeText(ctx, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+                    UiUtils.copyToClipboard(ctx, formatted, label = "logcat")
                 }
                 .setPositiveButton(R.string.close, null)
                 .create()

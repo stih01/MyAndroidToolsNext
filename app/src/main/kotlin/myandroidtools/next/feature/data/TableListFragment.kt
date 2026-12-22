@@ -1,7 +1,5 @@
 package myandroidtools.next.feature.data
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
@@ -33,6 +31,7 @@ import java.io.File
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.ui.theme.UiUtils
 
 class TableListFragment : SearchWithToolbarRecyclerFragment() {
     private var mAdapter: TableAdapter? = null
@@ -65,7 +64,7 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        return inflater.inflate(R.layout.fragment_table_list, container, false)
+        return inflater.inflate(R.layout.fragment_path_status_recycler_list, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -82,9 +81,7 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
         val path = fullDbPath
         pathText?.text = path
         pathText?.setOnClickListener {
-            val cm = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
-            cm?.setPrimaryClip(ClipData.newPlainText("db_path", path))
-            Toast.makeText(requireContext(), R.string.copy_toast, Toast.LENGTH_SHORT).show()
+            UiUtils.copyToClipboard(requireContext(), path, label = "db_path")
         }
 
         setSearchHint(getString(R.string.db_tables_search_hint))

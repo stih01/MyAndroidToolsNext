@@ -26,7 +26,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import myandroidtools.next.R
 import myandroidtools.next.core.data.ComponentBackupManager
-import myandroidtools.next.core.data.ComponentBackupManager.BackupErrorType
 import myandroidtools.next.core.data.ComponentBackupManager.BackupResult
 import myandroidtools.next.core.data.ComponentBackupManager.ComponentKind
 import myandroidtools.next.core.privileges.IfwUtil
@@ -280,12 +279,11 @@ class AppInfoForManageFragment : BaseFragment() {
                         ).show()
                     }
                     is BackupResult.Error -> {
-                        val msgRes = when (result.errorType) {
-                            BackupErrorType.ROOT_UNAVAILABLE -> R.string.failed_to_gain_root
-                            BackupErrorType.EMPTY_TYPES -> R.string.backup_no_types_selected
-                            BackupErrorType.IO_ERROR -> R.string.operation_failed
-                        }
-                        Toast.makeText(requireContext(), msgRes, Toast.LENGTH_LONG).show()
+                        Toast.makeText(
+                            requireContext(),
+                            result.errorType.toMessageRes(),
+                            Toast.LENGTH_LONG
+                        ).show()
                     }
                 }
             } catch (e: CancellationException) {

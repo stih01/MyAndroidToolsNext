@@ -316,7 +316,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
                             ifwOk = true
                         }
                     }
-                    val (thirdParty, system) = scanComponentsSplitAsync(ctx, type, cType, isIfw, loadedIfw)
+                    val (thirdParty, system) = scanComponentsSplit(ctx, type, cType, isIfw, loadedIfw)
                     LoadResult(thirdParty, system, isIfw, loadedIfw, ifwOk)
                 }
 
@@ -435,7 +435,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
             return SearchComponentInAllParentFragment().apply { arguments = args }
         }
 
-        internal suspend fun scanComponentsSplitAsync(
+        internal suspend fun scanComponentsSplit(
             ctx: Context,
             type: Int,
             cType: Int,
@@ -464,6 +464,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
                     entry.isSystem = isSystem
                     entry.packageName = aInfo.packageName
                     entry.className = model.className
+                    entry.enabledInManifest = model.enabledInManifest
                     entry.label = appLabel
                     if (isIfw) {
                         entry.isIfwed = IfwUtil.isComponentInIfw(
@@ -484,63 +485,6 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
             for (pair in perPackage) {
                 if (pair == null) continue
                 if (pair.first) system.addAll(pair.second) else thirdParty.addAll(pair.second)
-            }
-            val comparator = Comparator<CnEntry?> { lhs, rhs ->
-                var result = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)
-                if (result == 0) {
-                    result = ComponentInspector.compareSimpleClassNames(lhs.className!!, rhs.className!!)
-                }
-                result
-            }
-            thirdParty.sortWith(comparator)
-            system.sortWith(comparator)
-            return Pair(thirdParty, system)
-        }
-
-        internal fun scanComponentsSplit(
-            ctx: Context,
-            type: Int,
-            cType: Int,
-            isIfw: Boolean,
-            ifwEntry: IfwEntry?
-        ): Pair<MutableList<CnEntry?>, MutableList<CnEntry?>> {
-            val thirdParty: MutableList<CnEntry?> = ArrayList()
-            val system: MutableList<CnEntry?> = ArrayList()
-            val pm = ctx.packageManager
-            val pkgInfos = pm.getInstalledPackages(0)
-            for (pkgInfo in pkgInfos) {
-                val aInfo = pkgInfo?.applicationInfo ?: continue
-                val isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
-                val models = ComponentInspector.getComponentModels(
-                    ctx,
-                    aInfo.packageName,
-                    type,
-                    aInfo.sourceDir,
-                    sort = false,
-                    lastUpdateTime = pkgInfo.lastUpdateTime
-                )
-                if (models.isEmpty()) continue
-                val appLabel = ComponentInspector.getAppLabel(pm, aInfo)
-                val targetList = if (isSystem) system else thirdParty
-                for (model in models) {
-                    if (model == null) continue
-                    val entry = CnEntry()
-                    entry.isSystem = isSystem
-                    entry.packageName = aInfo.packageName
-                    entry.className = model.className
-                    entry.label = appLabel
-                    if (isIfw) {
-                        entry.isIfwed = IfwUtil.isComponentInIfw(
-                            entry.packageName!!,
-                            model.className,
-                            cType,
-                            ifwEntry
-                        )
-                    } else {
-                        entry.enabled = ComponentInspector.isComponentEnabled(model, pm)
-                    }
-                    targetList.add(entry)
-                }
             }
             val comparator = Comparator<CnEntry?> { lhs, rhs ->
                 var result = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)

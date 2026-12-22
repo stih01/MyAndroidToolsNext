@@ -1,8 +1,6 @@
 package myandroidtools.next.feature.data
 
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Typeface
 import android.os.Bundle
@@ -64,7 +62,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View? {
-        return inflater.inflate(R.layout.fragment_sprefs, container, false)
+        return inflater.inflate(R.layout.fragment_path_status_recycler_list, container, false)
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -91,7 +89,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             pathText?.text = path
             pathText?.setOnClickListener {
                 val valueToCopy = fullPath ?: return@setOnClickListener
-                copyToClipboard(requireContext(), valueToCopy)
+                UiUtils.copyToClipboard(requireContext(), valueToCopy, label = "preference")
             }
         }
 
@@ -424,7 +422,7 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
             nameView.text = nameString
 
             rootView.findViewById<View>(R.id.name_container).setOnClickListener {
-                copyToClipboard(ctx, nameString)
+                UiUtils.copyToClipboard(ctx, nameString, label = "preference")
             }
 
             val setHint = rootView.findViewById<TextView>(R.id.set_hint)
@@ -803,12 +801,6 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                 }
                 else -> raw
             }
-        }
-
-        private fun copyToClipboard(context: Context, text: String) {
-            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager?
-            cm?.setPrimaryClip(ClipData.newPlainText("preference", text))
-            Toast.makeText(context, R.string.copy_toast, Toast.LENGTH_SHORT).show()
         }
     }
 }

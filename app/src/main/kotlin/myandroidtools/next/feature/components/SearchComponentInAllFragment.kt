@@ -290,32 +290,10 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         if (targetIfw == null || targetIfw === IfwEntry.ROOT_ERROR) {
             return false
         }
-        val grouped = LinkedHashMap<String, MutableList<Int>>()
-        val itemCount = mAdpater?.itemCount ?: 0
-        for (pos in positions) {
-            if (pos == null || pos < 0 || pos >= itemCount) continue
-            val entry = mAdpater!!.getItem(pos) ?: continue
-            val pkg = entry.packageName ?: continue
-            grouped.getOrPut(pkg) { ArrayList() }.add(pos)
-        }
-        for ((pkg, pkgPositions) in grouped) {
-            val saved = IfwUtil.saveComponentIfw(
-                mContext!!,
-                pkg,
-                targetIfw,
-                mAdpater!!,
-                cType,
-                tempDir,
-                *pkgPositions.toIntArray()
-            )
-            if (!saved) {
-                return false
-            }
-        }
-        return true
+        return saveGroupedIfw(positions, cType, tempDir, targetIfw, mAdpater!!)
     }
 
-    override fun loadData(): MutableList<CnEntry?> {
+    override suspend fun loadData(): MutableList<CnEntry?> {
         val ctx = mContext ?: return ArrayList()
         val isIfw = isSupportIfw && RootUtil.isPmByIfw(ctx)
         if (isIfw) {

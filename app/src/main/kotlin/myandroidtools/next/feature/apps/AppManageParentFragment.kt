@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.feature.components.ComponentInspector
 
 class AppManageParentFragment : BaseFragment() {
@@ -114,7 +115,8 @@ class AppManageParentFragment : BaseFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    val pm = mContext!!.packageManager
+                    val appContext = mContext?.applicationContext ?: return@withContext
+                    val pm = appContext.packageManager
                     val aInfos = pm.getInstalledApplications(0)
 
                     // Множество установленных пакетов: pm list packages -u выводит
@@ -125,7 +127,7 @@ class AppManageParentFragment : BaseFragment() {
                         installedNames.add(aInfo.packageName)
                     }
 
-                    val db = getInstance(mContext?.applicationContext).writableDatabase
+                    val db = getInstance(appContext).writableDatabase
                     db.transaction {
                         delete("app_manage", null, null)
                         for (aInfo in aInfos) {
@@ -147,7 +149,7 @@ class AppManageParentFragment : BaseFragment() {
                         }
                         // Синхронизируем «корзину» удалённых с фактическим
                         // состоянием PackageManager (см. importSoftUninstalledPackages).
-                        importSoftUninstalledPackages(this, pm, installedNames)
+                        importSoftUninstalledPackages(appContext, this, pm, installedNames)
                     }
                 }
                 // onComplete: выполняется на главном потоке после успешного withContext
@@ -179,6 +181,7 @@ class AppManageParentFragment : BaseFragment() {
     // оставшиеся в системе — они восстанавливаются через pm install-existing.
     // Вызывается внутри транзакции пересборки app_manage.
     private fun importSoftUninstalledPackages(
+        appContext: Context,
         db: SQLiteDatabase,
         pm: PackageManager,
         installedNames: Set<String>
@@ -192,7 +195,18 @@ class AppManageParentFragment : BaseFragment() {
             null
         )
 
-        val out = RootUtil.runRootCommandForResult("pm list packages -u") ?: return
+        val out: List<String?> = if (RootUtil.isPmByShizuku(appContext)) {
+            if (ShizukuUtil.isAuthorisedSync()) {
+                ShizukuUtil.runShizukuCommandForFullResult("pm list packages -u")
+                    ?.takeIf { it.exitCode == 0 }
+                    ?.out
+                    ?: return
+            } else {
+                return
+            }
+        } else {
+            RootUtil.runRootCommandForResult("pm list packages -u") ?: return
+        }
         for (line in out) {
             if (line == null || !line.startsWith("package:")) {
                 continue

@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.text.TextUtils
 import android.util.Log
 import android.view.Menu
@@ -14,10 +16,15 @@ import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.Toolbar
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
+import androidx.core.text.HtmlCompat
+import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
 import androidx.lifecycle.lifecycleScope
@@ -201,28 +208,53 @@ object ToolbarStyleHelper {
         badge.text = label
         badge.visibility = View.VISIBLE
 
-        val textColor = UiUtils.getColorFromAttr(
-            context,
-            if (isActive) R.attr.matTintTextColor else R.attr.matTextPrimaryColor
-        )
-        val dotColor = UiUtils.getColorFromAttr(
-            context,
-            if (isActive) R.attr.matAccentColor else R.attr.matTextSecondaryColor
-        )
-        val chevronColor = UiUtils.getColorFromAttr(
-            context,
-            if (isActive) R.attr.matTintTextColor else R.attr.matTextSecondaryColor
-        )
+        val textColor = UiUtils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
+        val chevronColor = UiUtils.getColorFromAttr(context, R.attr.matTextSecondaryColor)
         badge.setTextColor(textColor)
 
-        val dot = AppCompatResources.getDrawable(context, R.drawable.ic_channel_dot)
-            ?.mutate()
-            ?.let { DrawableCompat.wrap(it).also { d -> DrawableCompat.setTint(d, dotColor) } }
+        val isNight = UiUtils.isSystemNightMode(context)
+        val statusColor = ContextCompat.getColor(
+            context,
+            when {
+                isActive && isNight -> R.color.status_active_dark
+                isActive -> R.color.status_active_light
+                isNight -> R.color.status_inactive_dark
+                else -> R.color.status_inactive_light
+            }
+        )
+        val glyphColor = ContextCompat.getColor(
+            context,
+            if (isNight) R.color.status_glyph_dark else R.color.status_glyph_light
+        )
+
+        val statusIcon = createChannelStatusDrawable(context, isActive, statusColor, glyphColor)
         val trailing = AppCompatResources.getDrawable(context, trailingIconRes)
             ?.mutate()
             ?.let { DrawableCompat.wrap(it).also { d -> DrawableCompat.setTint(d, chevronColor) } }
 
-        badge.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, trailing, null)
+        badge.setCompoundDrawablesRelativeWithIntrinsicBounds(statusIcon, null, trailing, null)
+    }
+
+    private fun createChannelStatusDrawable(
+        context: Context,
+        isActive: Boolean,
+        bgColor: Int,
+        glyphColor: Int
+    ): Drawable? {
+        val bg = AppCompatResources.getDrawable(context, R.drawable.ic_channel_status_circle)
+            ?.mutate()
+            ?.let { DrawableCompat.wrap(it).also { d -> DrawableCompat.setTint(d, bgColor) } }
+            ?: return null
+        val glyphRes = if (isActive) {
+            R.drawable.ic_channel_status_check
+        } else {
+            R.drawable.ic_channel_status_cross
+        }
+        val glyph = AppCompatResources.getDrawable(context, glyphRes)
+            ?.mutate()
+            ?.let { DrawableCompat.wrap(it).also { d -> DrawableCompat.setTint(d, glyphColor) } }
+            ?: return bg
+        return LayerDrawable(arrayOf(bg, glyph))
     }
 
     private fun showChannelPicker(
@@ -244,9 +276,40 @@ object ToolbarStyleHelper {
                         applySelectedChannel(which, badge, trailingIconRes, onChanged)
                     }
                     verifyRootAccessIfUnknown(badge, trailingIconRes, onChanged)
+                    if (which == BaseActivity.PM_CHANNEL_IFW) {
+                        showIfwWarningIfNeeded(context)
+                    }
                 }
             }
+            .setNeutralButton(R.string.channel_help_button) { dialog, _ ->
+                dialog.dismiss()
+                showChannelHelpDialog(context, badge, trailingIconRes, onChanged)
+            }
             .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun showChannelHelpDialog(
+        context: Context,
+        badge: TextView,
+        trailingIconRes: Int,
+        onChanged: (() -> Unit)?
+    ) {
+        val reopenPicker = {
+            val activity = context as? Activity
+            if (activity == null || (!activity.isFinishing && !activity.isDestroyed)) {
+                showChannelPicker(context, badge, trailingIconRes, onChanged)
+            }
+        }
+        val message = HtmlCompat.fromHtml(
+            context.getString(R.string.channel_help_message),
+            HtmlCompat.FROM_HTML_MODE_LEGACY
+        )
+        AlertDialog.Builder(context)
+            .setTitle(R.string.channel_help_title)
+            .setMessage(message)
+            .setPositiveButton(R.string.channel_help_close) { _, _ -> reopenPicker() }
+            .setOnCancelListener { reopenPicker() }
             .show()
     }
 
@@ -336,6 +399,19 @@ object ToolbarStyleHelper {
         }
     }
 
+    private fun showIfwWarningIfNeeded(context: Context) {
+        val prefs = MatApp.defaultPrefs
+        if (prefs.getBoolean(PREFERENCE_IFW_WARNING_SHOWN, false)) return
+        prefs.edit()
+            .putBoolean(PREFERENCE_IFW_WARNING_SHOWN, true)
+            .apply()
+        AlertDialog.Builder(context)
+            .setTitle(R.string.ifw_warning_title)
+            .setMessage(R.string.ifw_warning_message)
+            .setPositiveButton(R.string.ifw_warning_confirm, null)
+            .show()
+    }
+
     private fun verifyRootAccessIfUnknown(
         badge: TextView,
         trailingIconRes: Int,
@@ -357,7 +433,44 @@ object ToolbarStyleHelper {
         }
     }
 
+    fun attachActionBar(fragment: Fragment, toolbar: Toolbar?): ActionBar? {
+        if (toolbar == null) return null
+        val activity = fragment.activity as? AppCompatActivity ?: return null
+        activity.setSupportActionBar(toolbar)
+        val actionBar = activity.supportActionBar
+        actionBar?.setDisplayHomeAsUpEnabled(true)
+        setup(toolbar)
+        return actionBar
+    }
+
+    fun initActionBar(
+        actionBar: ActionBar?,
+        toolbar: Toolbar?,
+        iconType: Int,
+        title: String?
+    ) {
+        if (actionBar == null) return
+        if (title == null) {
+            actionBar.setTitle(R.string.app_name)
+        } else {
+            actionBar.title = title
+        }
+        val indicatorRes = when (iconType) {
+            1 -> R.drawable.ic_arrow_back_white_24dp
+            2 -> R.drawable.ic_close_white_24dp
+            else -> R.drawable.ic_menu_white
+        }
+        actionBar.setHomeAsUpIndicator(indicatorRes)
+        tintToolbarIcons(toolbar)
+    }
+
+    fun setToolbarLogo(actionBar: ActionBar?, toolbar: Toolbar?, packageName: String?) {
+        if (actionBar == null) return
+        setToolbarLogo(toolbar, packageName)
+    }
+
     private const val SHIZUKU_PERMISSION_REQUEST_CODE = 0
+    private const val PREFERENCE_IFW_WARNING_SHOWN = "ifw_implicit_warning_shown"
 
     /**
      * Перекрашивает AppCompat statusGuard (по умолчанию чёрный/серый) в цвет начала градиента шапки,

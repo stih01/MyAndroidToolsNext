@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.content.res.AssetManager
 import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.database.sqlite.SQLiteDatabase
@@ -302,25 +301,18 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
         appName: String?
     ) {
         try {
-            val targetContent = mContext!!.createPackageContext(packageName, 0)
-            val assetManager = targetContent.assets
             val sourceDir = pm.getApplicationInfo(packageName, 0).sourceDir
-            val addAssetPath =
-                AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-            val cookie = addAssetPath.invoke(assetManager, sourceDir) as Int
-            assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml").use { parser ->
-                val resources = targetContent.resources
+            ComponentInspector.openManifestXml(mContext!!, packageName, sourceDir)?.use { handle ->
+                val parser = handle.parser
+                val resources = handle.resources
                 var type: Int
                 while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
                     if (type == XmlPullParser.START_TAG && "receiver" == parser.name) {
                         val entry = ReceiverEntry()
                         entry.packageName = packageName
-                        entry.className = ComponentInspector.getAttributeValueByName(parser, resources, "name")
-                        if (entry.className == null) continue
-                        if (!entry.className!!.contains(".")) entry.className =
-                            packageName + "." + entry.className
-                        else if (entry.className!!.startsWith(".")) entry.className =
-                            packageName + entry.className
+                        val rawName = ComponentInspector.getAttributeValueByName(parser, resources, "name")
+                            ?: continue
+                        entry.className = ComponentInspector.normalizeClassName(packageName, rawName)
                         entry.enabledInManifest =
                             parser.getAttributeBooleanValue(ANDROID_RESOURCES, "enabled", true)
                         parseActionTags(parser, resources, db, appName, entry, pm)

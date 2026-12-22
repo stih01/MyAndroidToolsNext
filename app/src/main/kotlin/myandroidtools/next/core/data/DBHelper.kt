@@ -75,13 +75,23 @@ class DBHelper private constructor(context: Context?) :
 
         @JvmStatic
         fun updateReceiver(entry: ComponentEntry, db: SQLiteDatabase) {
+            updateReceiver(entry.packageName, entry.className, entry.enabled, db)
+        }
+
+        @JvmStatic
+        fun updateReceiver(
+            packageName: String?,
+            className: String?,
+            enabled: Boolean,
+            db: SQLiteDatabase
+        ) {
             val values = ContentValues()
-            values.put(RECEIVER_TABLE_COLUMNS[5], if (entry.enabled) 1 else 0)
+            values.put(RECEIVER_TABLE_COLUMNS[5], if (enabled) 1 else 0)
             db.update(
                 RECEIVER_TABLE_NAME,
                 values,
                 "class_name=? and package_name=?",
-                arrayOf(entry.className, entry.packageName)
+                arrayOf(className, packageName)
             )
         }
     }

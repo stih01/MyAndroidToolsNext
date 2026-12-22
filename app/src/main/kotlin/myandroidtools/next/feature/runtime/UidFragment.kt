@@ -12,24 +12,31 @@ import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
+import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.system.ApkIconLoader
+import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.Objects
 import java.util.regex.Pattern
-import myandroidtools.next.core.privileges.RootUtil
 
 class UidFragment : SearchWithToolbarRecyclerFragment() {
-    private val pattern: Pattern = Pattern.compile("[\\d,]+,i,uid,(\\d+),([\\w.]+)")
+    private val pattern: Pattern = Pattern.compile("[\\d,]+,i,uid,(\\d+),\"?([\\w.-]+)\"?")
     private val mIconLoader = ApkIconLoader.instance
     private var mAdapter: UidAdapter? = null
+    private var loadJob: Job? = null
+    private var loadedChannel: Int? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -39,23 +46,49 @@ class UidFragment : SearchWithToolbarRecyclerFragment() {
 
         initActionbar(0, getString(R.string.uid))
         startLoadBatteryStats()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RootUtil.channelFlow.collect { channel ->
+                    if (loadedChannel != null && loadedChannel != channel) {
+                        startLoadBatteryStats()
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onDestroyView() {
+        loadJob?.cancel()
+        loadJob = null
+        mAdapter = null
+        super.onDestroyView()
     }
 
     private fun startLoadBatteryStats() {
-        viewLifecycleOwner.lifecycleScope.launch {
+        val taskChannel = RootUtil.channelFlow.value
+        val useShizuku = taskChannel == BaseActivity.PM_CHANNEL_SHIZUKU
+        loadJob?.cancel()
+        loadJob = viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
                 val result = withContext(Dispatchers.IO) {
-                    loadBatteryStatsInternal()
+                    loadBatteryStatsInternal(useShizuku)
                 }
+                loadedChannel = taskChannel
                 if (result == null) {
-                    Toast.makeText(
-                        context,
-                        R.string.failed_to_gain_root,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    val errRes = if (useShizuku) {
+                        R.string.restore_shizuku_unavailable
+                    } else {
+                        R.string.failed_to_gain_root
+                    }
+                    setEmptyText(getString(errRes))
+                    mAdapter?.setData(mutableListOf())
+                    setListShown(true, isResumed)
+                    Toast.makeText(context, errRes, Toast.LENGTH_SHORT).show()
                 } else {
-                    mAdapter!!.setData(result)
+                    setEmptyText(getString(R.string.empty))
+                    mAdapter?.setData(result)
                     setListShown(true, isResumed)
                 }
             } catch (e: CancellationException) {
@@ -67,14 +100,19 @@ class UidFragment : SearchWithToolbarRecyclerFragment() {
         }
     }
 
-    private fun loadBatteryStatsInternal(): MutableList<UidEntry?>? {
-        val sCommand = "dumpsys batterystats --checkin\n"
-
-        val suResult = RootUtil.runRootCommandForResult(sCommand) ?: return null
+    private fun loadBatteryStatsInternal(useShizuku: Boolean): MutableList<UidEntry?>? {
+        val sCommand = "dumpsys batterystats --checkin"
+        val rawResult = if (useShizuku) {
+            if (!ShizukuUtil.isAuthorisedSync()) null
+            else ShizukuUtil.runShizukuCommandForAllResult(sCommand)
+        } else {
+            RootUtil.runRootCommandForResult(sCommand)
+        } ?: return null
 
         val result: MutableList<UidEntry?> = ArrayList()
-        for (line in suResult) {
-            val matcher = pattern.matcher(line)
+        for (line in rawResult) {
+            val trimmed = line?.trim() ?: continue
+            val matcher = pattern.matcher(trimmed)
             if (matcher.matches()) {
                 val entry = UidEntry()
                 entry.packageName = matcher.group(2)

@@ -1,136 +1,39 @@
 package myandroidtools.next.feature.components
 
-import android.content.Context
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
-import androidx.recyclerview.widget.RecyclerView
-import myandroidtools.next.R
 import myandroidtools.next.core.model.ComponentEntry
-import myandroidtools.next.core.ui.list.AbstractComponentAdapter
-import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
-import myandroidtools.next.core.ui.list.MultiSelectionUtils
-import myandroidtools.next.core.ui.base.MultiSectionWithToolbarRecyclerFragment
-import java.util.Objects
 
-class ProviderRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<ComponentEntry>() {
-    private var mAdapter: ProviderAdapter? = null
-    private var packageName: String? = null
-    private var mContext: Context? = null
+class ProviderRecyclerListFragment : PackageComponentListFragment<ComponentEntry>() {
 
-    override fun onAttach(context: Context) {
-        super.onAttach(context)
-        mContext = context
-    }
+    override val logTag: String = "ProviderRecyclerLF"
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val data = arguments
-        packageName = Objects.requireNonNull<Bundle?>(data).getString("packageName")
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        setToolbarLogo(packageName)
-    }
-
-    override fun generateAdapter(): AbstractComponentAdapter<ComponentEntry?> {
-        mAdapter = ProviderAdapter(mContext)
-        @Suppress("UNCHECKED_CAST")
-        return mAdapter as AbstractComponentAdapter<ComponentEntry?>
-    }
-
-    override fun reloadData(vararg checkedItemPositions: Int?) {
-        mAdapter!!.setData(loadData())
-        reapplySearchFilterIfExpanded()
-    }
-
-    override fun disableByIfw(vararg positions: Int?): Boolean {
-        return false
-    }
-
-    override fun loadData(): MutableList<ComponentEntry?> {
+    override suspend fun loadData(): MutableList<ComponentEntry?> {
+        val ctx = hostContext!!
+        val pkg = packageName!!
         val result: MutableList<ComponentEntry?> = ArrayList()
-
-        val pm = mContext!!.getPackageManager()
-        val models = ComponentInspector.getComponentModels(mContext!!, packageName!!, 3)
+        val pm = ctx.packageManager
+        val models = ComponentInspector.getComponentModels(ctx, pkg, 3)
         for (model in models) {
-            if (model == null) {
-                continue
+            if (model == null) continue
+            val entry = ComponentEntry().apply {
+                packageName = model.packageName
+                className = model.className
+                enabledInManifest = model.enabledInManifest
+                enabled = ComponentInspector.isComponentEnabled(model, pm)
             }
-            val entry = ComponentEntry()
-            entry.packageName = model.packageName
-            entry.className = model.className
-            entry.enabled = ComponentInspector.isComponentEnabled(model, pm)
             result.add(entry)
         }
 
-        result.sortWith(Comparator { lhs: ComponentEntry?, rhs: ComponentEntry? ->
+        result.sortWith { lhs, rhs ->
             ComponentInspector.compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
-        })
+        }
         return result
-    }
-
-    private inner class ProviderAdapter(context: Context?) :
-        AbstractComponentAdapter<ComponentEntry>(context!!) {
-        override fun onCreateViewHolder(
-            parent: ViewGroup,
-            viewType: Int
-        ): RecyclerView.ViewHolder {
-            return BaseComponentViewHolder(
-                LayoutInflater.from(mContext)
-                    .inflate(R.layout.item_component_list, parent, false),
-                this@ProviderRecyclerListFragment
-            )
-        }
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            val vHolder = holder as BaseComponentViewHolder
-            val entry = getItem(position)
-
-            if (entry == null) {
-                vHolder.name.text = ""
-                vHolder.checkBox.isChecked = false
-                vHolder.isSelected = false
-                return
-            }
-
-            if (isFullName) {
-                vHolder.name.text = entry.className
-            } else {
-                vHolder.name.text = entry.className!!.substring(
-                    entry.className!!
-                        .lastIndexOf(".") + 1
-                )
-            }
-
-            vHolder.checkBox.setChecked(entry.enabled)
-            vHolder.name.setTextColor(if (entry.enabled) primaryTextColor else redTextColor)
-            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
-        }
-    }
-
-    private class BaseComponentViewHolder(
-        itemView: View,
-        private val fragment: ProviderRecyclerListFragment
-    ) : MultiSelectableViewHolder(itemView) {
-        val name: TextView = itemView.findViewById(R.id.name)
-        val checkBox: SwitchCompat = itemView.findViewById(R.id.checkbox)
-
-        override fun loadMultiController(): MultiSelectionUtils.Controller? {
-            return fragment.multiController
-        }
     }
 
     companion object {
         @JvmStatic
         fun newInstance(bundle: Bundle?): ProviderRecyclerListFragment {
-            val f = ProviderRecyclerListFragment()
-            f.setArguments(bundle)
-            return f
+            return ProviderRecyclerListFragment().apply { arguments = bundle }
         }
     }
 }

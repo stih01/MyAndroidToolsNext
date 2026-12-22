@@ -1,188 +1,94 @@
 package myandroidtools.next.feature.components
 
 import android.content.Context
-import android.content.res.XmlResourceParser
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.Log
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
-import androidx.appcompat.widget.SwitchCompat
 import androidx.core.database.sqlite.transaction
-import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.data.DBHelper.Companion.updateReceiver
-import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.model.ReceiverEntry
-import myandroidtools.next.core.ui.list.AbstractComponentAdapter
-import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
-import myandroidtools.next.core.ui.list.MultiSelectionUtils
-import myandroidtools.next.core.ui.base.MultiSectionWithToolbarRecyclerFragment
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import myandroidtools.next.core.privileges.IfwUtil
+import myandroidtools.next.core.privileges.RootUtil
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.IOException
-import java.util.Objects
-import myandroidtools.next.core.privileges.RootUtil
 
-class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<ReceiverEntry>() {
-    private var adapter: ReceiverAdapter? = null
-    private var packageName: String? = null
-    private var mContext: Context? = null
+class ReceiverRecyclerListFragment : PackageComponentListFragment<ReceiverEntry>() {
 
-    override fun onAttach(context: Context) {
-        super.onAttach(context)
-        mContext = context
-    }
+    override val itemLayoutRes: Int = R.layout.item_receiver_list
+    override val ifwFlag: Int = IfwUtil.COMPONENT_FLAG_RECEIVER
+    override val logTag: String = TAG
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        val data = arguments
-        packageName = Objects.requireNonNull<Bundle?>(data).getString("packageName")
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        setToolbarLogo(packageName)
-    }
-
-    override fun generateAdapter(): AbstractComponentAdapter<ReceiverEntry?> {
-        adapter = ReceiverAdapter(mContext)
-        @Suppress("UNCHECKED_CAST")
-        return adapter as AbstractComponentAdapter<ReceiverEntry?>
-    }
-
-    override fun reloadData(vararg checkedItemPositions: Int?) {
-        val context = mContext?.applicationContext
-        val adapterRef = adapter
-        val isIfw = context != null && RootUtil.isPmByIfw(context)
-        viewLifecycleOwner.lifecycleScope.launch {
-            try {
-                val data = withContext(Dispatchers.IO) {
-                    // В режиме IFW состояние ресиверов хранится в XML, а не в колонке
-                    // enabled таблицы receiver — не искажаем кэш БД фиктивными значениями.
-                    if (!isIfw && context != null) {
-                        val db = getInstance(context).writableDatabase
-                        db.transaction {
-                            for (position in checkedItemPositions) {
-                                val pos = position ?: continue
-                                val entry = adapterRef?.getItem(pos) ?: continue
-                                entry.enabled = !entry.enabled
-                                updateReceiver(entry, this)
-                            }
-                        }
-                    }
-                    loadData()
-                }
-                if (isAdded) {
-                    adapterRef?.setData(data)
-                    reapplySearchFilterIfExpanded()
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Reload receiver data failed", e)
+    override fun onAfterToggleIo(
+        appContext: Context,
+        updates: List<Pair<ReceiverEntry, Boolean>>
+    ) {
+        if (updates.isEmpty()) return
+        val db = getInstance(appContext).writableDatabase
+        db.transaction {
+            for ((entry, enabled) in updates) {
+                updateReceiver(entry.packageName, entry.className, enabled, this)
             }
         }
     }
 
-    override fun disableByIfw(vararg positions: Int?): Boolean {
-        val pkg = packageName ?: return false
-        val targetIfw = getOrReloadIfwEntry(pkg) ?: return false
-        return IfwUtil.saveComponentIfw(
-            mContext!!,
-            pkg,
-            targetIfw,
-            adapter!!,
-            IfwUtil.COMPONENT_FLAG_RECEIVER,
-            *positions.filterNotNull().toIntArray()
-        )
-    }
-
-    override val isSupportIfw: Boolean = true
-
-    override fun loadData(): MutableList<ReceiverEntry?> {
-        val isIfw = RootUtil.isPmByIfw(mContext!!)
+    override suspend fun loadData(): MutableList<ReceiverEntry?> {
+        val ctx = hostContext!!
+        val pkg = packageName!!
+        val isIfw = RootUtil.isPmByIfw(ctx)
         if (isIfw) {
-            loadDataForIfw(packageName!!)
+            loadDataForIfw(pkg)
         }
 
-        val pm = mContext!!.getPackageManager()
+        val pm = ctx.packageManager
         val result: MutableList<ReceiverEntry?> = ArrayList()
-
-        var parser: XmlResourceParser? = null
         try {
-            val targetContent = mContext!!.createPackageContext(packageName, 0)
-            val assetManager = targetContent.assets
-            val sourceDir = pm.getApplicationInfo(packageName!!, 0).sourceDir
-
-            val cookie = ComponentInspector.addAssetPathMethod.invoke(assetManager, sourceDir) as Int
-            parser = assetManager.openXmlResourceParser(
-                cookie, "AndroidManifest.xml"
-            )
-            val resources = targetContent.resources
-            val innerDepth = parser.depth
-            var type: Int
-            while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT &&
-                (type != XmlPullParser.END_TAG || parser.depth > innerDepth)
-            ) {
-                if (type == XmlPullParser.END_TAG || type == XmlPullParser.TEXT) {
-                    continue
-                }
-
-                if ("receiver" == parser.name) {
-                    val entry = ReceiverEntry()
-                    entry.packageName = packageName
-                    entry.className = ComponentInspector.getAttributeValueByName(parser, resources, "name")
-
-                    if (entry.className == null) {
+            ComponentInspector.openManifestXml(ctx, pkg)?.use { handle ->
+                val parser = handle.parser
+                val resources = handle.resources
+                val innerDepth = parser.depth
+                var type: Int
+                while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT &&
+                    (type != XmlPullParser.END_TAG || parser.depth > innerDepth)
+                ) {
+                    if (type == XmlPullParser.END_TAG || type == XmlPullParser.TEXT) {
                         continue
                     }
 
-                    if (!entry.className!!.contains(".")) {
-                        entry.className = entry.packageName + "." + entry.className
-                    } else if (entry.className!!.startsWith(".")) {
-                        entry.className = entry.packageName + entry.className
+                    if ("receiver" == parser.name) {
+                        val rawName = ComponentInspector.getAttributeValueByName(parser, resources, "name")
+                            ?: continue
+                        val entry = ReceiverEntry().apply {
+                            packageName = pkg
+                            className = ComponentInspector.normalizeClassName(pkg, rawName)
+                            enabledInManifest =
+                                parser.getAttributeBooleanValue(ANDROID_NAMESPACE, "enabled", true)
+                            if (isIfw) {
+                                isIfwed = IfwUtil.isComponentInIfw(
+                                    pkg,
+                                    className,
+                                    IfwUtil.COMPONENT_FLAG_RECEIVER,
+                                    mIfwEntry
+                                )
+                            } else {
+                                enabled = ComponentInspector.isComponentEnabled(this, pm)
+                            }
+                            actions = parseActions(parser)
+                        }
+                        result.add(entry)
                     }
+                }
 
-                    entry.enabledInManifest =
-                        parser.getAttributeBooleanValue(ANDROID_NAMESPACE, "enabled", true)
-                    if (isIfw) {
-                        entry.isIfwed = IfwUtil.isComponentInIfw(
-                            packageName!!,
-                            entry.className,
-                            IfwUtil.COMPONENT_FLAG_RECEIVER,
-                            mIfwEntry
-                        )
-                    } else {
-                        entry.enabled = ComponentInspector.isComponentEnabled(entry, pm)
-                    }
-
-                    entry.actions = parseActions(parser)
-                    result.add(entry)
+                result.sortWith { lhs, rhs ->
+                    ComponentInspector.compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
                 }
             }
-
-            result.sortWith(Comparator { lhs: ReceiverEntry?, rhs: ReceiverEntry? ->
-                ComponentInspector.compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
-            })
         } catch (e: Exception) {
-            e.printStackTrace()
-        } finally {
-            try {
-                parser?.close()
-            } catch (_: Exception) {
-            }
+            Log.e(TAG, "Load receiver data failed", e)
         }
-
         return result
     }
 
@@ -209,73 +115,20 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
         return builder.toString()
     }
 
-    private inner class ReceiverAdapter(context: Context?) :
-        AbstractComponentAdapter<ReceiverEntry>(context!!) {
-        override fun onCreateViewHolder(
-            parent: ViewGroup,
-            viewType: Int
-        ): RecyclerView.ViewHolder {
-            return ReceiverViewHolder(
-                LayoutInflater.from(mContext)
-                    .inflate(R.layout.item_receiver_list, parent, false)
-            )
-        }
-
-        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-            val vHolder: ReceiverViewHolder = holder as ReceiverViewHolder
-            val entry = getItem(position)
-
-            if (entry == null) {
-                vHolder.name.text = ""
-                vHolder.checkBox.isChecked = false
-                vHolder.actions.text = ""
-                vHolder.isSelected = false
-                return
-            }
-
-            if (isFullName) {
-                vHolder.name.text = entry.className
-            } else {
-                vHolder.name.text = entry.className!!.substring(
-                    entry.className!!
-                        .lastIndexOf(".") + 1
-                )
-            }
-
-            vHolder.checkBox.setChecked(entry.enabled)
-
-            if (TextUtils.isEmpty(entry.actions)) {
-                vHolder.actions.visibility = View.GONE
-            } else {
-                vHolder.actions.visibility = View.VISIBLE
-                vHolder.actions.text = entry.actions
-            }
-            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
-
-            if (isIfwMode) {
-                vHolder.checkBox.visibility = View.GONE
-                vHolder.wall.setVisibility(if (entry.isIfwed) View.VISIBLE else View.INVISIBLE)
-                vHolder.name.setTextColor(primaryTextColor)
-            } else {
-                vHolder.checkBox.visibility = View.VISIBLE
-                vHolder.wall.setVisibility(View.GONE)
-                vHolder.name.setTextColor(if (entry.enabled) primaryTextColor else redTextColor)
-            }
-        }
-
-        private inner class ReceiverViewHolder(itemView: View) :
-            MultiSelectableViewHolder(itemView) {
-            val actions: TextView = itemView.findViewById(R.id.actions)
-            val name: TextView = itemView.findViewById(R.id.name)
-            val checkBox: SwitchCompat = itemView.findViewById(R.id.checkbox)
-            val wall: ImageView = itemView.findViewById(R.id.wall)
-
-            override fun loadMultiController(): MultiSelectionUtils.Controller? {
-                return multiController
-            }
-        }
+    override fun onBindNullEntry(holder: ComponentViewHolder) {
+        super.onBindNullEntry(holder)
+        holder.actions?.text = ""
     }
 
+    override fun onBindExtra(holder: ComponentViewHolder, entry: ReceiverEntry, isIfwMode: Boolean) {
+        val actionsView = holder.actions ?: return
+        if (TextUtils.isEmpty(entry.actions)) {
+            actionsView.visibility = View.GONE
+        } else {
+            actionsView.visibility = View.VISIBLE
+            actionsView.text = entry.actions
+        }
+    }
 
     companion object {
         private const val TAG = "ReceiverRecyclerLF"
@@ -283,9 +136,7 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
 
         @JvmStatic
         fun newInstance(bundle: Bundle?): ReceiverRecyclerListFragment {
-            val f = ReceiverRecyclerListFragment()
-            f.setArguments(bundle)
-            return f
+            return ReceiverRecyclerListFragment().apply { arguments = bundle }
         }
     }
 }

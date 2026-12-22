@@ -3,6 +3,7 @@ package myandroidtools.next.feature.runtime
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Process
 import android.text.TextUtils
 import android.util.Log
 import android.view.LayoutInflater
@@ -31,13 +32,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import rikka.shizuku.Shizuku
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
 import java.util.Locale
 import java.util.regex.Pattern
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.ui.base.BaseActivity
 
 class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private var adapter: ProcessAdapter? = null
@@ -91,19 +92,25 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         // порождают параллельные загрузки `ps`, и устаревшая загрузка, завершившаяся
         // позже, могла перезаписать свежий список. Отменяем предыдущую задачу.
         val taskChannel = RootUtil.channelFlow.value
+        val useShizuku = taskChannel == BaseActivity.PM_CHANNEL_SHIZUKU
         loadProcessesJob?.cancel()
         loadProcessesJob = viewLifecycleOwner.lifecycleScope.launch {
             try {
                 setListShown(false, animate = true)
                 val list = withContext(Dispatchers.IO) {
-                    loadAllProcessUpper21()
+                    loadAllProcessUpper21(useShizuku)
                 }
                 loadedChannel = taskChannel
                 // Подпись пустого списка задаётся по исходу КАЖДОЙ загрузки: если не починить
                 // её здесь, то после ошибки доступа («failed_to_gain_root») следующая
                 // успешная загрузка с пустым списком покажет устаревший текст ошибки.
                 if (list == null) {
-                    setEmptyText(getString(R.string.failed_to_gain_root))
+                    setEmptyText(
+                        getString(
+                            if (useShizuku) R.string.restore_shizuku_unavailable
+                            else R.string.failed_to_gain_root
+                        )
+                    )
                 } else {
                     setEmptyText(getString(R.string.empty))
                 }
@@ -119,23 +126,39 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     }
 
     private fun killProcess(entry: ProcessEntry) {
+        val appContext = requireContext().applicationContext
+        val useShizuku = RootUtil.isPmByShizuku(appContext)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val outcome = withContext(Dispatchers.IO) {
-                    when {
-                        // PID за это время мог быть переиспользован ядром: убеждаемся,
-                        // что за ним по-прежнему стоит тот же самый процесс.
-                        !isSameProcess(entry) -> KillOutcome.ALREADY_GONE
-                        !hasKillPrivileges() -> KillOutcome.NO_PRIVILEGES
-                        killWithEscalation(entry) -> KillOutcome.SUCCESS
-                        else -> KillOutcome.FAILED
+                    if (useShizuku) {
+                        if (!ShizukuUtil.isAuthorisedSync()) return@withContext KillOutcome.NO_PRIVILEGES
+                        if (!isSameProcess(entry, useShizuku = true)) {
+                            return@withContext KillOutcome.ALREADY_GONE
+                        }
+                        killViaShizuku(appContext, entry)
+                    } else {
+                        when {
+                            // PID за это время мог быть переиспользован ядром: убеждаемся,
+                            // что за ним по-прежнему стоит тот же самый процесс.
+                            !isSameProcess(entry, useShizuku = false) -> KillOutcome.ALREADY_GONE
+                            !RootUtil.isRootGrantedOrInit() -> KillOutcome.NO_PRIVILEGES
+                            killWithEscalation(entry) -> KillOutcome.SUCCESS
+                            else -> KillOutcome.FAILED
+                        }
                     }
                 }
                 when (outcome) {
                     KillOutcome.SUCCESS, KillOutcome.ALREADY_GONE -> startLoadProcesses()
                     KillOutcome.NO_PRIVILEGES -> Toast.makeText(
                         requireContext(),
-                        R.string.failed_to_gain_root,
+                        if (useShizuku) R.string.restore_shizuku_unavailable
+                        else R.string.failed_to_gain_root,
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    KillOutcome.NEED_ROOT -> Toast.makeText(
+                        requireContext(),
+                        R.string.process_stop_requires_root,
                         Toast.LENGTH_SHORT
                     ).show()
                     KillOutcome.FAILED -> Toast.makeText(
@@ -152,10 +175,10 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         }
     }
 
-    private fun loadAllProcessUpper21(): MutableList<ProcessEntry?>? {
+    private fun loadAllProcessUpper21(useShizuku: Boolean): MutableList<ProcessEntry?>? {
         val ctx = context?.applicationContext ?: return null
         val result: MutableList<ProcessEntry?> = ArrayList()
-        val stdout = runPs()
+        val stdout = runPs(useShizuku)
         // Нет доступа ни через Shizuku, ни через root: вернём null как сигнал
         // вызывающей стороне показать подпись о недоступности.
         if (stdout == null) return null
@@ -241,16 +264,17 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         return if (quoteIndex < 0) processName else processName.substring(0, quoteIndex)
     }
 
-    /** Исход остановки процесса: успех / процесса уже нет / нет привилегий / команда не прошла. */
-    private enum class KillOutcome { SUCCESS, ALREADY_GONE, NO_PRIVILEGES, FAILED }
+    /** Исход остановки процесса: успех / процесса уже нет / нет привилегий / нужен root / ошибка. */
+    private enum class KillOutcome { SUCCESS, ALREADY_GONE, NO_PRIVILEGES, NEED_ROOT, FAILED }
 
     /**
-     * Выполняет `ps` выбранным каналом (Shizuku → root).
+     * Выполняет `ps` выбранным каналом без несанкционированного fallback в root.
      * null — канал недоступен (права не получены / поток оборван).
      */
-    private fun runPs(): MutableList<String?>? {
-        return if (RootUtil.isPmByShizuku(requireContext()) && Shizuku.pingBinder()) {
-            ShizukuUtil.runShizukuCommandForAllResult("ps")
+    private fun runPs(useShizuku: Boolean): MutableList<String?>? {
+        return if (useShizuku) {
+            if (!ShizukuUtil.isAuthorisedSync()) null
+            else ShizukuUtil.runShizukuCommandForAllResult("ps")
         } else {
             RootUtil.runRootCommandForResult("ps")
         }
@@ -261,9 +285,9 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
      * который был показан в списке. Ядро может переиспользовать освободившийся
      * PID для другого процесса — «убивать» вслепую в таком случае нельзя.
      */
-    private fun isSameProcess(entry: ProcessEntry): Boolean {
+    private fun isSameProcess(entry: ProcessEntry, useShizuku: Boolean): Boolean {
         val wantedName = entry.processName ?: return false
-        val stdout = runPs() ?: return false
+        val stdout = runPs(useShizuku) ?: return false
         for (line in stdout) {
             val main = PS_MAIN_PATTERN.matcher(line)
             if (main.matches() &&
@@ -283,14 +307,36 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         return false
     }
 
-    /** Есть ли привилегии для остановки процессов. */
-    private fun hasKillPrivileges(): Boolean {
-        return if (RootUtil.isPmByShizuku(requireContext())) {
-            Shizuku.pingBinder() && runCatching {
-                Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
-            }.getOrDefault(false)
+    private fun isInstalledPackage(pm: PackageManager, pkg: String): Boolean {
+        return try {
+            pm.getPackageInfo(pkg, 0)
+            true
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        }
+    }
+
+    /**
+     * В режиме Shizuku Unix `kill` для чужих приложений запрещён ядром (UID 2000),
+     * поэтому останавливаем пакет целиком через `am force-stop`.
+     */
+    private fun killViaShizuku(appContext: Context, entry: ProcessEntry): KillOutcome {
+        val pkg = entry.pkgName ?: entry.processName?.let(::resolvePkgName)
+        if (pkg.isNullOrBlank() || !isInstalledPackage(appContext.packageManager, pkg)) {
+            return KillOutcome.NEED_ROOT
+        }
+        val userId = Process.myUid() / 100_000
+        val cmd = "am force-stop --user $userId ${RootUtil.quoteSh(pkg)}"
+        val res = ShizukuUtil.runShizukuCommandForFullResult(cmd)
+            ?: return KillOutcome.NO_PRIVILEGES
+        if (res.exitCode != 0) {
+            return KillOutcome.NEED_ROOT
+        }
+        Thread.sleep(100)
+        return if (isSameProcess(entry, useShizuku = true)) {
+            KillOutcome.NEED_ROOT
         } else {
-            RootUtil.isRootGrantedOrInit()
+            KillOutcome.SUCCESS
         }
     }
 
@@ -301,18 +347,14 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private fun killWithEscalation(entry: ProcessEntry): Boolean {
         if (!runKillSignal(entry.pid, null)) return false
         Thread.sleep(100)
-        if (!isSameProcess(entry)) return true
+        if (!isSameProcess(entry, useShizuku = false)) return true
         return runKillSignal(entry.pid, 9)
     }
 
-    /** Отправляет сигнал процессу выбранным каналом; signal == null — SIGTERM. */
+    /** Отправляет сигнал процессу от имени root; signal == null — SIGTERM. */
     private fun runKillSignal(pid: Int, signal: Int?): Boolean {
         val cmd = if (signal == null) "kill $pid" else "kill -$signal $pid"
-        return if (RootUtil.isPmByShizuku(requireContext()) && Shizuku.pingBinder()) {
-            ShizukuUtil.newShizukuProcess(cmd).waitFor() == 0
-        } else {
-            RootUtil.runRootCommand(cmd)
-        }
+        return RootUtil.runRootCommand(cmd)
     }
 
 
@@ -470,7 +512,7 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
          * Менять шаблон можно только вместе с образцом вывода с реального устройства.
          */
         private val PS_MAIN_PATTERN: Pattern = Pattern.compile(
-            "u\\d+_a(\\d+) +(\\d+) +(?:-?\\d+ +)?\\d+ +\\d+ +(\\d+) +[\\w:./]+ +\\w+ +\\w +([\\w:./]+)"
+            "u\\d+_a(\\d+) +(\\d+) +(?:-?\\d+ +)?\\d+ +\\d+ +(\\d+) +\\S+ +\\S+ +\\S+ +([\\w:./-]+)"
         )
 
         /**
@@ -483,7 +525,7 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
          * Для строк этого формата uid/memory выставляются в -100 и скрываются в UI.
          */
         private val PS_BUSYBOX_PATTERN: Pattern = Pattern.compile(
-            " ?(\\d+) +(\\d+) +\\d+:\\d+ +\\{[\\w:./]+\\} +([\\w:./]+) ?"
+            " ?(\\d+) +(\\d+) +\\d+:\\d+ +\\{[\\w:./-]+\\} +([\\w:./-]+) ?"
         )
     }
 }

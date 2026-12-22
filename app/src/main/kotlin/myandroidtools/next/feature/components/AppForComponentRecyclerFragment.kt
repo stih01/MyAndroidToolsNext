@@ -1,9 +1,7 @@
 package myandroidtools.next.feature.components
 
-import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -16,15 +14,10 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Filter
-import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
-import androidx.core.content.edit
 import androidx.core.view.MenuProvider
-import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
 import myandroidtools.next.feature.apps.AppInfoForManageFragment
@@ -33,16 +26,17 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.RecyclerView
-import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.model.AppEntry
+import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.list.RecyclerListView.OnRecyclerItemClickListener
 import myandroidtools.next.core.ui.base.SearchRecyclerListFragment
+import myandroidtools.next.core.ui.dialog.SortDialogFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -95,8 +89,12 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
             override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
                 val itemId = menuItem.itemId
                 if (itemId == R.id.menu_sort_id) {
-                    val dialog = SortDialogFragment()
-                    dialog.show(getChildFragmentManager(), "sort")
+                    SortDialogFragment.newInstance(
+                        R.array.sort_service,
+                        "sort_service",
+                        0,
+                        ComponentInspector.ACTION_SORT_CHANGE
+                    ).show(getChildFragmentManager(), "sort")
                     return true
                 } else if (itemId == R.id.search_component_in_all_apps) {
                     if (activity != null) {
@@ -157,10 +155,10 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                             }
                         }
                     }
-                    ComponentInspector.getAppsWithTypeAsync(mContext!!, isSystem, type)
+                    ComponentInspector.getAppsWithType(mContext!!, isSystem, type)
                 }
                 loadedChannel = taskChannel
-                mAdapter!!.setData(result)
+                mAdapter!!.submitItems(result)
                 val tabIndex = if (type == 1) {
                     if (isSystem) 2 else 1
                 } else {
@@ -245,23 +243,6 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
         }
     }
 
-    class SortDialogFragment : DialogFragment() {
-        override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val sp = MatApp.getPrefs(requireContext())
-            return AlertDialog.Builder(requireContext())
-                .setTitle(R.string.sort_by)
-                .setSingleChoiceItems(
-                    R.array.sort_service, sp.getInt("sort_service", 0)
-                ) { dialog: DialogInterface?, which: Int ->
-                    sp.edit { putInt("sort_service", which) }
-                    LocalBroadcastManager.getInstance(requireContext())
-                        .sendBroadcast(Intent(ComponentInspector.ACTION_SORT_CHANGE))
-                    dialog!!.dismiss()
-                }
-                .setNegativeButton(R.string.cancel, null).create()
-        }
-    }
-
     private inner class SortChangeReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent) {
             if (ComponentInspector.ACTION_SORT_CHANGE == intent.action) {
@@ -289,30 +270,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
     }
 
     private inner class ComponentAdapter(private val context: Context?) :
-        RecyclerView.Adapter<VHolder?>(), Filterable {
-        private val mLock = Any()
-        private var list: MutableList<AppEntry>?
-        private var originalData: MutableList<AppEntry>? = null
-        private var mFilter: AppFilter? = null
-
-        init {
-            list = ArrayList()
-        }
-
-        fun setData(newList: MutableList<AppEntry?>?) {
-            this.list!!.clear()
-            if (newList != null) {
-                this.list!!.addAll(newList.filterNotNull())
-            }
-            synchronized(mLock) {
-                originalData = null
-            }
-            notifyDataSetChanged()
-        }
-
-        fun getItem(position: Int): Any {
-            return list!![position]
-        }
+        FilterableListAdapter<AppEntry, VHolder>() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
             return VHolder(
@@ -322,7 +280,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
         }
 
         override fun onBindViewHolder(holder: VHolder, position: Int) {
-            val entry = list!![position]
+            val entry = items[position]
             mIconLoader.load(mContext, entry.packageName, holder.icon)
             holder.nameText.text = entry.label
             holder.totalNum.text = entry.totalNum.toString()
@@ -343,19 +301,15 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
             }
         }
 
-        override fun getItemCount(): Int {
-            return list!!.size
-        }
-
         fun updateLine(position: Int, type: Int) {
-            if (position < 0 || list == null || position >= list!!.size) {
+            if (position !in items.indices) {
                 return
             }
 
             this@AppForComponentRecyclerFragment.viewLifecycleOwner.lifecycleScope.launch {
                 try {
                     val entry = withContext(Dispatchers.IO) {
-                        val item = getItem(position) as AppEntry
+                        val item = getItem(position)
                         item.disabledNum = ComponentInspector.getDisabledNum(type, item.packageName!!, context!!)
                         if (type == 0) {
                             item.runningNum = ComponentInspector.getRunningNum(
@@ -365,8 +319,8 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                         }
                         item
                     }
-                    if (position < list!!.size) {
-                        list!![position] = entry
+                    if (position in items.indices) {
+                        items[position] = entry
                         notifyItemChanged(position)
                     }
                 } catch (e: CancellationException) {
@@ -381,38 +335,8 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
             }
         }
 
-        override fun getFilter(): Filter {
-            if (mFilter == null) {
-                mFilter = AppFilter()
-            }
-            return mFilter!!
-        }
-
-        private inner class AppFilter : Filter() {
-            override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                list = results.values as MutableList<AppEntry>?
-                notifyDataSetChanged()
-            }
-
-            override fun performFiltering(constraint: CharSequence?): FilterResults {
-                // Снимок под lock'ом: защищает от setData(), обнуляющего originalData
-                // параллельно с фильтрацией (фильтрация — на фоновом потоке).
-                val snapshot: MutableList<AppEntry>
-                synchronized(mLock) {
-                    if (originalData == null) {
-                        originalData = ArrayList(list ?: emptyList())
-                    }
-                    snapshot = ArrayList(originalData!!)
-                }
-                return ListQueryFilter.filter(snapshot, constraint) { entry, query ->
-                    ListQueryFilter.matchesAppEntry(entry.label, null, query)
-                }.let { filtered ->
-                    FilterResults().apply {
-                        values = filtered
-                        count = filtered.size
-                    }
-                }
-            }
+        override fun matchesQuery(entry: AppEntry, lowercaseQuery: String): Boolean {
+            return ListQueryFilter.matchesAppEntry(entry.label, null, lowercaseQuery)
         }
     }
 

@@ -15,19 +15,21 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
-import android.widget.Filter
-import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentTransaction
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.system.launchStoragePermissionRequest
 import myandroidtools.next.core.system.registerStoragePermissionLauncher
+import myandroidtools.next.core.ui.base.BaseActivity
+import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import kotlinx.coroutines.CancellationException
@@ -49,6 +51,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
     private var sharedPreferences: SharedPreferences? = null
     private var queryBefore: CharSequence? = null
     private var loadJob: Job? = null
+    private var loadedChannel: Int? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +70,16 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
         sharedPreferences = MatApp.getPrefs(ctx)
         registerFileChooseListener()
         startLoadApps()
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                RootUtil.channelFlow.collect { channel ->
+                    if (loadedChannel != null && loadedChannel != channel) {
+                        startLoadApps()
+                    }
+                }
+            }
+        }
     }
 
     override fun onDestroyView() {
@@ -79,23 +92,38 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
     private fun startLoadApps() {
         loadJob?.cancel()
         val pm = requireContext().packageManager
+        val taskChannel = RootUtil.channelFlow.value
+        val useShizuku = taskChannel == BaseActivity.PM_CHANNEL_SHIZUKU
+        if (useShizuku) {
+            loadedChannel = taskChannel
+            val msgRes = if (type == 1) {
+                R.string.data_db_requires_root_hint
+            } else {
+                R.string.data_requires_root
+            }
+            setEmptyText(getString(msgRes))
+            mAdapter?.submitItems(mutableListOf())
+            setListShown(shown = true, animate = false)
+            return
+        }
         loadJob = viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
                 val result = withContext(Dispatchers.IO) {
                     if (!RootUtil.isRootGrantedOrInit()) null else performSearch(pm)
                 }
+                loadedChannel = taskChannel
                 setListShown(true, isResumed)
                 if (result == null) {
                     setEmptyText(getString(R.string.failed_to_gain_root))
-                    mAdapter?.setList(mutableListOf())
+                    mAdapter?.submitItems(mutableListOf())
                 } else {
                     if (result.isEmpty()) {
                         setEmptyText(getString(R.string.no_apps_found))
                     } else {
                         setEmptyText(getString(R.string.empty))
                     }
-                    mAdapter?.setList(result)
+                    mAdapter?.submitItems(result)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -118,7 +146,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
         // Точная глубина 2 (/<root>/<pkg>/<target>) исключает ложные совпадения внутри files/cache.
         val findCmd = RootUtil.wrapRootFsCommand(
             "find ${RootUtil.quoteSh(userCeRoot)} ${RootUtil.quoteSh(userDeRoot)} " +
-                "-mindepth 2 -maxdepth 2 -name ${RootUtil.quoteSh(target)} -type d 2>/dev/null"
+                "-mindepth 2 -maxdepth 2 -name ${RootUtil.quoteSh(target)} -type d 2>/dev/null; true"
         )
         val findResult = RootUtil.runRootCommandForResult(findCmd)
         if (findResult != null) {
@@ -127,7 +155,8 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
             }
         }
 
-        if (allFoundPaths.size < 10) {
+        val hasCeMatches = allFoundPaths.any { it.startsWith("$userCeRoot/") }
+        if (allFoundPaths.isEmpty() || !hasCeMatches) {
             val packageNames: MutableSet<String> = LinkedHashSet()
             try {
                 val apps = pm.getInstalledApplications(0)
@@ -164,6 +193,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
                         sb.append("[ -d ").append(quoted).append(" ] && echo ").append(quoted).append("; ")
                     }
                 }
+                sb.append("true")
                 val batchResult = RootUtil.runRootCommandForResult(
                     RootUtil.wrapRootFsCommand(sb.toString())
                 )
@@ -370,22 +400,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
     }
 
     private inner class AppAdapter(private val context: Context) :
-        RecyclerView.Adapter<VHolder>(), Filterable {
-        private val mLock = Any()
-        private var list: MutableList<AppItem> = ArrayList()
-        private var originalData: MutableList<AppItem>? = null
-        private var mFilter: AppFilter? = null
-
-        fun setList(newList: List<AppItem>?) {
-            list = ArrayList()
-            if (newList != null) list.addAll(newList)
-            synchronized(mLock) {
-                originalData = null
-            }
-            notifyDataSetChanged()
-        }
-
-        fun getItem(pos: Int): AppItem = list[pos]
+        FilterableListAdapter<AppItem, VHolder>() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
             return VHolder(
@@ -394,44 +409,17 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
         }
 
         override fun onBindViewHolder(holder: VHolder, position: Int) {
-            val item = list[position]
+            val item = items[position]
             holder.label.text = item.label
             holder.desc.text = item.packageName
             holder.badge.visibility = View.GONE
             mIconLoader.load(context, item.packageName, holder.icon)
         }
 
-        override fun getItemCount(): Int = list.size
-
-        override fun getFilter(): Filter {
-            if (mFilter == null) mFilter = AppFilter()
-            return mFilter!!
-        }
-
-        private inner class AppFilter : Filter() {
-            @Suppress("UNCHECKED_CAST")
-            override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                list = (results.values as? MutableList<AppItem>) ?: ArrayList()
-                notifyDataSetChanged()
-            }
-
-            override fun performFiltering(constraint: CharSequence?): FilterResults {
-                val snapshot: MutableList<AppItem>
-                synchronized(mLock) {
-                    if (originalData == null) originalData = ArrayList(list)
-                    snapshot = ArrayList(originalData!!)
-                }
-                return ListQueryFilter.filter(snapshot, constraint) { entry, query ->
-                    ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, query) ||
-                        (entry.cePath?.lowercase(Locale.getDefault())?.contains(query) == true) ||
-                        (entry.dePath?.lowercase(Locale.getDefault())?.contains(query) == true)
-                }.let { filtered ->
-                    FilterResults().apply {
-                        values = filtered.toMutableList()
-                        count = filtered.size
-                    }
-                }
-            }
+        override fun matchesQuery(entry: AppItem, lowercaseQuery: String): Boolean {
+            return ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, lowercaseQuery) ||
+                (entry.cePath?.lowercase(Locale.getDefault())?.contains(lowercaseQuery) == true) ||
+                (entry.dePath?.lowercase(Locale.getDefault())?.contains(lowercaseQuery) == true)
         }
     }
 

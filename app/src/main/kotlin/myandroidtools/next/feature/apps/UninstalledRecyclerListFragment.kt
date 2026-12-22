@@ -1,16 +1,15 @@
 package myandroidtools.next.feature.apps
 
 import androidx.appcompat.app.AlertDialog
-import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
+import android.os.Process
 import android.util.Log
 import android.view.LayoutInflater
 import android.view.Menu
@@ -18,15 +17,11 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Filter
-import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import androidx.core.view.MenuProvider
-import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -36,14 +31,18 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
+import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.base.SearchRecyclerListFragment
+import myandroidtools.next.core.ui.dialog.SortDialogFragment
 import myandroidtools.next.feature.apps.AppManageParentFragment.FragmentSelectListener
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.topjohnwu.superuser.Shell
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.feature.components.ComponentInspector
 import java.io.File
 
@@ -52,6 +51,7 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
     private var mAdapter: UninstallAdapter? = null
     private var mContext: Context? = null
     private var mChangeReceiver: ChangeReceiver? = null
+    private var isRestoring = false
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
@@ -107,7 +107,7 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
                     cursor.close()
                     result
                 }
-                mAdapter!!.addData(list)
+                mAdapter!!.submitItems(list)
                 setListShown(true, isResumed)
             } catch (e: CancellationException) {
                 throw e
@@ -140,8 +140,12 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
                         searchView!!.setQuery("", false)
                         searchView!!.clearFocus()
                     }
-                    val dialog = SortDialogFragment()
-                    dialog.show(getChildFragmentManager(), "sort")
+                    SortDialogFragment.newInstance(
+                        R.array.sort_uninstalled,
+                        "sort_uninstalled",
+                        0,
+                        AppForManageRecyclerFragment.ACTION_APP_SORT
+                    ).show(getChildFragmentManager(), "sort")
                     return true
                 }
                 return false
@@ -188,65 +192,10 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
     }
 
     private inner class UninstallAdapter(private val mContext: Context?) :
-        RecyclerView.Adapter<VHolder?>(), Filterable {
-        private val mLock = Any()
-        private val mList: MutableList<UninstallEntry> = ArrayList()
-        private var originalData: MutableList<UninstallEntry>? = null
-        private var mFilter: UninstallFilter? = null
+        FilterableListAdapter<UninstallEntry, VHolder>(UNINSTALL_DIFF_CALLBACK) {
 
         fun removeByPackage(packageName: String) {
-            val index = mList.indexOfFirst { it.packageName == packageName }
-            if (index >= 0) {
-                val entry = mList.removeAt(index)
-                synchronized(mLock) {
-                    originalData?.remove(entry)
-                }
-                notifyItemRemoved(index)
-            } else {
-                synchronized(mLock) {
-                    originalData?.removeAll { it.packageName == packageName }
-                }
-            }
-        }
-
-        fun addData(list: MutableList<UninstallEntry?>?) {
-            val oldList = ArrayList<UninstallEntry>(mList)
-            mList.clear()
-            if (list != null) {
-                mList.addAll(list.filterNotNull())
-            }
-            synchronized(mLock) {
-                originalData = null
-            }
-            // DiffUtil вместо clear + notifyItemRangeRemoved/Inserted: при входе
-            // на вкладку с теми же данными diff пустой — ни одной анимации, список
-            // не «перезагружается». При реальном изменении (восстановление/удаление)
-            // анимируется только изменившаяся строка.
-            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-                override fun getOldListSize(): Int = oldList.size
-                override fun getNewListSize(): Int = mList.size
-                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
-                    val oldPkg = oldList[oldItemPosition].packageName
-                    val newPkg = mList[newItemPosition].packageName
-                    return oldPkg != null && oldPkg == newPkg
-                }
-
-                override fun areContentsTheSame(
-                    oldItemPosition: Int,
-                    newItemPosition: Int
-                ): Boolean {
-                    val o = oldList[oldItemPosition]
-                    val n = mList[newItemPosition]
-                    return o.label == n.label &&
-                            o.packageName == n.packageName &&
-                            o.sourcePath == n.sourcePath &&
-                            o.time == n.time
-                }
-            }).dispatchUpdatesTo(this)
-        }
-
-        fun getItem(position: Int): UninstallEntry {
-            return mList[position]
+            removeFirstWhere { it.packageName == packageName }
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
@@ -258,7 +207,7 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         }
 
         override fun onBindViewHolder(holder: VHolder, position: Int) {
-            val entry = mList[position]
+            val entry = items[position]
             // Мягкое удаление (pm uninstall --user 0): APK остаётся в системе,
             // иконку отдаёт PackageManager по флагу MATCH_UNINSTALLED_PACKAGES
             // (плейсхолдер при неудаче).
@@ -272,50 +221,22 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
             holder.packageName.text = entry.packageName
         }
 
-        override fun getItemCount(): Int {
-            return mList.size
+        override fun matchesQuery(entry: UninstallEntry, lowercaseQuery: String): Boolean {
+            return ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, lowercaseQuery)
+        }
+    }
+
+    private val UNINSTALL_DIFF_CALLBACK = object : DiffUtil.ItemCallback<UninstallEntry>() {
+        override fun areItemsTheSame(oldItem: UninstallEntry, newItem: UninstallEntry): Boolean {
+            val oldPkg = oldItem.packageName
+            return oldPkg != null && oldPkg == newItem.packageName
         }
 
-        override fun getFilter(): Filter {
-            if (mFilter == null) {
-                mFilter = UninstallFilter()
-            }
-            return mFilter!!
-        }
-
-        // Поиск по названию или имени пакета (регистронезависимо), как во
-        // вкладках «Включённые»/«Отключённые». При пустом запросе отдаём
-        // полный список.
-        private inner class UninstallFilter : Filter() {
-            override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                mList.clear()
-                val values = results.values as? MutableList<UninstallEntry>
-                if (values != null) {
-                    mList.addAll(values)
-                }
-                notifyDataSetChanged()
-            }
-
-            override fun performFiltering(constraint: CharSequence?): FilterResults {
-                // Снимок под lock'ом: защищает от setData(), обнуляющего originalData
-                // параллельно с фильтрацией (фильтрация — на фоновом потоке).
-                val snapshot: MutableList<UninstallEntry>
-                synchronized(mLock) {
-                    if (originalData == null) {
-                        originalData = ArrayList(mList)
-                    }
-                    snapshot = ArrayList(originalData!!)
-                }
-                return ListQueryFilter.filter(snapshot, constraint) { entry, query ->
-                    ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, query)
-                }.let { filtered ->
-                    FilterResults().apply {
-                        values = filtered
-                        count = filtered.size
-                    }
-                }
-            }
-        }
+        override fun areContentsTheSame(oldItem: UninstallEntry, newItem: UninstallEntry): Boolean =
+            oldItem.label == newItem.label &&
+                    oldItem.packageName == newItem.packageName &&
+                    oldItem.sourcePath == newItem.sourcePath &&
+                    oldItem.time == newItem.time
     }
 
     private inner class VHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
@@ -365,30 +286,59 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         }
 
         fun restoreAppEntry(entry: UninstallEntry) {
+            if (isRestoring) return
             val pkg = entry.packageName?.takeIf { it.isNotBlank() } ?: return
             val appContext = mContext?.applicationContext ?: return
+            val useShizuku = RootUtil.isPmByShizuku(appContext)
+            val userId = Process.myUid() / 100_000
+
+            isRestoring = true
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    val (restored, addedToManage) = withContext(Dispatchers.IO) {
+                    val outcome = withContext(Dispatchers.IO) {
+                        val qPkg = RootUtil.quoteSh(pkg)
                         // Приложение удалено только для пользователя
-                        // (pm uninstall --user 0): APK остался в системе,
+                        // (pm uninstall --user $userId): APK остался в системе,
                         // восстанавливаем его командой pm install-existing.
-                        val success = RootUtil.runRootCommand(
-                            "pm install-existing " + RootUtil.quoteSh(pkg)
-                        )
-                        val added = if (success) {
+                        val restoreCmd = "pm install-existing --user $userId $qPkg"
+                        val pathCmd = "pm path --user $userId $qPkg"
+
+                        val shizukuAuthorized = useShizuku && ShizukuUtil.isAuthorisedSync()
+                        var restored = false
+                        var hasRoot = false
+
+                        if (useShizuku) {
+                            if (shizukuAuthorized) {
+                                restored = executeAndVerifyRestore(restoreCmd, pathCmd, "Shizuku") { cmd ->
+                                    ShizukuUtil.runShizukuCommandForFullResult(cmd)?.let {
+                                        RestoreCommandOutput(it.exitCode, it.out, it.err)
+                                    }
+                                }
+                            }
+                        } else {
+                            hasRoot = RootUtil.isRootGrantedOrInit()
+                            if (hasRoot) {
+                                restored = executeAndVerifyRestore(restoreCmd, pathCmd, "Root") { cmd ->
+                                    Shell.cmd(cmd).exec().let {
+                                        RestoreCommandOutput(it.code, it.out, it.err)
+                                    }
+                                }
+                            }
+                        }
+
+                        val added = if (restored) {
                             ComponentInspector.invalidatePackageCache(pkg)
                             recordRestoredInDb(appContext, pkg)
                         } else {
                             false
                         }
-                        success to added
+                        RestoreOutcome(restored, added, shizukuAuthorized, hasRoot)
                     }
-                    if (restored) {
+                    if (outcome.restored) {
                         mAdapter?.removeByPackage(pkg)
                         LocalBroadcastManager.getInstance(appContext)
                             .sendBroadcast(Intent(AppForManageRecyclerFragment.ACTION_APP_SORT))
-                        if (!addedToManage) {
+                        if (!outcome.addedToManage) {
                             (parentFragment as? AppManageParentFragment)?.requestReloadCache()
                         }
                         Toast.makeText(
@@ -397,8 +347,15 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT)
-                            .show()
+                        val errorRes = when {
+                            useShizuku && !outcome.shizukuAuthorized ->
+                                R.string.restore_shizuku_unavailable
+                            !useShizuku && !outcome.hasRoot ->
+                                R.string.failed_to_gain_root
+                            else ->
+                                R.string.operation_failed
+                        }
+                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -406,8 +363,61 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
                     Log.e(TAG, "Restore failed", e)
                     Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT)
                         .show()
+                } finally {
+                    isRestoring = false
                 }
             }
+        }
+    }
+
+    private class RestoreCommandOutput(
+        val exitCode: Int?,
+        val out: List<String?>,
+        val err: List<String?>
+    )
+
+    private class RestoreOutcome(
+        val restored: Boolean,
+        val addedToManage: Boolean,
+        val shizukuAuthorized: Boolean,
+        val hasRoot: Boolean
+    )
+
+    private fun executeAndVerifyRestore(
+        restoreCmd: String,
+        pathCmd: String,
+        channel: String,
+        runner: (String) -> RestoreCommandOutput?
+    ): Boolean {
+        val restoreRes = runner(restoreCmd) ?: return false
+        if (restoreRes.exitCode == 0 && !hasPmFailure(restoreRes.out) && !hasPmFailure(restoreRes.err)) {
+            return true
+        }
+        // Вывод pm install-existing на прошивках неоднороден — проверяем наличие
+        // пакета у текущего пользователя через pm path.
+        val pathRes = runner(pathCmd)
+        val pathVerified = pathRes != null &&
+            pathRes.exitCode == 0 &&
+            !hasPmFailure(pathRes.out) &&
+            !hasPmFailure(pathRes.err) &&
+            pathRes.out.any { it?.startsWith("package:") == true }
+        if (!pathVerified) {
+            Log.e(
+                TAG,
+                "Restore ($channel) failed: install=[code=${restoreRes.exitCode}, out=${restoreRes.out}, err=${restoreRes.err}], " +
+                    "path=[code=${pathRes?.exitCode}, out=${pathRes?.out}, err=${pathRes?.err}]"
+            )
+        }
+        return pathVerified
+    }
+
+    private fun hasPmFailure(lines: List<String?>?): Boolean {
+        return lines.orEmpty().any { line ->
+            if (line == null) return@any false
+            line.contains("failed", ignoreCase = true) ||
+                line.contains("failure", ignoreCase = true) ||
+                line.contains("exception", ignoreCase = true) ||
+                line.contains("doesn't exist", ignoreCase = true)
         }
     }
 
@@ -445,24 +455,6 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
             }
         }
         return inserted
-    }
-
-    class SortDialogFragment : DialogFragment() {
-        override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val sp = MatApp.getPrefs(requireContext())
-            return AlertDialog.Builder(requireContext())
-                .setTitle(R.string.sort_by)
-                .setSingleChoiceItems(
-                    R.array.sort_uninstalled, sp.getInt("sort_uninstalled", 0)
-                ) { dialog: DialogInterface?, which: Int ->
-                    sp.edit { putInt("sort_uninstalled", which) }
-                    LocalBroadcastManager.getInstance(requireContext())
-                        .sendBroadcast(Intent(AppForManageRecyclerFragment.ACTION_APP_SORT))
-                    dialog!!.dismiss()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .create()
-        }
     }
 
     companion object {

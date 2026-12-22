@@ -1,7 +1,5 @@
 package myandroidtools.next.core.system
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -478,13 +476,16 @@ object CrashReportHelper {
         reportText: String,
         reportType: ReportType = ReportType.CRASH
     ) {
-        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         val labelRes = when (reportType) {
             ReportType.CRASH -> R.string.crash_report_title
             ReportType.FEEDBACK -> R.string.feedback_title
         }
-        val clip = ClipData.newPlainText(context.getString(labelRes), reportText)
-        clipboard.setPrimaryClip(clip)
+        UiUtils.copyToClipboard(
+            context,
+            reportText,
+            label = context.getString(labelRes),
+            toastRes = null
+        )
     }
 
     private fun buildReport(context: Context, thread: Thread, throwable: Throwable): String {

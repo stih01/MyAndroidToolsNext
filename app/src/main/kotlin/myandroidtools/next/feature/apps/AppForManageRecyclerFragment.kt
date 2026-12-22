@@ -2,12 +2,9 @@ package myandroidtools.next.feature.apps
 
 import android.Manifest
 import android.app.Activity
-import androidx.appcompat.app.AlertDialog
 import android.app.AppOpsManager
-import android.app.Dialog
 import android.content.BroadcastReceiver
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -22,15 +19,11 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Filter
-import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.edit
 import androidx.core.database.sqlite.transaction
 import androidx.core.view.MenuProvider
-import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -40,8 +33,10 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
+import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.base.SearchRecyclerListFragment
+import myandroidtools.next.core.ui.dialog.SortDialogFragment
 import myandroidtools.next.feature.apps.AppManageParentFragment.FragmentSelectListener
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment
 import kotlinx.coroutines.CancellationException
@@ -95,7 +90,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
             }
             try {
                 val result = withContext(Dispatchers.IO) { loadAppsFromDb() }
-                mAdapter!!.setList(result)
+                mAdapter!!.submitItems(result)
                 if (recyclerAdapter == null) {
                     setAdapter(mAdapter)
                 }
@@ -181,8 +176,12 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
                         searchView!!.setQuery("", false)
                         searchView!!.clearFocus()
                     }
-                    val dialog = SortDialogFragment()
-                    dialog.show(getChildFragmentManager(), "sort")
+                    SortDialogFragment.newInstance(
+                        R.array.sort_app,
+                        "sort_app",
+                        1,
+                        ACTION_APP_SORT
+                    ).show(getChildFragmentManager(), "sort")
                     return true
                 }
                 return false
@@ -195,7 +194,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 0) {
             if (resultCode == Activity.RESULT_OK) {
-                mAdapter?.delete(clicked_pos)
+                mAdapter?.removeAt(clicked_pos)
                 if (data != null && data.getBooleanExtra("isDisabled", false)) {
                     val pkg = data.getStringExtra("packageName") ?: return
                     val ctx = mContext ?: context ?: return
@@ -212,7 +211,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
                     }
                 }
             } else if (resultCode == Activity.RESULT_FIRST_USER) {
-                mAdapter?.delete(clicked_pos)
+                mAdapter?.removeAt(clicked_pos)
             }
         }
     }
@@ -258,24 +257,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         }
     }
 
-    class SortDialogFragment : DialogFragment() {
-        override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val sp = MatApp.getPrefs(requireContext())
-            return AlertDialog.Builder(requireContext())
-                .setTitle(R.string.sort_by)
-                .setSingleChoiceItems(
-                    R.array.sort_app, sp.getInt("sort_app", 1)
-                ) { dialog: DialogInterface?, which: Int ->
-                    sp.edit { putInt("sort_app", which) }
-                    LocalBroadcastManager.getInstance(requireContext())
-                        .sendBroadcast(Intent(AppForManageRecyclerFragment.ACTION_APP_SORT))
-                    dialog!!.dismiss()
-                }
-                .setNegativeButton(R.string.cancel, null)
-                .create()
-        }
-    }
-
     private class LocalAppEntry {
         var label: String? = null
         var packageName: String? = null
@@ -294,64 +275,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     }
 
     private inner class AppAdapter(private val context: Context?) :
-        RecyclerView.Adapter<VHolder?>(), Filterable {
-        private val mLock = Any()
-        private var list: MutableList<LocalAppEntry>?
-        private var originalData: MutableList<LocalAppEntry>? = null
-        private var mFilter: AppFilter? = null
-
-        init {
-            this.list = ArrayList()
-        }
-
-        fun setList(newList: MutableList<LocalAppEntry?>?) {
-            val oldList = ArrayList<LocalAppEntry>(this.list!!)
-            this.list!!.clear()
-            if (newList != null) {
-                this.list!!.addAll(newList.filterNotNull())
-            }
-            val newListRef = this.list!!
-            synchronized(mLock) {
-                originalData = null
-            }
-            // DiffUtil вместо notifyDataSetChanged: после оптимистичного mAdapter.delete()
-            // in-memory список уже без строки, а loadAppsFromDb() читает ту же БД — diff
-            // пустой (no-op), перебиндов нет и «скачка» при soft-delete нет. При смене
-            // сорта DiffUtil плавно анимирует только перестановку.
-            DiffUtil.calculateDiff(object : DiffUtil.Callback() {
-                override fun getOldListSize(): Int = oldList.size
-                override fun getNewListSize(): Int = newListRef.size
-                override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean =
-                    oldList[oldItemPosition].packageName == newListRef[newItemPosition].packageName
-
-                override fun areContentsTheSame(
-                    oldItemPosition: Int,
-                    newItemPosition: Int
-                ): Boolean {
-                    val o = oldList[oldItemPosition]
-                    val n = newListRef[newItemPosition]
-                    return o.label == n.label &&
-                            o.packageName == n.packageName &&
-                            o.time == n.time
-                }
-            }).dispatchUpdatesTo(this)
-        }
-
-        fun delete(position: Int) {
-            if (list != null && position >= 0 && position < list!!.size) {
-                val entry = list!!.removeAt(position)
-                notifyItemRemoved(position)
-                synchronized(mLock) {
-                    if (originalData != null) {
-                        originalData!!.remove(entry)
-                    }
-                }
-            }
-        }
-
-        fun getItem(position: Int): Any {
-            return list!![position]
-        }
+        FilterableListAdapter<LocalAppEntry, VHolder>(APP_DIFF_CALLBACK) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
             return VHolder(
@@ -362,49 +286,25 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         }
 
         override fun onBindViewHolder(holder: VHolder, position: Int) {
-            val entry = list!![position]
+            val entry = items[position]
             mIconLoader.load(mContext, entry.packageName, holder.icon)
             holder.label.text = entry.label
             holder.packageName.text = entry.packageName
         }
 
-        override fun getItemCount(): Int {
-            return list!!.size
+        override fun matchesQuery(entry: LocalAppEntry, lowercaseQuery: String): Boolean {
+            return ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, lowercaseQuery)
         }
+    }
 
-        override fun getFilter(): Filter {
-            if (mFilter == null) {
-                mFilter = AppFilter()
-            }
-            return mFilter!!
-        }
+    private val APP_DIFF_CALLBACK = object : DiffUtil.ItemCallback<LocalAppEntry>() {
+        override fun areItemsTheSame(oldItem: LocalAppEntry, newItem: LocalAppEntry): Boolean =
+            oldItem.packageName == newItem.packageName
 
-        private inner class AppFilter : Filter() {
-            override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                list = results.values as MutableList<LocalAppEntry>?
-                notifyDataSetChanged()
-            }
-
-            override fun performFiltering(constraint: CharSequence?): FilterResults {
-                // Снимок под lock'ом: защищает от setData(), обнуляющего originalData
-                // параллельно с фильтрацией (фильтрация — на фоновом потоке).
-                val snapshot: MutableList<LocalAppEntry>
-                synchronized(mLock) {
-                    if (originalData == null) {
-                        originalData = ArrayList(list)
-                    }
-                    snapshot = ArrayList(originalData!!)
-                }
-                return ListQueryFilter.filter(snapshot, constraint) { entry, query ->
-                    ListQueryFilter.matchesAppEntry(entry.label, entry.packageName, query)
-                }.let { filtered ->
-                    FilterResults().apply {
-                        values = filtered
-                        count = filtered.size
-                    }
-                }
-            }
-        }
+        override fun areContentsTheSame(oldItem: LocalAppEntry, newItem: LocalAppEntry): Boolean =
+            oldItem.label == newItem.label &&
+                    oldItem.packageName == newItem.packageName &&
+                    oldItem.time == newItem.time
     }
 
     private inner class VHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {

@@ -1,13 +1,17 @@
 package myandroidtools.next.core.ui.theme
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.util.TypedValue
 import android.view.View
+import android.widget.Toast
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
+import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -107,5 +111,20 @@ object UiUtils {
             }
         }
         return ContextCompat.getColor(context, R.color.obsidian_light_subtext)
+    }
+
+    /** Копирует текст в системный буфер обмена и при необходимости показывает toast. */
+    @JvmStatic
+    fun copyToClipboard(
+        context: Context,
+        text: CharSequence,
+        label: CharSequence? = null,
+        @StringRes toastRes: Int? = R.string.copy_toast
+    ) {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
+        clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
+        if (toastRes != null) {
+            Toast.makeText(context, toastRes, Toast.LENGTH_SHORT).show()
+        }
     }
 }

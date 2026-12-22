@@ -19,7 +19,11 @@ import androidx.core.content.edit
 import androidx.core.net.toUri
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import kotlinx.coroutines.launch
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment.Companion.newInstance
@@ -124,23 +128,35 @@ class CurrentFragment : BaseFragment(), View.OnClickListener,
         mFragmentTimeTv!!.text = interval.toString()
         mActSeekBar!!.progress = sharedPreferences!!.getInt("current_activity_textsize", 14) - 5
         mMoveSwitch!!.setChecked(sharedPreferences!!.getBoolean("current_move", true))
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                FragmentWatchingService.runningFlow.collect { running ->
+                    syncRunningState(running)
+                }
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
 
         mActivitySwitch!!.postDelayed({
-            if (!Settings.canDrawOverlays(context)) {
+            val ctx = context ?: return@postDelayed
+            if (isAdded && !Settings.canDrawOverlays(ctx)) {
                 val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
-                intent.setData(("package:" + requireContext().packageName).toUri())
+                intent.setData(("package:" + ctx.packageName).toUri())
                 newInstance(getString(R.string.floating_permission_hint), intent)
                     .show(getChildFragmentManager(), "permission")
             }
         }, 500)
 
-        mActivitySwitch!!.setChecked(FragmentWatchingService.isRunning)
+        syncRunningState(FragmentWatchingService.isRunning)
+    }
 
-        if (FragmentWatchingService.isRunning) {
+    private fun syncRunningState(running: Boolean) {
+        mActivitySwitch?.isChecked = running
+        if (running) {
             if (mFragmentTimeParent!!.isGone) {
                 mFragmentTimeParent!!.visibility = View.VISIBLE
             }

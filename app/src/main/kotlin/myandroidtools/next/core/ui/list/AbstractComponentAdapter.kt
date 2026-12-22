@@ -111,6 +111,13 @@ abstract class AbstractComponentAdapter<T : ComponentEntry?>(context: Context) :
         return isFullName
     }
 
+    protected fun formatClassName(className: String?): String {
+        if (className.isNullOrEmpty()) return ""
+        if (isFullName) return className
+        val dotIndex = className.lastIndexOf('.')
+        return if (dotIndex >= 0) className.substring(dotIndex + 1) else className
+    }
+
     companion object {
         private val ComponentDiffCallback = object : DiffUtil.ItemCallback<ComponentEntry>() {
             override fun areItemsTheSame(

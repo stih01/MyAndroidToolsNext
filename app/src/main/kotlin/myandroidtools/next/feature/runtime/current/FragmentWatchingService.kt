@@ -4,8 +4,6 @@ import android.annotation.SuppressLint
 import android.app.KeyguardManager
 import android.app.Service
 import android.content.BroadcastReceiver
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -31,8 +29,14 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
+import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.privileges.ShizukuUtil
+import myandroidtools.next.core.ui.theme.UiUtils
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import java.io.FileOutputStream
@@ -79,6 +83,7 @@ class FragmentWatchingService : Service() {
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        _runningFlow.value = true
 
         EMPTY_MESSAGE = getString(R.string.current_fragment_empty)
         mStatusbarHeight = this.statusBarHeight
@@ -106,9 +111,14 @@ class FragmentWatchingService : Service() {
                 super.handleMessage(msg)
                 when (msg.what) {
                     MSG_FAILED_ROOT -> {
+                        val errRes = if (msg.arg1 == 1) {
+                            R.string.restore_shizuku_unavailable
+                        } else {
+                            R.string.failed_to_gain_root
+                        }
                         Toast.makeText(
                             applicationContext,
-                            R.string.failed_to_gain_root,
+                            errRes,
                             Toast.LENGTH_SHORT
                         ).show()
                         stopSelf()
@@ -150,193 +160,63 @@ class FragmentWatchingService : Service() {
                     COMMAND_FRAGMENT_ACTIVITY
                 }
 
-                Shell.cmd(command).submit(object : Shell.ResultCallback {
-                    override fun onResult(result: Shell.Result) {
-                        val output = result.out
-                        val exitCode = result.code
-                        if (mHandler == null) {
-                            return
-                        }
-
-
-                        if (AppLog.isDebugForUser) {
-                            val file =
-                                File(externalCacheDir.toString() + File.separator + "current_fragment_result")
-
-                            if (!file.exists()) {
-                                try {
-                                    file.createNewFile()
-                                } catch (e: IOException) {
-                                    e.printStackTrace()
-                                }
-                            }
-
-                            var fos: FileOutputStream? = null
-                            try {
-                                fos = FileOutputStream(file, true)
-                                for (i in output.indices) {
-                                    fos.write((output[i] + "\r\n").toByteArray())
-                                }
-                            } catch (e: IOException) {
-                                e.printStackTrace()
-                            } finally {
-                                if (fos != null) {
-                                    try {
-                                        fos.close()
-                                    } catch (e: IOException) {
-                                        e.printStackTrace()
-                                    }
-                                }
-                            }
-                        }
-
-
-                        mHandler!!.sendEmptyMessageDelayed(0, delayTime.toLong())
-                        val sBuilder = StringBuilder()
-                        if (exitCode != 0 && output.isEmpty()) {
-                            Log.e(TAG, "Current Fragment err exitCode:$exitCode")
-                        } else {
-                            var currentSpace = -1
-                            var foundNum = false
-                            var currentString: String? = ""
-                            var firstSpace = -1
-
-                            val size = output.size
-                            var curActivityLine = -1
-                            // Для API 30+ порядок Activity всегда обратный в dumpsys
-                            for (i in size - 1 downTo 0) {
-                                val line = output[i].trim { it <= ' ' }
-                                if (line.startsWith("ACTIVITY ")) {
-                                    curActivityLine = i
-                                    break
-                                }
-                            }
-
-                            if (curActivityLine >= 0) {
-                                val numPattern = Pattern.compile(PATTERN_FOR_NUM)
-                                val statePattern = Pattern.compile(PATTERN_FOR_STATE)
-
-                                for (i in curActivityLine..<size) {
-                                    val line = output[i]
-                                    if (curActivityLine == i) {
-                                        val aLabel = parseLine(line)
-                                        if ("" == aLabel) {
-                                            Log.e(
-                                                TAG,
-                                                "$i,First line not match activity, isShowF:$isShowFragment,line:$line"
-                                            )
-                                        }
-
-                                        val message = mUIHandler!!.obtainMessage(MSG_ACTIVITY)
-                                        message.obj = aLabel
-                                        mUIHandler!!.sendMessage(message)
-
-                                        if (!isShowFragment) {
-                                            break
-                                        }
-                                        continue
-                                    }
-
-                                    val numMatcher = numPattern.matcher(line)
-                                    if (numMatcher.matches()) {
-                                        currentSpace =
-                                            Objects.requireNonNull(numMatcher.group(1)).length
-                                        if (firstSpace < 0) {
-                                            firstSpace = currentSpace
-                                        }
-
-                                        foundNum = true
-                                        currentString = numMatcher.group(2)
-                                    } else if (foundNum) {
-                                        val stateMatcher = statePattern.matcher(line)
-                                        if (stateMatcher.matches()) {
-                                            val state =
-                                                Objects.requireNonNull(stateMatcher.group(1))
-                                                    .toInt()
-
-                                            if (state > 1) {
-                                                if (!TextUtils.isEmpty(sBuilder)) {
-                                                    sBuilder.append("\r\n")
-                                                }
-                                                if (!TextUtils.isEmpty(currentString)) {
-                                                    for (j in 0..<currentSpace - firstSpace) {
-                                                        sBuilder.append(" ")
-                                                    }
-                                                    sBuilder.append(currentString)
-                                                }
-                                            }
-                                            foundNum = false
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        if (TextUtils.isEmpty(sBuilder)) {
-                            mUIHandler!!.sendEmptyMessage(MSG_FRAGMENT)
-                        } else {
-                            val message = mUIHandler!!.obtainMessage(MSG_FRAGMENT)
-                            message.obj = sBuilder.toString()
-                            mUIHandler!!.sendMessage(message)
-                        }
+                val useShizuku = RootUtil.isPmByShizuku(applicationContext)
+                val output: List<String>
+                val exitCode: Int
+                if (useShizuku) {
+                    if (!ShizukuUtil.isAuthorisedSync()) {
+                        mUIHandler?.obtainMessage(MSG_FAILED_ROOT, 1, 0)?.sendToTarget()
+                        return
                     }
-
-
-                    fun parseLine(line: String): String {
-                        var result = ""
-                        val index = line.indexOf("ACTIVITY")
-                        if (index >= 0) {
-                            val length = line.length
-                            var start = index + "ACTIVITY".length
-                            var find = false
-                            for (i in start..<length) {
-                                if (' ' == line[i]) {
-                                    continue
-                                }
-                                start = i
-                                find = true
-                                break
-                            }
-                            if (find) {
-                                val end = line.indexOf(" ", start)
-                                if (end >= 0) {
-                                    result = line.substring(start, end)
-
-                                    val slash = result.indexOf("/")
-                                    if (slash >= 1 && slash < result.length - 1) {
-                                        val pkg = result.substring(0, slash)
-                                        val cls = result.substring(slash + 1)
-                                        result = if (cls.startsWith(".")) {
-                                            pkg + SEPERATE_MARK + pkg + cls
-                                        } else {
-                                            pkg + SEPERATE_MARK + cls
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        return result
+                    val res = ShizukuUtil.runShizukuCommandForFullResult(command)
+                    if (res == null) {
+                        mUIHandler?.obtainMessage(MSG_FAILED_ROOT, 1, 0)?.sendToTarget()
+                        return
                     }
-                })
+                    output = res.out
+                    exitCode = res.exitCode
+                } else {
+                    if (!RootUtil.isRootGrantedOrInit()) {
+                        mUIHandler?.obtainMessage(MSG_FAILED_ROOT, 0, 0)?.sendToTarget()
+                        return
+                    }
+                    val result = Shell.cmd(command).exec()
+                    output = result.out
+                    exitCode = result.code
+                }
+
+                handleDumpsysOutput(output, exitCode)
             }
         }
 
         // Настройки читаем на фоновом потоке: вызов getDefaultSharedPreferences
         // каждый раз выполняет ensurePrivateDirExists() -> File.exists(), что на
         // главном потоке даёт StrictMode DiskReadViolation (даже если префы уже
-        // прогреты в памяти). После загрузки достраиваем UI на главном потоке.
+        // прогреты в памяти). Заодно проверяем привилегии активного канала.
         Handler(mHandlerThread!!.getLooper()).post {
             val preferences = MatApp.getPrefs(this)
             val loadedDelayTime = preferences.getInt("current_fragment_interval", 1500)
             val showFragment = preferences.getBoolean("current_fragment_show", false)
+            val useShizuku = RootUtil.isPmByShizuku(applicationContext)
+            val hasPrivileges = if (useShizuku) {
+                ShizukuUtil.isAuthorisedSync()
+            } else {
+                RootUtil.isRootGrantedOrInit()
+            }
             Handler(Looper.getMainLooper()).post {
-                if (mUIHandler == null) {
-                    // Сервис уже остановлен — окна создавать не нужно.
-                    return@post
-                }
+                val uiHandler = mUIHandler ?: return@post
                 sharedPreferences = preferences
                 delayTime = loadedDelayTime
                 isShowFragment = showFragment
+
+                if (!hasPrivileges) {
+                    uiHandler.obtainMessage(
+                        MSG_FAILED_ROOT,
+                        if (useShizuku) 1 else 0,
+                        0
+                    ).sendToTarget()
+                    return@post
+                }
 
                 if (isShowFragment) {
                     initFragmentUI()
@@ -344,22 +224,170 @@ class FragmentWatchingService : Service() {
 
                 initActivityUI()
 
-                if (Boolean.FALSE == Shell.isAppGrantedRoot()) {
-                    Toast.makeText(
-                        applicationContext,
-                        R.string.failed_to_gain_root,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    if (mUIHandler != null) {
-                        mUIHandler!!.sendEmptyMessage(MSG_FAILED_ROOT)
-                    }
-                } else {
-                    if (mHandler != null) {
-                        mHandler!!.sendEmptyMessageDelayed(0, 100)
+                mHandler?.sendEmptyMessageDelayed(0, 100)
+            }
+        }
+    }
+
+    private fun handleDumpsysOutput(output: List<String>, exitCode: Int) {
+        val handler = mHandler ?: return
+        val uiHandler = mUIHandler ?: return
+
+        if (AppLog.isDebugForUser) {
+            val file =
+                File(externalCacheDir.toString() + File.separator + "current_fragment_result")
+
+            if (!file.exists()) {
+                try {
+                    file.createNewFile()
+                } catch (e: IOException) {
+                    e.printStackTrace()
+                }
+            }
+
+            var fos: FileOutputStream? = null
+            try {
+                fos = FileOutputStream(file, true)
+                for (i in output.indices) {
+                    fos.write((output[i] + "\r\n").toByteArray())
+                }
+            } catch (e: IOException) {
+                e.printStackTrace()
+            } finally {
+                if (fos != null) {
+                    try {
+                        fos.close()
+                    } catch (e: IOException) {
+                        e.printStackTrace()
                     }
                 }
             }
         }
+
+        handler.sendEmptyMessageDelayed(0, delayTime.toLong())
+        val sBuilder = StringBuilder()
+        if (exitCode != 0 && output.isEmpty()) {
+            Log.e(TAG, "Current Fragment err exitCode:$exitCode")
+        } else {
+            var currentSpace = -1
+            var foundNum = false
+            var currentString: String? = ""
+            var firstSpace = -1
+
+            val size = output.size
+            var curActivityLine = -1
+            // Для API 30+ порядок Activity всегда обратный в dumpsys
+            for (i in size - 1 downTo 0) {
+                val line = output[i].trim { it <= ' ' }
+                if (line.startsWith("ACTIVITY ")) {
+                    curActivityLine = i
+                    break
+                }
+            }
+
+            if (curActivityLine >= 0) {
+                val numPattern = Pattern.compile(PATTERN_FOR_NUM)
+                val statePattern = Pattern.compile(PATTERN_FOR_STATE)
+
+                for (i in curActivityLine..<size) {
+                    val line = output[i]
+                    if (curActivityLine == i) {
+                        val aLabel = parseActivityLine(line)
+                        if ("" == aLabel) {
+                            Log.e(
+                                TAG,
+                                "$i,First line not match activity, isShowF:$isShowFragment,line:$line"
+                            )
+                        }
+
+                        val message = uiHandler.obtainMessage(MSG_ACTIVITY)
+                        message.obj = aLabel
+                        uiHandler.sendMessage(message)
+
+                        if (!isShowFragment) {
+                            break
+                        }
+                        continue
+                    }
+
+                    val numMatcher = numPattern.matcher(line)
+                    if (numMatcher.matches()) {
+                        currentSpace =
+                            Objects.requireNonNull(numMatcher.group(1)).length
+                        if (firstSpace < 0) {
+                            firstSpace = currentSpace
+                        }
+
+                        foundNum = true
+                        currentString = numMatcher.group(2)
+                    } else if (foundNum) {
+                        val stateMatcher = statePattern.matcher(line)
+                        if (stateMatcher.matches()) {
+                            val state =
+                                Objects.requireNonNull(stateMatcher.group(1))
+                                    .toInt()
+
+                            if (state > 1) {
+                                if (!TextUtils.isEmpty(sBuilder)) {
+                                    sBuilder.append("\r\n")
+                                }
+                                if (!TextUtils.isEmpty(currentString)) {
+                                    for (j in 0..<currentSpace - firstSpace) {
+                                        sBuilder.append(" ")
+                                    }
+                                    sBuilder.append(currentString)
+                                }
+                            }
+                            foundNum = false
+                        }
+                    }
+                }
+            }
+        }
+
+        if (TextUtils.isEmpty(sBuilder)) {
+            uiHandler.sendEmptyMessage(MSG_FRAGMENT)
+        } else {
+            val message = uiHandler.obtainMessage(MSG_FRAGMENT)
+            message.obj = sBuilder.toString()
+            uiHandler.sendMessage(message)
+        }
+    }
+
+    private fun parseActivityLine(line: String): String {
+        var result = ""
+        val index = line.indexOf("ACTIVITY")
+        if (index >= 0) {
+            val length = line.length
+            var start = index + "ACTIVITY".length
+            var find = false
+            for (i in start..<length) {
+                if (' ' == line[i]) {
+                    continue
+                }
+                start = i
+                find = true
+                break
+            }
+            if (find) {
+                val end = line.indexOf(" ", start)
+                if (end >= 0) {
+                    result = line.substring(start, end)
+
+                    val slash = result.indexOf("/")
+                    if (slash >= 1 && slash < result.length - 1) {
+                        val pkg = result.substring(0, slash)
+                        val cls = result.substring(slash + 1)
+                        result = if (cls.startsWith(".")) {
+                            pkg + SEPERATE_MARK + pkg + cls
+                        } else {
+                            pkg + SEPERATE_MARK + cls
+                        }
+                    }
+                }
+            }
+        }
+        return result
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -484,9 +512,7 @@ class FragmentWatchingService : Service() {
             ?.trim()
             .orEmpty()
         if (text.isEmpty() || text == EMPTY_MESSAGE) return
-        val clipboardManager = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        clipboardManager.setPrimaryClip(ClipData.newPlainText("current_info", text))
-        Toast.makeText(applicationContext, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+        UiUtils.copyToClipboard(applicationContext, text, label = "current_info")
     }
 
     private fun registerReceivers() {
@@ -565,14 +591,15 @@ class FragmentWatchingService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         isRunning = false
+        _runningFlow.value = false
 
         savePosition()
 
         if (mFragmentTv != null) {
-            mWindowManager!!.removeView(mFragmentTv)
+            mWindowManager?.removeView(mFragmentTv)
         }
         if (mActivityTv != null) {
-            mWindowManager!!.removeView(mActivityTv)
+            mWindowManager?.removeView(mActivityTv)
         }
 
         mWindowManager = null
@@ -597,9 +624,12 @@ class FragmentWatchingService : Service() {
             LocalBroadcastManager.getInstance(this).unregisterReceiver(moveReceiver!!)
             moveReceiver = null
         }
-        mHandler!!.removeCallbacksAndMessages(null)
+        mHandler?.removeCallbacksAndMessages(null)
         mHandler = null
-        mHandlerThread!!.quit()
+        mHandlerThread?.quit()
+        mHandlerThread = null
+        mUIHandler?.removeCallbacksAndMessages(null)
+        mUIHandler = null
 
         // WindowContext реализует AutoCloseable — закрываем, чтобы освободить
         // связанные с ним ресурсы и избежать утечки контекста.
@@ -608,7 +638,8 @@ class FragmentWatchingService : Service() {
     }
 
     private fun savePosition() {
-        sharedPreferences!!.edit {
+        val prefs = sharedPreferences ?: return
+        prefs.edit {
             if (mParamsActivity != null) {
                 putInt("current_activity_x", mParamsActivity!!.x)
                     .putInt("current_activity_y", mParamsActivity!!.y)
@@ -647,6 +678,9 @@ class FragmentWatchingService : Service() {
         private const val MSG_FAILED_ROOT = 1
         private const val MSG_ACTIVITY = 2
         private const val MSG_FRAGMENT = 3
+
+        private val _runningFlow = MutableStateFlow(false)
+        val runningFlow: StateFlow<kotlin.Boolean> = _runningFlow.asStateFlow()
 
         @JvmField
         var isRunning: kotlin.Boolean = false

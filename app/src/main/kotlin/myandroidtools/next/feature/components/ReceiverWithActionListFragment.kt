@@ -89,7 +89,7 @@ class ReceiverWithActionListFragment :
         super.onViewCreated(view, savedInstanceState)
     }
 
-    override fun loadData(): MutableList<ReceiverWithActionEntry?> {
+    override suspend fun loadData(): MutableList<ReceiverWithActionEntry?> {
         val receivers: MutableList<ReceiverWithActionEntry?> = ArrayList()
         val action = mAction ?: return receivers
         val ctx = mContext ?: context ?: return receivers
@@ -156,29 +156,7 @@ class ReceiverWithActionListFragment :
             targetIfw = IfwEntry()
             mIfwEntry = targetIfw
         }
-        val grouped = LinkedHashMap<String, MutableList<Int>>()
-        val itemCount = adapterRef.itemCount
-        for (pos in positions) {
-            if (pos == null || pos < 0 || pos >= itemCount) continue
-            val entry = adapterRef.getItem(pos) ?: continue
-            val pkg = entry.packageName ?: continue
-            grouped.getOrPut(pkg) { ArrayList() }.add(pos)
-        }
-        for ((pkg, pkgPositions) in grouped) {
-            val saved = IfwUtil.saveComponentIfw(
-                ctx,
-                pkg,
-                targetIfw,
-                adapterRef,
-                IfwUtil.COMPONENT_FLAG_RECEIVER,
-                tempDir,
-                *pkgPositions.toIntArray()
-            )
-            if (!saved) {
-                return false
-            }
-        }
-        return true
+        return saveGroupedIfw(positions, IfwUtil.COMPONENT_FLAG_RECEIVER, tempDir, targetIfw, adapterRef)
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {

@@ -1,7 +1,6 @@
 package myandroidtools.next.feature.apps
 
 import android.annotation.SuppressLint
-import android.content.res.AssetManager
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.KeyEvent
@@ -36,6 +35,7 @@ import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.R
 import myandroidtools.next.core.system.AppLog
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.feature.components.ComponentInspector
 
 class ViewManifestActivity : BaseActivity() {
     private var packageName: String? = null
@@ -277,21 +277,9 @@ class ViewManifestActivity : BaseActivity() {
         val pkg = packageName
         if (pkg.isNullOrEmpty()) return null
         try {
-            val pm = packageManager
-            val targetContext = createPackageContext(pkg, 0)
-            val assetManager = targetContext.assets
-            val sourceDir = pm.getApplicationInfo(pkg, 0).sourceDir
-
-            val addAssetPath =
-                AssetManager::class.java.getMethod("addAssetPath", String::class.java)
-            val cookie = (addAssetPath.invoke(assetManager, sourceDir) as? Int) ?: 0
-            if (cookie == 0) {
-                return null
-            }
-
-            val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
-            try {
-                val resources = targetContext.resources
+            ComponentInspector.openManifestXml(this, pkg)?.use { handle ->
+                val parser = handle.parser
+                val resources = handle.resources
                 val resultBuilder = StringBuilder()
                 var type: Int
                 while (parser.next().also { type = it } != XmlPullParser.END_DOCUMENT) {
@@ -365,8 +353,6 @@ class ViewManifestActivity : BaseActivity() {
                     }
                 }
                 return resultBuilder.toString()
-            } finally {
-                parser.close()
             }
         } catch (e: Exception) {
             AppLog.err(TAG, "Read manifest failed", e)

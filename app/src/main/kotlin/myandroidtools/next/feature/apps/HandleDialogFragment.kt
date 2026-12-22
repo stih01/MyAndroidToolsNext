@@ -3,8 +3,6 @@ package myandroidtools.next.feature.apps
 import android.app.Activity
 import android.app.Dialog
 import android.app.usage.StorageStatsManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -36,6 +34,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.privileges.ShizukuUtil
+import myandroidtools.next.core.ui.theme.UiUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -870,10 +869,11 @@ class HandleDialogFragment : DialogFragment() {
                     val cacheDirs = collectCacheDirectories(appContext, pkg, userId, ai)
 
                     var success = false
-                    if (useShizuku && ShizukuUtil.isAuthorised()) {
-                        success = tryClearCacheByShizuku(pkg, userId, cacheDirs)
-                    }
-                    if (!success) {
+                    if (useShizuku) {
+                        if (ShizukuUtil.isAuthorised()) {
+                            success = tryClearCacheByShizuku(pkg, userId, cacheDirs)
+                        }
+                    } else {
                         success = tryClearCacheByRoot(pkg, userId, cacheDirs)
                     }
                     Log.d(TAG, "clearCache: итоговый результат для $pkg = $success")
@@ -887,7 +887,11 @@ class HandleDialogFragment : DialogFragment() {
                 } else {
                     Log.e(TAG, "clearCache: очистка не удалась для $pkg")
                     setActionButtonEnabled(clearCacheBtn, true)
-                    val errorRes = if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
+                    val errorRes = when {
+                        useShizuku && !ShizukuUtil.isAuthorisedSync() -> R.string.restore_shizuku_unavailable
+                        useShizuku -> R.string.cache_clear_requires_root
+                        else -> R.string.failed_to_gain_root
+                    }
                     Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: CancellationException) {
@@ -896,7 +900,11 @@ class HandleDialogFragment : DialogFragment() {
                 Log.e(TAG, "clearCache: ошибка при выполнении", e)
                 if (isAdded) {
                     setActionButtonEnabled(clearCacheBtn, true)
-                    val errorRes = if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
+                    val errorRes = when {
+                        useShizuku && !ShizukuUtil.isAuthorisedSync() -> R.string.restore_shizuku_unavailable
+                        useShizuku -> R.string.cache_clear_requires_root
+                        else -> R.string.failed_to_gain_root
+                    }
                     Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
                 }
             } finally {
@@ -986,8 +994,15 @@ class HandleDialogFragment : DialogFragment() {
             val qDir = RootUtil.quoteSh(dir)
             // Удаляем всё содержимое через find (включая dot-файлы и без ограничения ARG_MAX),
             // сохраняя сам каталог с его владельцем и SELinux-контекстом.
-            sb.append("[ -d ").append(qDir).append(" ] && { find ").append(qDir)
-                .append(" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || rc=1; }; ")
+            // В глобальном mount namespace (su -mm) FUSE-точка /storage/emulated может быть
+            // недоступна при наличии /data/media, поэтому не срываем общий код возврата из-за неё.
+            if (dir.startsWith("/storage/emulated/")) {
+                sb.append("[ -d ").append(qDir).append(" ] && find ").append(qDir)
+                    .append(" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + >/dev/null 2>&1 || true; ")
+            } else {
+                sb.append("[ -d ").append(qDir).append(" ] && { find ").append(qDir)
+                    .append(" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || rc=1; }; ")
+            }
         }
         sb.append("exit \$rc")
         return sb.toString()
@@ -1048,9 +1063,6 @@ class HandleDialogFragment : DialogFragment() {
                 TAG,
                 "clearCache via Root (pm --cache-only): isSuccess=${pmResult.isSuccess}, code=${pmResult.code}, out=${pmResult.out}, err=${pmResult.err}"
             )
-            if (isPmCommandSuccess(pmResult.code, pmResult.out, pmResult.err)) {
-                return true
-            }
         }
         val rawCmd = buildClearCacheCommand(pkg, userId, cacheDirs)
         val wrappedCmd = RootUtil.wrapRootFsCommand(rawCmd)
@@ -1073,9 +1085,8 @@ class HandleDialogFragment : DialogFragment() {
     private fun copyToClipboard(text: CharSequence?) {
         val value = text?.toString()?.trim().orEmpty()
         if (value.isEmpty()) return
-        val clipboard = mContext?.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        clipboard?.setPrimaryClip(ClipData.newPlainText(null, value))
-        Toast.makeText(mContext, R.string.copy_toast, Toast.LENGTH_SHORT).show()
+        val ctx = mContext ?: return
+        UiUtils.copyToClipboard(ctx, value)
     }
 
     private fun setActionButtonEnabled(button: Button?, enabled: Boolean) {
