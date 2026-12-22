@@ -147,12 +147,14 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         val adapter = mAdpater ?: return
         if (view == null) return
         adapter.setFullName(fullName)
-        adapter.setData(entries)
-        setListShown(shown = true, animate = true)
         if (query.isBlank()) {
+            adapter.setData(entries)
+            setListShown(shown = true, animate = true)
             TabStyleHelper.updateParentTabCount(this, tabPosition, entries.size)
         } else {
-            applySearchQuery(query)
+            adapter.setData(entries)
+            setListShown(shown = true, animate = true)
+            applySearchQuery(query, immediate = true)
         }
     }
 
@@ -160,18 +162,17 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         val adapter = mAdpater ?: return
         adapter.setFullName(fullName)
         if (query.isNotBlank() && view != null) {
-            applySearchQuery(query)
+            applySearchQuery(query, immediate = true)
         }
     }
 
-    internal fun applySearchQuery(query: String) {
-        val adapter = mAdpater ?: return
+    override fun onSearchResultCountChanged(query: String, count: Int) {
+        TabStyleHelper.updateParentTabCount(this, tabPosition, count)
+    }
+
+    internal fun applySearchQuery(query: String, immediate: Boolean = false) {
         if (!isAdded || view == null) return
-        adapter.filter.filter(query) { count ->
-            if (isAdded) {
-                TabStyleHelper.updateParentTabCount(this, tabPosition, count)
-            }
-        }
+        triggerSearchFilter(query, immediate = immediate)
     }
 
     override fun reloadData(vararg checkedItemPositions: Int?) {
@@ -368,7 +369,7 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
             vHolder.checkBox.setChecked(entry?.enabled ?: false)
             mIconLoader.load(mContext, entry?.packageName, vHolder.icon)
 
-            if (isSupportIfw && RootUtil.isPmByIfw(mContext!!)) {
+            if (isSupportIfw && isIfwMode) {
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.setVisibility(if (entry?.isIfwed == true) View.VISIBLE else View.INVISIBLE)
                 vHolder.className.setTextColor(primaryTextColor)
@@ -378,7 +379,7 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
                 vHolder.className.setTextColor(if (entry?.enabled == true) primaryTextColor else redTextColor)
             }
 
-            vHolder.itemView.isSelected = multiController?.isSelectedAtPosition(position) ?: false
+            vHolder.isSelected = multiController?.isSelected(entry?.stableKey()) == true
         }
     }
 

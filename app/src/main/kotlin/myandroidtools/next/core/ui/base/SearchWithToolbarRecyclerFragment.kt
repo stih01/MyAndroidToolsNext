@@ -9,12 +9,17 @@ import android.widget.Filterable
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import myandroidtools.next.R
 
 open class SearchWithToolbarRecyclerFragment : RecyclerWithToolbarFragment(),
     SearchView.OnQueryTextListener, MenuProvider {
     protected var searchView: SearchView? = null
     private var searchMenuItem: MenuItem? = null
+    private var searchDebounceJob: Job? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -23,6 +28,8 @@ open class SearchWithToolbarRecyclerFragment : RecyclerWithToolbarFragment(),
     }
 
     override fun onDestroyView() {
+        searchDebounceJob?.cancel()
+        searchDebounceJob = null
         // Разрываем связь fragment -> MenuItem -> toolbar/menu, чтобы уничтоженное
         // View (MenuItemImpl -> MenuBuilder -> ActionMenuView -> Toolbar) не удерживалось.
         searchView = null
@@ -50,9 +57,16 @@ open class SearchWithToolbarRecyclerFragment : RecyclerWithToolbarFragment(),
     }
 
     override fun onQueryTextChange(newText: String?): Boolean {
-        val adapter = recyclerAdapter
-        if ((adapter is Filterable)) {
-            (adapter as Filterable).filter.filter(newText)
+        val adapter = recyclerAdapter as? Filterable ?: return true
+        val query = newText.orEmpty()
+        searchDebounceJob?.cancel()
+        if (query.isEmpty()) {
+            adapter.filter.filter(query)
+        } else {
+            searchDebounceJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(SEARCH_DEBOUNCE_MS)
+                adapter.filter.filter(query)
+            }
         }
         return true
     }
@@ -67,5 +81,9 @@ open class SearchWithToolbarRecyclerFragment : RecyclerWithToolbarFragment(),
         if (searchMenuItem != null && !searchMenuItem!!.isActionViewExpanded) {
             searchMenuItem!!.expandActionView()
         }
+    }
+
+    companion object {
+        private const val SEARCH_DEBOUNCE_MS = 150L
     }
 }

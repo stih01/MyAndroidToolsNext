@@ -8,10 +8,10 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentPagerAdapter
 import androidx.viewpager.widget.ViewPager
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.feature.components.AppForComponentRecyclerFragment.Companion.newInstance
 import myandroidtools.next.core.ui.base.BaseFragment
-import com.google.android.material.tabs.TabLayout
 
 class ReceiverParentFragment : BaseFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -29,7 +29,7 @@ class ReceiverParentFragment : BaseFragment() {
         mViewPager.setCurrentItem(1)
         mViewPager.setOffscreenPageLimit(2)
 
-        val mTabLayout = rootView.findViewById<TabLayout>(R.id.tab_layout)
+        val mTabLayout = rootView.findViewById<SoftTabBar>(R.id.tab_layout)
         mTabLayout.setupWithViewPager(mViewPager)
         TabStyleHelper.applySoftTint(mTabLayout, this)
         return rootView

@@ -3,11 +3,13 @@ package myandroidtools.next.feature.apps
 import androidx.appcompat.app.AlertDialog
 import android.app.Dialog
 import android.content.BroadcastReceiver
+import android.content.ContentValues
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import android.util.Log
 import android.view.LayoutInflater
@@ -22,14 +24,15 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.edit
+import androidx.core.database.sqlite.transaction
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
@@ -41,6 +44,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.feature.components.ComponentInspector
+import java.io.File
 
 class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSelectListener {
     private val mIconLoader = ApkIconLoader.instance
@@ -77,7 +82,7 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
             }
             try {
                 val list = withContext(Dispatchers.IO) {
-                    val sp = PreferenceManager.getDefaultSharedPreferences(mContext!!)
+                    val sp = MatApp.getPrefs(mContext!!)
                     val sortType = sp.getInt("sort_uninstalled", 0)
                     // Сортировка: по алфавиту (0) либо по времени удаления (1).
                     // Записи без времени (старые, не через наш диалог) при сортировке
@@ -189,17 +194,19 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         private var originalData: MutableList<UninstallEntry>? = null
         private var mFilter: UninstallFilter? = null
 
-        fun delete(position: Int) {
-            if (position < 0 || position >= mList.size) return
-            val entry = mList.removeAt(position)
-            val db = getInstance(mContext?.applicationContext).writableDatabase
-            db.delete("uninstalled", "packageName=?", arrayOf(entry.packageName))
-            synchronized(mLock) {
-                if (originalData != null) {
-                    originalData!!.remove(entry)
+        fun removeByPackage(packageName: String) {
+            val index = mList.indexOfFirst { it.packageName == packageName }
+            if (index >= 0) {
+                val entry = mList.removeAt(index)
+                synchronized(mLock) {
+                    originalData?.remove(entry)
+                }
+                notifyItemRemoved(index)
+            } else {
+                synchronized(mLock) {
+                    originalData?.removeAll { it.packageName == packageName }
                 }
             }
-            notifyItemRemoved(position)
         }
 
         fun addData(list: MutableList<UninstallEntry?>?) {
@@ -351,48 +358,98 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
                     .setView(dialogView)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.uninstall_restore_action) { _, _ ->
-                        restoreAppEntry(entry, position)
+                        restoreAppEntry(entry)
                     }
                     .show()
             }
         }
 
-        fun restoreAppEntry(entry: UninstallEntry, position: Int) {
+        fun restoreAppEntry(entry: UninstallEntry) {
+            val pkg = entry.packageName?.takeIf { it.isNotBlank() } ?: return
+            val appContext = mContext?.applicationContext ?: return
             viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    val success = withContext(Dispatchers.IO) {
+                    val (restored, addedToManage) = withContext(Dispatchers.IO) {
                         // Приложение удалено только для пользователя
                         // (pm uninstall --user 0): APK остался в системе,
                         // восстанавливаем его командой pm install-existing.
-                        RootUtil.runRootCommand(
-                            "pm install-existing " + entry.packageName
+                        val success = RootUtil.runRootCommand(
+                            "pm install-existing " + RootUtil.quoteSh(pkg)
                         )
+                        val added = if (success) {
+                            ComponentInspector.invalidatePackageCache(pkg)
+                            recordRestoredInDb(appContext, pkg)
+                        } else {
+                            false
+                        }
+                        success to added
                     }
-                    if (success) {
-                        mAdapter!!.delete(position)
+                    if (restored) {
+                        mAdapter?.removeByPackage(pkg)
+                        LocalBroadcastManager.getInstance(appContext)
+                            .sendBroadcast(Intent(AppForManageRecyclerFragment.ACTION_APP_SORT))
+                        if (!addedToManage) {
+                            (parentFragment as? AppManageParentFragment)?.requestReloadCache()
+                        }
                         Toast.makeText(
-                            mContext!!,
+                            appContext,
                             R.string.uninstall_restore_soft_success_toast,
                             Toast.LENGTH_SHORT
                         ).show()
                     } else {
-                        Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT)
+                        Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT)
                             .show()
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Restore failed", e)
-                    Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT)
+                    Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT)
                         .show()
                 }
             }
         }
     }
 
+    private fun recordRestoredInDb(appContext: Context, pkg: String): Boolean {
+        val pm = appContext.packageManager
+        val aInfo = try {
+            pm.getApplicationInfo(pkg, 0)
+        } catch (e: PackageManager.NameNotFoundException) {
+            Log.w(TAG, "Restored package not immediately visible in PackageManager: $pkg", e)
+            null
+        }
+        val db = getInstance(appContext).writableDatabase
+        var inserted = false
+        db.transaction {
+            delete("uninstalled", "packageName=?", arrayOf(pkg))
+            if (aInfo != null) {
+                val file = File(aInfo.sourceDir)
+                if (file.exists()) {
+                    val cv = ContentValues().apply {
+                        put("packageName", aInfo.packageName)
+                        put("appName", ComponentInspector.getAppLabel(pm, aInfo))
+                        put("sourcePath", aInfo.sourceDir)
+                        put("time", file.lastModified())
+                        put(
+                            "enabled",
+                            pm.getApplicationEnabledSetting(aInfo.packageName) <=
+                                PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        )
+                    }
+                    insertWithOnConflict(
+                        "app_manage", null, cv, SQLiteDatabase.CONFLICT_REPLACE
+                    )
+                    inserted = true
+                }
+            }
+        }
+        return inserted
+    }
+
     class SortDialogFragment : DialogFragment() {
         override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            val sp = MatApp.getPrefs(requireContext())
             return AlertDialog.Builder(requireContext())
                 .setTitle(R.string.sort_by)
                 .setSingleChoiceItems(

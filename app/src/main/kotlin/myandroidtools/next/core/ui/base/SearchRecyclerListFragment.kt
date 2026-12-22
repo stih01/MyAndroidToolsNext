@@ -1,7 +1,6 @@
 package myandroidtools.next.core.ui.base
 
 import android.os.Bundle
-import android.util.Log
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -10,12 +9,17 @@ import android.widget.Filterable
 import androidx.appcompat.widget.SearchView
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import myandroidtools.next.R
 
 open class SearchRecyclerListFragment : RecyclerListFragment(), SearchView.OnQueryTextListener {
     @JvmField
     protected var searchView: SearchView? = null
     private var searchMenuItem: MenuItem? = null
+    private var searchDebounceJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,6 +54,8 @@ open class SearchRecyclerListFragment : RecyclerListFragment(), SearchView.OnQue
     }
 
     override fun onDestroyView() {
+        searchDebounceJob?.cancel()
+        searchDebounceJob = null
         // Разрываем связь fragment -> MenuItem -> toolbar/menu, иначе уничтоженное View
         // жило бы (MenuItemImpl -> MenuBuilder -> ActionMenuView -> Toolbar -> корневой View).
         searchView = null
@@ -62,16 +68,26 @@ open class SearchRecyclerListFragment : RecyclerListFragment(), SearchView.OnQue
     }
 
     override fun onQueryTextChange(newText: String?): Boolean {
-        val adapter = recyclerAdapter
-        if (adapter is Filterable) {
-            adapter.filter.filter(newText)
+        val adapter = recyclerAdapter as? Filterable ?: return true
+        val query = newText.orEmpty()
+        searchDebounceJob?.cancel()
+        if (query.isEmpty()) {
+            adapter.filter.filter(query)
+        } else {
+            searchDebounceJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(SEARCH_DEBOUNCE_MS)
+                adapter.filter.filter(query)
+            }
         }
-        Log.e("wangqi", "search:$newText")
         return true
     }
 
     protected fun setSearchHint(hint: String?) {
         searchView?.queryHint = hint
+    }
+
+    companion object {
+        private const val SEARCH_DEBOUNCE_MS = 150L
     }
 
 }

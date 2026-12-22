@@ -784,6 +784,13 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
 
         private val allEntries = ArrayDeque<LogEntry>()
         private val visibleEntries = ArrayList<LogEntry>()
+        private val isDark = UiUtils.isSystemNightMode(context)
+        private val badgeCornerRadiusPx = 6f * context.resources.displayMetrics.density
+        private val badgeColorsDebug = badgeColorPair(context, isDark, LEVEL_DEBUG)
+        private val badgeColorsInfo = badgeColorPair(context, isDark, LEVEL_INFO)
+        private val badgeColorsWarn = badgeColorPair(context, isDark, LEVEL_WARN)
+        private val badgeColorsError = badgeColorPair(context, isDark, LEVEL_ERROR)
+        private val badgeColorsVerbose = badgeColorPair(context, isDark, LEVEL_VERBOSE)
 
         private var levelFilter = LEVEL_VERBOSE_INT
         private var searchQuery: String = ""
@@ -912,7 +919,25 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
             holder.pid.text = "· ${entry.pid}"
             holder.time.text = entry.shortTime
             holder.log.text = entry.log
-            applyLevelBadgeStyle(context, holder.level, entry.level)
+
+            val colors = when (entry.level) {
+                LEVEL_DEBUG -> badgeColorsDebug
+                LEVEL_INFO -> badgeColorsInfo
+                LEVEL_WARN -> badgeColorsWarn
+                LEVEL_ERROR, LEVEL_ASSERT, LEVEL_FATAL -> badgeColorsError
+                else -> badgeColorsVerbose
+            }
+            holder.level.text = entry.level.ifEmpty { LEVEL_VERBOSE }
+            holder.level.setTextColor(colors.second)
+            val existing = holder.level.background as? GradientDrawable
+            val bg = existing ?: GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = badgeCornerRadiusPx
+            }
+            bg.setColor(colors.first)
+            if (existing == null) {
+                holder.level.background = bg
+            }
         }
 
         override fun getItemCount(): Int = visibleEntries.size
@@ -1002,8 +1027,7 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
             LEVEL_FATAL to LEVEL_ASSERT_INT
         )
 
-        private fun applyLevelBadgeStyle(context: Context, badgeView: TextView, level: String) {
-            val isDark = UiUtils.isSystemNightMode(context)
+        private fun badgeColorPair(context: Context, isDark: Boolean, level: String): Pair<Int, Int> {
             val (bgRes, fgRes) = when (level) {
                 LEVEL_DEBUG -> if (isDark) {
                     R.color.log_badge_debug_bg_dark to R.color.log_badge_debug_fg_dark
@@ -1031,16 +1055,22 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
                     R.color.log_badge_verbose_bg_light to R.color.log_badge_verbose_fg_light
                 }
             }
+            return ContextCompat.getColor(context, bgRes) to ContextCompat.getColor(context, fgRes)
+        }
+
+        private fun applyLevelBadgeStyle(context: Context, badgeView: TextView, level: String) {
+            val isDark = UiUtils.isSystemNightMode(context)
+            val (bgColor, fgColor) = badgeColorPair(context, isDark, level)
 
             badgeView.text = level.ifEmpty { LEVEL_VERBOSE }
-            badgeView.setTextColor(ContextCompat.getColor(context, fgRes))
+            badgeView.setTextColor(fgColor)
 
             val existing = badgeView.background as? GradientDrawable
             val bg = existing ?: GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 6f * context.resources.displayMetrics.density
             }
-            bg.setColor(ContextCompat.getColor(context, bgRes))
+            bg.setColor(bgColor)
             if (existing == null) {
                 badgeView.background = bg
             }

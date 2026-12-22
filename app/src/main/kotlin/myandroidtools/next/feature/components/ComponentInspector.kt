@@ -12,6 +12,12 @@ import android.content.res.XmlResourceParser
 import android.text.TextUtils
 import android.util.Log
 import androidx.core.database.sqlite.transaction
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import myandroidtools.next.MatApp
 import myandroidtools.next.core.data.DBHelper
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
@@ -24,6 +30,7 @@ import myandroidtools.next.core.system.AppLog
 import rikka.shizuku.Shizuku
 import java.lang.reflect.Method
 import java.text.Collator
+import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
 /**
@@ -45,8 +52,66 @@ object ComponentInspector {
     private val SERVICE_APP_PATTERN: Pattern =
         Pattern.compile(" +app=ProcessRecord\\{\\w+ (\\d+):\\S+")
 
-    private val addAssetPathMethod: Method by lazy {
+    internal val addAssetPathMethod: Method by lazy {
         AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+    }
+
+    private class CachedPackageComponents(
+        val lastUpdateTime: Long,
+        val services: List<ComponentModel>,
+        val receivers: List<ComponentModel>,
+        val activities: List<ComponentModel>,
+        val providers: List<ComponentModel>
+    ) {
+        fun forType(componentType: Int): List<ComponentModel> = when (componentType) {
+            0 -> services
+            1 -> receivers
+            2 -> activities
+            3 -> providers
+            4 -> ArrayList<ComponentModel>(
+                services.size + receivers.size + activities.size + providers.size
+            ).apply {
+                addAll(services)
+                addAll(receivers)
+                addAll(activities)
+                addAll(providers)
+            }
+            else -> emptyList()
+        }
+    }
+
+    // RAM-кэш распарсенных компонентов по packageName с проверкой lastUpdateTime.
+    // Хранит только статическую структуру манифеста; enabled/isIfwed всегда читаются свежими.
+    private val manifestCache = ConcurrentHashMap<String, CachedPackageComponents>()
+
+    internal val scanConcurrency: Int by lazy {
+        Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+    }
+
+    /** Сбрасывает кэш компонентов для указанного пакета (при установке/обновлении). */
+    fun invalidatePackageCache(packageName: String?) {
+        if (!packageName.isNullOrEmpty()) {
+            manifestCache.remove(packageName)
+        }
+    }
+
+    /** Параллельно отображает список на [Dispatchers.IO] с ограничением конкурентности. */
+    internal suspend fun <T, R> mapParallel(
+        items: List<T>,
+        concurrency: Int = scanConcurrency,
+        transform: (T) -> R
+    ): List<R> {
+        if (items.size <= 1) return items.map(transform)
+        return coroutineScope {
+            val semaphore = Semaphore(concurrency)
+            items.map { item ->
+                async(Dispatchers.IO) {
+                    semaphore.withPermit {
+                        transform(item)
+                    }
+                }
+            }.awaitAll()
+        }
     }
 
     /** Удаляет неразрывные пробелы (U+00A0) из имени/названия. */
@@ -72,6 +137,15 @@ object ComponentInspector {
         type: Int
     ): MutableList<AppEntry?>? {
         return if (type in 0..3) getAppsForComponent(context, isSystemApp, type) else null
+    }
+
+    /** Параллельная версия [getAppsWithType] для вызова из корутин на `Dispatchers.IO`. */
+    suspend fun getAppsWithTypeAsync(
+        context: Context,
+        isSystemApp: Boolean,
+        type: Int
+    ): MutableList<AppEntry?>? {
+        return if (type in 0..3) getAppsForComponentAsync(context, isSystemApp, type) else null
     }
 
     /**
@@ -102,61 +176,116 @@ object ComponentInspector {
         val ifwEntry = if (isIfw) IfwUtil.loadAllIfwSnapshot(context, ifwFlag!!) else null
 
         val pm = context.packageManager
-        val aInfos = pm.getInstalledApplications(0)
+        val pkgInfos = pm.getInstalledPackages(0)
         val result: MutableList<AppEntry?> = ArrayList()
-        val targetDb = if (componentType == 1) {
-            getInstance(context.applicationContext).writableDatabase
-        } else {
-            null
+        for (pkgInfo in pkgInfos) {
+            val entry = buildAppEntry(
+                context, pm, pkgInfo, isSystemApp, componentType,
+                isService, runningCounts, isIfw, ifwFlag, ifwEntry
+            ) ?: continue
+            result.add(entry)
         }
+        finalizeAppsResult(context, result, isSystemApp, isService, componentType)
+        return result
+    }
 
-        fun collectApps() {
-            for (aInfo in aInfos) {
-                if (aInfo == null) {
-                    continue
-                }
-                if (isSystemApp == ((aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)) {
-                    val models = getComponentModels(
-                        context,
-                        aInfo.packageName,
-                        componentType,
-                        aInfo.sourceDir,
-                        sort = false
-                    )
-                    if (models.isEmpty()) continue
+    private suspend fun getAppsForComponentAsync(
+        context: Context,
+        isSystemApp: Boolean,
+        componentType: Int
+    ): MutableList<AppEntry?> {
+        val isService = componentType == 0
+        val runningCounts = if (isService) {
+            buildRunningServiceCounts(getRunningServiceInfos(context, null))
+        } else {
+            emptyMap()
+        }
+        val ifwFlag = IfwUtil.ifwFlagForComponentType(componentType)
+        val isIfw = ifwFlag != null && RootUtil.isPmByIfw(context)
+        val ifwEntry = if (isIfw) IfwUtil.loadAllIfwSnapshot(context, ifwFlag!!) else null
 
-                    val entry = AppEntry()
-                    entry.totalNum = models.size
-                    entry.label = getAppLabel(pm, aInfo)
-                    entry.disabledNum = if (isIfw) {
-                        getComponentIfwedNum(models, ifwFlag!!, ifwEntry)
-                    } else {
-                        getComponentDisabledNum(models, pm)
-                    }
-                    if (isService) {
-                        entry.runningNum = runningCounts[aInfo.packageName] ?: 0
-                    }
-                    entry.packageName = aInfo.packageName
-                    result.add(entry)
+        val pm = context.packageManager
+        val targetPkgs = pm.getInstalledPackages(0).filter { pkgInfo ->
+            val aInfo = pkgInfo?.applicationInfo ?: return@filter false
+            isSystemApp == ((aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
+        }
+        val entries = mapParallel(targetPkgs) { pkgInfo ->
+            buildAppEntry(
+                context, pm, pkgInfo, isSystemApp, componentType,
+                isService, runningCounts, isIfw, ifwFlag, ifwEntry
+            )
+        }
+        val result: MutableList<AppEntry?> = ArrayList(entries.size)
+        for (entry in entries) {
+            if (entry != null) result.add(entry)
+        }
+        finalizeAppsResult(context, result, isSystemApp, isService, componentType)
+        return result
+    }
 
-                    if (targetDb != null) {
-                        val values = ContentValues()
-                        values.put("app_name", entry.label)
-                        values.put("package_name", entry.packageName)
-                        values.put("is_system", if (isSystemApp) 1 else 0)
-                        targetDb.insert(DBHelper.APPS_TABLE_NAME, null, values)
-                    }
+    private fun buildAppEntry(
+        context: Context,
+        pm: PackageManager,
+        pkgInfo: android.content.pm.PackageInfo?,
+        isSystemApp: Boolean,
+        componentType: Int,
+        isService: Boolean,
+        runningCounts: Map<String, Int>,
+        isIfw: Boolean,
+        ifwFlag: Int?,
+        ifwEntry: IfwUtil.IfwEntry?
+    ): AppEntry? {
+        val aInfo = pkgInfo?.applicationInfo ?: return null
+        if (isSystemApp != ((aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)) {
+            return null
+        }
+        val models = getComponentModels(
+            context,
+            aInfo.packageName,
+            componentType,
+            aInfo.sourceDir,
+            sort = false,
+            lastUpdateTime = pkgInfo.lastUpdateTime
+        )
+        if (models.isEmpty()) return null
+
+        val entry = AppEntry()
+        entry.totalNum = models.size
+        entry.label = getAppLabel(pm, aInfo)
+        entry.disabledNum = if (isIfw) {
+            getComponentIfwedNum(models, ifwFlag!!, ifwEntry)
+        } else {
+            getComponentDisabledNum(models, pm)
+        }
+        if (isService) {
+            entry.runningNum = runningCounts[aInfo.packageName] ?: 0
+        }
+        entry.packageName = aInfo.packageName
+        return entry
+    }
+
+    private fun finalizeAppsResult(
+        context: Context,
+        result: MutableList<AppEntry?>,
+        isSystemApp: Boolean,
+        isService: Boolean,
+        componentType: Int
+    ) {
+        if (componentType == 1 && result.isNotEmpty()) {
+            val targetDb = getInstance(context.applicationContext).writableDatabase
+            val isSysInt = if (isSystemApp) 1 else 0
+            targetDb.transaction {
+                val values = ContentValues(3)
+                for (entry in result) {
+                    if (entry == null) continue
+                    values.clear()
+                    values.put("app_name", entry.label)
+                    values.put("package_name", entry.packageName)
+                    values.put("is_system", isSysInt)
+                    insert(DBHelper.APPS_TABLE_NAME, null, values)
                 }
             }
         }
-
-        if (targetDb != null) {
-            targetDb.transaction { collectApps() }
-        } else {
-            collectApps()
-        }
-
-        aInfos.clear()
 
         val locale = context.resources.configuration.locales[0]
         val collator = Collator.getInstance(locale)
@@ -177,13 +306,9 @@ object ComponentInspector {
             }
         } else {
             result.sortWith { left: AppEntry?, right: AppEntry? ->
-                val lString = left!!.label
-                val rString = right!!.label
-                collator.compare(lString, rString)
+                collator.compare(left!!.label, right!!.label)
             }
         }
-
-        return result
     }
 
     /** Подсчитывает количество отключённых компонентов в списке [cModels]. */
@@ -225,7 +350,13 @@ object ComponentInspector {
         val ifwFlag = IfwUtil.ifwFlagForComponentType(type)
         if (ifwFlag != null && RootUtil.isPmByIfw(context)) {
             val ifwEntry = try {
-                IfwUtil.loadIfwFileForPkg(context.applicationContext, packageName, ifwFlag, false)
+                IfwUtil.loadIfwFileForPkg(
+                    context.applicationContext,
+                    packageName,
+                    ifwFlag,
+                    loadLocalFirst = false,
+                    persistLocalCache = false
+                )
             } catch (_: Exception) {
                 null
             }
@@ -317,11 +448,71 @@ object ComponentInspector {
         packageName: String,
         componentType: Int,
         sourceDir: String? = null,
-        sort: Boolean = true
+        sort: Boolean = true,
+        lastUpdateTime: Long? = null
     ): MutableList<ComponentModel?> {
-        val result: MutableList<ComponentModel?> = ArrayList()
+        var resolvedLastUpdateTime = lastUpdateTime ?: -1L
+        var resolvedSourceDir = sourceDir
+        if (lastUpdateTime == null) {
+            try {
+                val pkgInfo = context.packageManager.getPackageInfo(packageName, 0)
+                resolvedLastUpdateTime = pkgInfo.lastUpdateTime
+                if (resolvedSourceDir == null) {
+                    resolvedSourceDir = pkgInfo.applicationInfo?.sourceDir
+                }
+            } catch (_: PackageManager.NameNotFoundException) {
+                return ArrayList()
+            } catch (_: Exception) {
+                // Фоллбек на парсинг без записи в кэш.
+            }
+        }
+
+        val cached = if (resolvedLastUpdateTime >= 0L) {
+            manifestCache[packageName]?.takeIf { it.lastUpdateTime == resolvedLastUpdateTime }
+        } else {
+            null
+        }
+        val models = if (cached != null) {
+            cached.forType(componentType)
+        } else {
+            val parsed = parsePackageComponents(
+                context,
+                packageName,
+                resolvedSourceDir,
+                resolvedLastUpdateTime
+            )
+            if (parsed != null) {
+                if (resolvedLastUpdateTime >= 0L) {
+                    manifestCache[packageName] = parsed
+                }
+                parsed.forType(componentType)
+            } else {
+                emptyList()
+            }
+        }
+
+        val result: MutableList<ComponentModel?> = ArrayList(models)
+        if (sort && result.size > 1) {
+            result.sortWith { lhs: ComponentModel?, rhs: ComponentModel? ->
+                compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
+            }
+        }
+        return result
+    }
+
+    /** Парсит все 4 типа компонентов из `AndroidManifest.xml` за один проход. */
+    private fun parsePackageComponents(
+        context: Context,
+        packageName: String,
+        sourceDir: String?,
+        lastUpdateTime: Long
+    ): CachedPackageComponents? {
+        val services = ArrayList<ComponentModel>()
+        val receivers = ArrayList<ComponentModel>()
+        val activities = ArrayList<ComponentModel>()
+        val providers = ArrayList<ComponentModel>()
         var parser: XmlResourceParser? = null
-        try {
+        return try {
             val targetContext = context.createPackageContext(packageName, 0)
             val assetManager = targetContext.assets
             val apkPath = sourceDir ?: context.packageManager.getApplicationInfo(packageName, 0).sourceDir
@@ -332,8 +523,13 @@ object ComponentInspector {
             var type: Int
             while ((parser.next().also { type = it }) != XmlResourceParser.END_DOCUMENT) {
                 if (type != XmlResourceParser.START_TAG) continue
-                val tagName = parser.name ?: continue
-                if (!matchesComponentTag(tagName, componentType)) continue
+                val targetList = when (parser.name) {
+                    "service" -> services
+                    "receiver" -> receivers
+                    "activity", "activity-alias" -> activities
+                    "provider" -> providers
+                    else -> continue
+                }
 
                 val name = getAttributeValueByName(parser, resources, "name") ?: continue
                 val component = ComponentModel()
@@ -346,32 +542,19 @@ object ComponentInspector {
                 component.enabledInManifest = parser.getAttributeBooleanValue(
                     ANDROID_NAMESPACE, "enabled", true
                 )
-                result.add(component)
+                targetList.add(component)
             }
+            CachedPackageComponents(lastUpdateTime, services, receivers, activities, providers)
         } catch (e: Exception) {
             Log.e(TAG, "getComponentModels error, package=$packageName", e)
+            null
         } finally {
             try {
                 parser?.close()
             } catch (_: Exception) {
             }
         }
-        if (sort && result.size > 1) {
-            result.sortWith { lhs: ComponentModel?, rhs: ComponentModel? ->
-                compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
-            }
-        }
-        return result
     }
-
-    private fun matchesComponentTag(tagName: String, componentType: Int): Boolean =
-        when (tagName) {
-            "service" -> componentType == 0 || componentType == 4
-            "receiver" -> componentType == 1 || componentType == 4
-            "activity", "activity-alias" -> componentType == 2 || componentType == 4
-            "provider" -> componentType == 3 || componentType == 4
-            else -> false
-        }
 
     /** Сравнение имён классов по простому имени (после последней точки) без аллокации подстрок. */
     @JvmStatic
@@ -455,6 +638,20 @@ object ComponentInspector {
             }
         }
         return num
+    }
+
+    /** Возвращает множество реально запущенных сервисов для O(1)-проверки в списках. */
+    fun buildRunningServiceSet(
+        rInfos: List<ActivityManager.RunningServiceInfo>?
+    ): Set<ComponentName> {
+        if (rInfos.isNullOrEmpty()) return emptySet()
+        val set = HashSet<ComponentName>(rInfos.size)
+        for (rInfo in rInfos) {
+            if (rInfo.restarting != 0L || rInfo.pid == 0) continue
+            val service = rInfo.service ?: continue
+            set.add(service)
+        }
+        return set
     }
 
     /** Проверяет, запущен ли конкретный сервис [packageName]/[className]. */

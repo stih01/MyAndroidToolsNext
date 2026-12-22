@@ -217,21 +217,24 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        if (mChangeReceiver == null) {
+            mChangeReceiver = ChangeReceiver()
+        }
+        // Регистрируем в onStart (симметрично onStop): соседние вкладки в
+        // ViewPager находятся в STARTED, поэтому списки «Включённые»/«Отключённые»
+        // обновятся сразу после восстановления/изменения пакета в другой вкладке.
+        val filter = IntentFilter()
+        filter.addAction(AppForManageRecyclerFragment.ACTION_APP_SORT)
+        LocalBroadcastManager.getInstance(mContext!!).registerReceiver(mChangeReceiver!!, filter)
+    }
+
     override fun onStop() {
         super.onStop()
         if (mChangeReceiver != null) {
             LocalBroadcastManager.getInstance(mContext!!).unregisterReceiver(mChangeReceiver!!)
         }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        if (mChangeReceiver == null) {
-            mChangeReceiver = ChangeReceiver()
-        }
-        val filter = IntentFilter()
-        filter.addAction(AppForManageRecyclerFragment.ACTION_APP_SORT)
-        LocalBroadcastManager.getInstance(mContext!!).registerReceiver(mChangeReceiver!!, filter)
     }
 
     fun clearSearchViewFocus() {

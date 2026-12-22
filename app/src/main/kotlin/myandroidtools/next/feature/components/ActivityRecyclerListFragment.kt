@@ -129,9 +129,7 @@ class ActivityRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
         }
 
         result.sortWith(Comparator { lhs, rhs ->
-            val lName = lhs?.className?.substringAfterLast('.') ?: ""
-            val rName = rhs?.className?.substringAfterLast('.') ?: ""
-            lName.compareTo(rName)
+            ComponentInspector.compareSimpleClassNames(lhs?.className ?: "", rhs?.className ?: "")
         })
         return result
     }
@@ -157,7 +155,7 @@ class ActivityRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
                 vHolder.checkBox.isChecked = false
                 vHolder.homeImg.visibility = View.GONE
                 vHolder.wall.visibility = View.INVISIBLE
-                vHolder.itemView.isSelected = false
+                vHolder.isSelected = false
                 return
             }
 
@@ -181,9 +179,9 @@ class ActivityRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
             } else {
                 vHolder.homeImg.visibility = View.GONE
             }
-            vHolder.itemView.isSelected = multiController?.isSelectedAtPosition(position) ?: false
+            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
 
-            if (RootUtil.isPmByIfw(mContext!!)) {
+            if (isIfwMode) {
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.visibility =
                     if (entry.isIfwed) View.VISIBLE else View.INVISIBLE

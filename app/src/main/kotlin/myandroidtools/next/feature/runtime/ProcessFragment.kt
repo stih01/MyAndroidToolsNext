@@ -2,7 +2,6 @@ package myandroidtools.next.feature.runtime
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.Log
@@ -17,10 +16,10 @@ import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
@@ -154,6 +153,7 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     }
 
     private fun loadAllProcessUpper21(): MutableList<ProcessEntry?>? {
+        val ctx = context?.applicationContext ?: return null
         val result: MutableList<ProcessEntry?> = ArrayList()
         val stdout = runPs()
         // Нет доступа ни через Shizuku, ни через root: вернём null как сигнал
@@ -174,8 +174,10 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
             entry.uid = sUid + FIRST_APP_USER_ID
             entry.pid = sPid
             entry.memory = sMemory
-            entry.processName = matcher.group(4)
-            entry.icon = loadAppIcon(resolvePkgName(entry.processName!!))
+            val name = matcher.group(4)
+            entry.processName = name
+            entry.pkgName = if (name != null) resolvePkgName(name) else null
+            entry.metaText = buildMetaText(ctx, entry)
             result.add(entry)
         }
 
@@ -190,16 +192,18 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
                 val pid = matcher.group(1)?.toIntOrNull() ?: continue
                 val entry = ProcessEntry()
                 entry.pid = pid
-                entry.processName = matcher.group(3)
+                val name = matcher.group(3)
+                entry.processName = name
                 entry.uid = -100
                 entry.memory = -100
-                entry.icon = loadAppIcon(resolvePkgName(entry.processName!!))
+                entry.pkgName = if (name != null) resolvePkgName(name) else null
+                entry.metaText = buildMetaText(ctx, entry)
                 result.add(entry)
             }
         }
 
         if (result.isEmpty()) {
-            val path = requireContext().externalCacheDir!!
+            val path = ctx.externalCacheDir!!
                 .toString() + File.separator + "process_result"
             try {
                 FileWriter(path).use { writer ->
@@ -216,6 +220,18 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         return result
     }
 
+    private fun buildMetaText(ctx: Context, entry: ProcessEntry): String {
+        val sb = StringBuilder(40)
+        sb.append(ctx.getString(R.string.pre_pid, entry.pid))
+        if (entry.uid >= 0) {
+            sb.append(" · ").append(ctx.getString(R.string.pre_uid, entry.uid))
+        }
+        if (entry.memory >= 0) {
+            sb.append(" · ").append(ctx.getString(R.string.pre_rss_memory, entry.memory.toFloat() / 1024f))
+        }
+        return sb.toString()
+    }
+
     /**
      * Имя пакета из имени процесса: для процесса вида "com.example.app:remote"
      * возвращается часть до первого двоеточия, иначе имя как есть.
@@ -223,18 +239,6 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private fun resolvePkgName(processName: String): String {
         val quoteIndex = processName.indexOf(":")
         return if (quoteIndex < 0) processName else processName.substring(0, quoteIndex)
-    }
-
-    /**
-     * Иконка приложения по имени пакета; если пакет не установлен
-     * (системные процессы, shadow-uid и т.п.) — стандартная заглушка.
-     * Берётся из общего ApkIconLoader: кэш на всё приложение (1000+ процессов
-     * при каждом refresh больше не перечитывает иконки у PackageManager),
-     * неустановленный пакет вернёт null — отдаём заглушку, как раньше.
-     */
-    private fun loadAppIcon(pkgName: String): Drawable? {
-        return ApkIconLoader.instance.getDrawable(requireContext(), pkgName)
-            ?: ContextCompat.getDrawable(requireContext(), android.R.drawable.sym_def_app_icon)
     }
 
     /** Исход остановки процесса: успех / процесса уже нет / нет привилегий / команда не прошла. */
@@ -322,8 +326,9 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
     private inner class ProcessAdapter(private val context: Context) :
         RecyclerView.Adapter<VHolder?>(), Filterable {
         private val mLock = Any()
-        private var data: MutableList<ProcessEntry> = ArrayList()
-        private var originalData: MutableList<ProcessEntry>? = null
+        private val iconLoader = ApkIconLoader.instance
+        private var data: List<ProcessEntry> = emptyList()
+        private var originalData: List<ProcessEntry>? = null
         private var mFilter: ProcessFilter? = null
         private var onKillClickListener: ((ProcessEntry) -> Unit)? = null
 
@@ -332,9 +337,9 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         }
 
         fun setData(list: MutableList<ProcessEntry?>?) {
-            this.data.clear()
-            if (list != null) this.data.addAll(list.filterNotNull())
+            val nextData = if (list != null) list.filterNotNull() else emptyList()
             synchronized(mLock) {
+                data = nextData
                 originalData = null
             }
             notifyDataSetChanged()
@@ -348,19 +353,10 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
 
         override fun onBindViewHolder(holder: VHolder, position: Int) {
             val entry = data[position]
-            holder.icon.setImageDrawable(entry.icon)
+            val pkg = entry.pkgName ?: entry.processName?.let(::resolvePkgName)
+            iconLoader.load(context, pkg, holder.icon)
             holder.processName.text = entry.processName
-
-            val metaParts = buildList {
-                add(context.getString(R.string.pre_pid, entry.pid))
-                if (entry.uid >= 0) {
-                    add(context.getString(R.string.pre_uid, entry.uid))
-                }
-                if (entry.memory >= 0) {
-                    add(context.getString(R.string.pre_rss_memory, entry.memory.toFloat() / 1024f))
-                }
-            }
-            holder.meta.text = metaParts.joinToString(" · ")
+            holder.meta.text = entry.metaText ?: buildMetaText(context, entry)
 
             holder.stop.setOnClickListener { _: View? ->
                 onKillClickListener?.invoke(entry)
@@ -376,18 +372,25 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
             return mFilter!!
         }
 
+        private inner class FilterPayload(
+            val oldList: List<ProcessEntry>,
+            val newList: List<ProcessEntry>,
+            val diff: DiffUtil.DiffResult
+        )
+
         private inner class ProcessFilter : Filter() {
             override fun publishResults(constraint: CharSequence?, results: FilterResults) {
-                val oldSize = data.size
-                data = results.values as MutableList<ProcessEntry>
-                // Точечные уведомления вместо полного сброса: поиск срабатывает на
-                // каждый введённый символ, а списки процессов длинные. Ветка
-                // «все процессы скрыты» закрывается одним удалением getItemCount.
-                if (oldSize > 0) {
-                    notifyItemRangeRemoved(0, oldSize)
+                @Suppress("UNCHECKED_CAST")
+                val payload = results.values as? FilterPayload ?: return
+                val canDispatchDiff: Boolean
+                synchronized(mLock) {
+                    canDispatchDiff = data === payload.oldList
+                    data = payload.newList
                 }
-                if (data.isNotEmpty()) {
-                    notifyItemRangeInserted(0, data.size)
+                if (canDispatchDiff) {
+                    payload.diff.dispatchUpdatesTo(this@ProcessAdapter)
+                } else {
+                    notifyDataSetChanged()
                 }
             }
 
@@ -396,34 +399,47 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
             // setData() с главного потока может пересечься с фильтрацией.
             override fun performFiltering(constraint: CharSequence?): FilterResults {
                 val results = FilterResults()
+                val oldSnapshot: List<ProcessEntry>
+                val baseList: List<ProcessEntry>
                 synchronized(mLock) {
-                    if (originalData == null) originalData = ArrayList(data)
+                    if (originalData == null) originalData = data
+                    oldSnapshot = data
+                    baseList = originalData!!
                 }
-                val list: MutableList<ProcessEntry>?
-                synchronized(mLock) {
-                    list = ArrayList(originalData)
-                }
-                if (TextUtils.isEmpty(constraint)) {
-                    results.values = list
-                    results.count = list!!.size
+                val newValues: List<ProcessEntry> = if (TextUtils.isEmpty(constraint)) {
+                    baseList
                 } else {
-                    val newValues: MutableList<ProcessEntry> = ArrayList()
+                    val filtered = ArrayList<ProcessEntry>()
                     val q = constraint.toString()
-                    // q.lowercase и Locale вынесены из цикла: раньше пересчитывались
-                    // на каждый процесс при каждом нажатом символе поиска.
-                    val qLower = q.lowercase(Locale.getDefault())
                     val locale = Locale.getDefault()
-                    for (entry in list!!) {
+                    val qLower = q.lowercase(locale)
+                    for (entry in baseList) {
                         if (entry.pid.toString().contains(q) || entry.uid.toString().contains(q)
                             || (entry.processName != null && entry.processName!!.lowercase(locale)
                                 .contains(qLower))
                         ) {
-                            newValues.add(entry)
+                            filtered.add(entry)
                         }
                     }
-                    results.values = newValues
-                    results.count = newValues.size
+                    filtered
                 }
+                val diff = DiffUtil.calculateDiff(object : DiffUtil.Callback() {
+                    override fun getOldListSize(): Int = oldSnapshot.size
+                    override fun getNewListSize(): Int = newValues.size
+                    override fun areItemsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                        val oldItem = oldSnapshot[oldItemPosition]
+                        val newItem = newValues[newItemPosition]
+                        return oldItem.pid == newItem.pid && oldItem.processName == newItem.processName
+                    }
+
+                    override fun areContentsTheSame(oldItemPosition: Int, newItemPosition: Int): Boolean {
+                        val oldItem = oldSnapshot[oldItemPosition]
+                        val newItem = newValues[newItemPosition]
+                        return oldItem.uid == newItem.uid && oldItem.memory == newItem.memory
+                    }
+                })
+                results.values = FilterPayload(oldSnapshot, newValues, diff)
+                results.count = newValues.size
                 return results
             }
         }

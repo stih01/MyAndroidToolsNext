@@ -21,10 +21,10 @@ import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
 import myandroidtools.next.R
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
+import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.feature.apps.AppForManageRecyclerFragment.Companion.newInstance
 import myandroidtools.next.core.ui.base.BaseFragment
-import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -39,13 +39,12 @@ class AppManageParentFragment : BaseFragment() {
     private var mContext: Context? = null
     private var mDataLoaded = false
     private var mReloading = false
+    private var mPendingReload = false
     private var mReceiverRegistered = false
     private var mViewPager: ViewPager? = null
     private val mPackageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            if (!mReloading) {
-                reloadCache()
-            }
+            requestReloadCache()
         }
     }
 
@@ -73,6 +72,7 @@ class AppManageParentFragment : BaseFragment() {
         // ACTION_PACKAGE_REMOVED — полное удаление обычных приложений через
         // системный диалог (мы запускаем его через ACTION_DELETE). По нему
         // обновляем списки сразу после удаления.
+        filter.addAction(Intent.ACTION_PACKAGE_ADDED)
         filter.addAction(Intent.ACTION_PACKAGE_CHANGED)
         filter.addAction(Intent.ACTION_PACKAGES_SUSPENDED)
         filter.addAction(Intent.ACTION_PACKAGES_UNSUSPENDED)
@@ -92,6 +92,14 @@ class AppManageParentFragment : BaseFragment() {
         try {
             mContext?.unregisterReceiver(mPackageReceiver)
         } catch (_: Exception) {
+        }
+    }
+
+    internal fun requestReloadCache() {
+        if (mReloading) {
+            mPendingReload = true
+        } else {
+            reloadCache()
         }
     }
 
@@ -147,11 +155,20 @@ class AppManageParentFragment : BaseFragment() {
                 mDataLoaded = true
                 val pager = mViewPager ?: return@launch
                 selectChildFragment(pager.currentItem)
+                if (mPendingReload) {
+                    mPendingReload = false
+                    reloadCache()
+                }
             } catch (e: CancellationException) {
+                mReloading = false
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "load apps error", e)
                 mReloading = false
+                if (mPendingReload) {
+                    mPendingReload = false
+                    reloadCache()
+                }
             }
         }
     }
@@ -205,6 +222,8 @@ class AppManageParentFragment : BaseFragment() {
         // продолжал бы удерживаться полем фрагмента после onDestroyView.
         unregisterPackageReceiver()
         mViewPager = null
+        mReloading = false
+        mPendingReload = false
         super.onDestroyView()
     }
 
@@ -228,7 +247,7 @@ class AppManageParentFragment : BaseFragment() {
             }
         })
 
-        val tabLayout = rootView.findViewById<TabLayout>(R.id.tab_layout)
+        val tabLayout = rootView.findViewById<SoftTabBar>(R.id.tab_layout)
         tabLayout.setupWithViewPager(mViewPager)
         TabStyleHelper.applySoftTint(tabLayout, this, forceScrollable = true)
     }

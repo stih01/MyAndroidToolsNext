@@ -13,7 +13,6 @@ import android.util.Log
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentActivity
 import androidx.fragment.app.FragmentManager
-import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,7 +38,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // каждый новый вызов getDefaultSharedPreferences() создаёт свой ContextImpl,
         // который делает дисковые проверки (ensurePrivateDirExists/File.exists)
         // и даёт DiskReadViolation на главном потоке.
-        defaultPrefs = PreferenceManager.getDefaultSharedPreferences(this)
+        defaultPrefs = getSharedPreferences("${packageName}_preferences", MODE_PRIVATE)
         // Локаль кэшируем синхронно прямо при старте процесса, чтобы кэш был готов
         // для BaseActivity.onCreate любой Activity.
         LanguageUtils.cacheChoosedLocale(defaultPrefs)
@@ -193,7 +192,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         fun getPrefs(context: Context): SharedPreferences {
             if (::defaultPrefs.isInitialized) return defaultPrefs
             val appCtx = context.applicationContext ?: context
-            return PreferenceManager.getDefaultSharedPreferences(appCtx).also {
+            return appCtx.getSharedPreferences("${appCtx.packageName}_preferences", MODE_PRIVATE).also {
                 defaultPrefs = it
             }
         }

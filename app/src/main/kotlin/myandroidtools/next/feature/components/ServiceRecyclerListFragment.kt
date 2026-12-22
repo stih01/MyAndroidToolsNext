@@ -179,8 +179,9 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
         val result: MutableList<ServiceEntry?> = ArrayList()
         val pm = mContext!!.getPackageManager()
         val models = ComponentInspector.getComponentModels(mContext!!, packageName!!, 0)
-        val runningServiceInfos = ComponentInspector
-            .getRunningServiceInfos(mContext!!, packageName)
+        val runningServiceSet = ComponentInspector.buildRunningServiceSet(
+            ComponentInspector.getRunningServiceInfos(mContext!!, packageName)
+        )
         for (model in models) {
             if (model == null) {
                 continue
@@ -188,10 +189,10 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
             val entry = ServiceEntry()
             entry.className = model.className
             entry.packageName = model.packageName
-            entry.isRunning = ComponentInspector.isRunning(
-                model.packageName, model.className,
-                runningServiceInfos
-            )
+            val pkg = model.packageName
+            val cls = model.className
+            entry.isRunning = pkg != null && cls != null &&
+                runningServiceSet.contains(ComponentName(pkg, cls))
             if (isIfw) {
                 entry.isIfwed = IfwUtil.isComponentInIfw(
                     packageName!!,
@@ -231,7 +232,7 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
                 vHolder.name.text = ""
                 vHolder.checkBox.isChecked = false
                 vHolder.wall.visibility = View.INVISIBLE
-                vHolder.itemView.isSelected = false
+                vHolder.isSelected = false
                 return
             }
 
@@ -249,9 +250,9 @@ class ServiceRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Serv
             }
 
             vHolder.checkBox.isChecked = entry.enabled
-            vHolder.itemView.isSelected = multiController?.isSelectedAtPosition(position) ?: false
+            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
 
-            if (RootUtil.isPmByIfw(mContext!!)) {
+            if (isIfwMode) {
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.visibility =
                     if (entry.isIfwed) View.VISIBLE else View.INVISIBLE

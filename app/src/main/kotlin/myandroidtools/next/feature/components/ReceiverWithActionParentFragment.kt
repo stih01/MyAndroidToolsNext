@@ -10,17 +10,17 @@ import androidx.fragment.app.FragmentPagerAdapter
 import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.feature.components.ReceiverWithActionListFragment.Companion.newInstance
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
 import myandroidtools.next.core.ui.base.BaseFragment
-import com.google.android.material.tabs.TabLayout
 
 class ReceiverWithActionParentFragment : BaseFragment() {
     private var action: String? = null
     private var mViewPager: ViewPager? = null
-    private var mTabLayout: TabLayout? = null
+    private var mTabLayout: SoftTabBar? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)

@@ -26,11 +26,11 @@ import androidx.core.content.edit
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.data.ComponentBackupManager
 import myandroidtools.next.core.data.ComponentBackupManager.BackupFileMeta
@@ -140,7 +140,7 @@ class AboutChooseDialogFragment : DialogFragment() {
     private fun createBackupDialog(savedInstanceState: Bundle?): Dialog {
         val context = requireContext()
         val isIfw = ComponentBackupManager.activeMechanism(context) == Mechanism.IFW
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        val prefs = MatApp.getPrefs(context)
         if (savedInstanceState == null) {
             isOnly3rd = prefs.getBoolean(PREF_BACKUP_ONLY_3RD, false)
         }

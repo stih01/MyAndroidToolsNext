@@ -32,8 +32,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.system.ApkIconLoader
@@ -157,7 +157,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                             }
                         }
                     }
-                    ComponentInspector.getAppsWithType(mContext!!, isSystem, type)
+                    ComponentInspector.getAppsWithTypeAsync(mContext!!, isSystem, type)
                 }
                 loadedChannel = taskChannel
                 mAdapter!!.setData(result)
@@ -247,7 +247,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
 
     class SortDialogFragment : DialogFragment() {
         override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            val sp = PreferenceManager.getDefaultSharedPreferences(requireContext())
+            val sp = MatApp.getPrefs(requireContext())
             return AlertDialog.Builder(requireContext())
                 .setTitle(R.string.sort_by)
                 .setSingleChoiceItems(

@@ -10,10 +10,10 @@ import androidx.fragment.app.FragmentPagerAdapter
 import androidx.lifecycle.lifecycleScope
 import androidx.viewpager.widget.ViewPager
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.feature.components.AppForComponentRecyclerFragment.Companion.newInstance
 import myandroidtools.next.core.ui.base.BaseFragment
-import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -82,7 +82,7 @@ class ComponentParentFragment : BaseFragment() {
         val viewPager = rootView.findViewById<ViewPager>(R.id.view_pager)
         viewPager.setAdapter(MyPagerAdapter(this, type))
 
-        val tabLayout = rootView.findViewById<TabLayout>(R.id.tab_layout)
+        val tabLayout = rootView.findViewById<SoftTabBar>(R.id.tab_layout)
         tabLayout.setupWithViewPager(viewPager)
         TabStyleHelper.applySoftTint(tabLayout, this)
     }

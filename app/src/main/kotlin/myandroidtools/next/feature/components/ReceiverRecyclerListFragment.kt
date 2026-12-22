@@ -1,7 +1,7 @@
 package myandroidtools.next.feature.components
 
 import android.content.Context
-import android.content.res.AssetManager
+import android.content.res.XmlResourceParser
 import android.os.Bundle
 import android.text.TextUtils
 import android.util.Log
@@ -118,17 +118,14 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
         val pm = mContext!!.getPackageManager()
         val result: MutableList<ReceiverEntry?> = ArrayList()
 
+        var parser: XmlResourceParser? = null
         try {
             val targetContent = mContext!!.createPackageContext(packageName, 0)
             val assetManager = targetContent.assets
             val sourceDir = pm.getApplicationInfo(packageName!!, 0).sourceDir
 
-            val addAssetPath = AssetManager::class.java.getMethod(
-                "addAssetPath",
-                String::class.java
-            )
-            val cookie = addAssetPath.invoke(assetManager, sourceDir) as Int
-            val parser = assetManager.openXmlResourceParser(
+            val cookie = ComponentInspector.addAssetPathMethod.invoke(assetManager, sourceDir) as Int
+            parser = assetManager.openXmlResourceParser(
                 cookie, "AndroidManifest.xml"
             )
             val resources = targetContent.resources
@@ -175,18 +172,15 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
             }
 
             result.sortWith(Comparator { lhs: ReceiverEntry?, rhs: ReceiverEntry? ->
-                val l = lhs!!.className!!.substring(
-                    lhs.className!!
-                        .lastIndexOf(".") + 1
-                )
-                val r = rhs!!.className!!.substring(
-                    rhs.className!!
-                        .lastIndexOf(".") + 1
-                )
-                l.compareTo(r)
+                ComponentInspector.compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
             })
         } catch (e: Exception) {
             e.printStackTrace()
+        } finally {
+            try {
+                parser?.close()
+            } catch (_: Exception) {
+            }
         }
 
         return result
@@ -235,7 +229,7 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
                 vHolder.name.text = ""
                 vHolder.checkBox.isChecked = false
                 vHolder.actions.text = ""
-                vHolder.itemView.isSelected = false
+                vHolder.isSelected = false
                 return
             }
 
@@ -256,9 +250,9 @@ class ReceiverRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Rec
                 vHolder.actions.visibility = View.VISIBLE
                 vHolder.actions.text = entry.actions
             }
-            vHolder.itemView.isSelected = multiController!!.isSelectedAtPosition(position)
+            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
 
-            if (RootUtil.isPmByIfw(mContext!!)) {
+            if (isIfwMode) {
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.setVisibility(if (entry.isIfwed) View.VISIBLE else View.INVISIBLE)
                 vHolder.name.setTextColor(primaryTextColor)

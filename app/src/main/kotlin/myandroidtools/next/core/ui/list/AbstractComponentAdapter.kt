@@ -2,58 +2,100 @@ package myandroidtools.next.core.ui.list
 
 import android.content.Context
 import android.text.TextUtils
-import android.widget.Filter
-import android.widget.Filterable
+import androidx.recyclerview.widget.AsyncListDiffer
+import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.model.ReceiverWithActionEntry
-import java.util.Locale
-import java.util.Objects
+import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.ui.theme.UiUtils
+import java.util.Locale
 
-abstract class AbstractComponentAdapter<T : ComponentEntry?>
-    (context: Context) : RecyclerView.Adapter<RecyclerView.ViewHolder?>(), Filterable {
-    protected val mContext: Context?
-    protected val primaryTextColor: Int
-    protected val redTextColor: Int
-    protected val runningTextColor: Int
-    private val mLock = Any()
-    private var list: MutableList<T?>
+abstract class AbstractComponentAdapter<T : ComponentEntry?>(context: Context) :
+    RecyclerView.Adapter<RecyclerView.ViewHolder?>() {
+
+    protected val mContext: Context? = context
+    protected val primaryTextColor: Int =
+        UiUtils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
+    protected val redTextColor: Int =
+        UiUtils.getColorFromAttr(context, R.attr.matDisabledCountColor)
+    protected val runningTextColor: Int =
+        UiUtils.getColorFromAttr(context, R.attr.matAccentColor)
+    protected var isIfwMode: Boolean = RootUtil.isPmByIfw(context)
+        private set
+
     var isFullName: Boolean = false
         private set
-    private var mFilter: ComponentFilter? = null
-    private var originalData: MutableList<T?>? = null
 
-    init {
-        this.list = ArrayList()
-        mContext = context
-        primaryTextColor = UiUtils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
-        redTextColor = UiUtils.getColorFromAttr(context, R.attr.matDisabledCountColor)
-        runningTextColor = UiUtils.getColorFromAttr(context, R.attr.matAccentColor)
-    }
+    private var allItems: List<ComponentEntry> = emptyList()
+    var activeQuery: String = ""
+        private set
 
+    private val differ = AsyncListDiffer(this, ComponentDiffCallback)
+
+    @Suppress("UNCHECKED_CAST")
     fun getItem(position: Int): T? {
-        return list[position]
+        val current = differ.currentList
+        if (position < 0 || position >= current.size) return null
+        return current[position] as T?
     }
 
-    fun setData(list: MutableList<T?>?) {
-        this.list.clear()
-        if (list != null) {
-            this.list.addAll(list)
+    /** Стабильный ключ элемента на текущей позиции (для выделения и DiffUtil). */
+    fun getItemKey(position: Int): String? {
+        return differ.currentList.getOrNull(position)?.stableKey()
+    }
+
+    /** Неизменяемый снимок полного списка до фильтрации (для фоновой фильтрации через Flow). */
+    fun getAllItemsSnapshot(): List<ComponentEntry> = allItems
+
+    /** Возвращает все элементы из полного списка, чьи ключи входят в [keys]. */
+    fun getItemsByKeys(keys: Set<String>): List<ComponentEntry> {
+        if (keys.isEmpty()) return emptyList()
+        val result = ArrayList<ComponentEntry>(keys.size)
+        for (item in allItems) {
+            if (keys.contains(item.stableKey())) {
+                result.add(item)
+            }
         }
+        return result
+    }
 
-        if (originalData != null) {
-            originalData!!.clear()
-            originalData = null
+    fun setData(list: MutableList<T?>?, onCommitted: ((Int) -> Unit)? = null) {
+        mContext?.let { isIfwMode = RootUtil.isPmByIfw(it) }
+        val immutable: List<ComponentEntry> = if (list.isNullOrEmpty()) {
+            emptyList()
+        } else {
+            val copy = ArrayList<ComponentEntry>(list.size)
+            for (item in list) {
+                if (item != null) copy.add(item)
+            }
+            copy
         }
-
-        notifyDataSetChanged()
+        allItems = immutable
+        val displayList = if (activeQuery.isBlank()) {
+            immutable
+        } else {
+            filterItems(immutable, activeQuery, isFullName)
+        }
+        differ.submitList(displayList) {
+            onCommitted?.invoke(displayList.size)
+        }
     }
 
-    override fun getItemCount(): Int {
-        return list.size
+    /** Применяет уже отфильтрованный список (вычисленный на `Dispatchers.Default`). */
+    fun submitFilteredList(
+        filtered: List<ComponentEntry>,
+        query: String,
+        onCommitted: ((Int) -> Unit)? = null
+    ) {
+        activeQuery = query
+        differ.submitList(filtered) {
+            onCommitted?.invoke(filtered.size)
+        }
     }
+
+    override fun getItemCount(): Int = differ.currentList.size
 
     fun toggleName(): Boolean {
         isFullName = !isFullName
@@ -69,83 +111,59 @@ abstract class AbstractComponentAdapter<T : ComponentEntry?>
         return isFullName
     }
 
-    override fun getFilter(): Filter {
-        if (mFilter == null) {
-            mFilter = ComponentFilter()
-        }
-        return mFilter!!
-    }
+    companion object {
+        private val ComponentDiffCallback = object : DiffUtil.ItemCallback<ComponentEntry>() {
+            override fun areItemsTheSame(
+                oldItem: ComponentEntry,
+                newItem: ComponentEntry
+            ): Boolean {
+                return oldItem.stableKey() == newItem.stableKey()
+            }
 
-    private inner class ComponentFilter : Filter() {
-        override fun publishResults(
+            override fun areContentsTheSame(
+                oldItem: ComponentEntry,
+                newItem: ComponentEntry
+            ): Boolean {
+                return oldItem === newItem || oldItem.hasSameContent(newItem)
+            }
+        }
+
+        /** Чистая функция фильтрации компонентов, безопасная для вызова на `Dispatchers.Default`. */
+        fun filterItems(
+            source: List<ComponentEntry>,
             constraint: CharSequence?,
-            results: FilterResults
-        ) {
-            list = results.values as MutableList<T?>
-            notifyDataSetChanged()
-        }
-
-        override fun performFiltering(constraint: CharSequence?): FilterResults {
-            val results = FilterResults()
-            if (originalData == null) {
-                synchronized(mLock) {
-                    originalData = ArrayList(list)
-                }
+            fullName: Boolean
+        ): List<ComponentEntry> {
+            if (source.isEmpty() || TextUtils.isEmpty(constraint)) {
+                return source
             }
-
-            val tempList: MutableList<T?>?
-            if (TextUtils.isEmpty(constraint) || constraint.toString().trim { it <= ' ' }
-                    .isEmpty()) {
-                synchronized(mLock) {
-                    tempList = ArrayList(originalData)
+            val locale = Locale.getDefault()
+            val query = constraint.toString().trim { it <= ' ' }.lowercase(locale)
+            if (query.isEmpty()) {
+                return source
+            }
+            val filtered = ArrayList<ComponentEntry>()
+            var isReceiverWithAction = -1
+            for (entry in source) {
+                if (isReceiverWithAction < 0) {
+                    isReceiverWithAction = if (entry is ReceiverWithActionEntry) 1 else 0
                 }
-                results.values = tempList
-                results.count = tempList!!.size
-            } else {
-                synchronized(mLock) {
-                    tempList = ArrayList(originalData)
+                val className = entry.className.orEmpty().lowercase(locale)
+                val matchedName = if (fullName) {
+                    className.contains(query)
+                } else {
+                    className.indexOf(query, className.lastIndexOf('.') + 1) >= 0
                 }
-
-                // query и Locale вынесены из цикла: раньше trim+lowercase пересчитывались
-                // на КАЖДУЮ запись (тысячи компонентов при каждом нажатом символе поиска).
-                val query =
-                    constraint.toString().trim { it <= ' ' }.lowercase(Locale.getDefault())
-                val locale = Locale.getDefault()
-                val newValues: MutableList<T?> = ArrayList()
-                var type = -1
-                for (entry in tempList!!) {
-                    if (type < 0) {
-                        type = 0
-                        if (entry is ReceiverWithActionEntry) {
-                            type = 1
-                        }
-                    }
-
-                    val lowerName = Objects.requireNonNull<String?>(entry!!.className).lowercase(
-                        locale
-                    )
-                    // indexOf(query, fromIndex) вместо substring(lastIndexOf(".")+1).contains(query):
-                    // та же семантика (матч на позиции >= fromIndex лежит целиком внутри
-                    // сабстринга), но без аллокации новой строки на каждую запись.
-                    if ((isFullName && lowerName.contains(query)
-                                || (!isFullName && lowerName.indexOf(query, lowerName.lastIndexOf(".") + 1) >= 0))
-                    ) {
-                        newValues.add(entry)
-                    } else if (type > 0) {
-                        val receiverEntry = entry as ReceiverWithActionEntry
-                        if (Objects.requireNonNull<String?>(receiverEntry.appName)
-                                .lowercase(locale).contains(query)
-                        ) {
-                            newValues.add(entry)
-                        }
+                if (matchedName) {
+                    filtered.add(entry)
+                } else if (isReceiverWithAction > 0) {
+                    val appName = (entry as ReceiverWithActionEntry).appName.orEmpty()
+                    if (appName.lowercase(locale).contains(query)) {
+                        filtered.add(entry)
                     }
                 }
-
-                results.values = newValues
-                results.count = newValues.size
             }
-
-            return results
+            return filtered
         }
     }
 }

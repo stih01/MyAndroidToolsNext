@@ -40,11 +40,14 @@ import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
 import myandroidtools.next.core.ui.list.MultiSelectionUtils.attach
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import myandroidtools.next.feature.components.ComponentInspector
 import java.io.File
 import java.util.Objects
 import java.util.concurrent.Semaphore
@@ -63,8 +66,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         }
         if (!lhs!!.enabled && rhs!!.enabled) return@Comparator -1
         else if (lhs.enabled && !rhs!!.enabled) return@Comparator 1
-        lhs.className!!.substring(lhs.className!!.lastIndexOf(".") + 1)
-            .compareTo(rhs!!.className!!.substring(rhs.className!!.lastIndexOf(".") + 1))
+        ComponentInspector.compareSimpleClassNames(lhs.className.orEmpty(), rhs!!.className.orEmpty())
     }
     protected var mIfwEntry: IfwEntry? = null
     protected var hasLoadIfw: Boolean = false
@@ -79,6 +81,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     private var mSelectedItems: Array<Int?> = emptyArray()
     private var mActionModeCallBack: ActionModeLefecycleCallback? = null
     private var mContext: Context? = null
+    private var searchFilterJob: Job? = null
 
     fun addActionModeLefecycleCallback(callback: ActionModeLefecycleCallback?) {
         mActionModeCallBack = callback
@@ -199,6 +202,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     }
 
     override fun onDestroyView() {
+        searchFilterJob?.cancel()
+        searchFilterJob = null
+
         // Разрываем связь fragment -> MenuItem -> toolbar/menu, чтобы уничтоженное
         // View (MenuItemImpl -> MenuBuilder -> ActionMenuView -> Toolbar) не удерживалось.
         searchView = null
@@ -318,8 +324,33 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         val item = searchMenuItem
         val sv = searchView
         if (item != null && sv != null && item.isActionViewExpanded) {
-            mAdapter?.filter?.filter(sv.query)
+            triggerSearchFilter(sv.query?.toString(), immediate = true)
         }
+    }
+
+    protected fun triggerSearchFilter(query: String?, immediate: Boolean = false) {
+        val normalized = query.orEmpty()
+        val adapter = mAdapter ?: return
+        searchFilterJob?.cancel()
+        searchFilterJob = viewLifecycleOwner.lifecycleScope.launch {
+            if (!immediate && normalized.isNotEmpty()) {
+                delay(SEARCH_DEBOUNCE_MS)
+            }
+            val snapshot = adapter.getAllItemsSnapshot()
+            val fullName = adapter.isFullName
+            val filtered = withContext(Dispatchers.Default) {
+                AbstractComponentAdapter.filterItems(snapshot, normalized, fullName)
+            }
+            if (!isAdded || view == null) return@launch
+            adapter.submitFilteredList(filtered, normalized) { count ->
+                if (isAdded) {
+                    onSearchResultCountChanged(normalized, count)
+                }
+            }
+        }
+    }
+
+    protected open fun onSearchResultCountChanged(query: String, count: Int) {
     }
 
     protected fun loadAllMyIfw(ifwTempDir: File) {
@@ -353,7 +384,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         get() = false
 
     override fun onCreateActionMode(mode: ActionMode, menu: Menu?): Boolean {
-        val count = multiController?.selectedItemsPosition?.size ?: 0
+        val count = multiController?.selectedCount ?: 0
         mode.title = getString(R.string.multi_select_count, count)
         mode.menuInflater.inflate(R.menu.actionmode, menu)
         ToolbarStyleHelper.tintMenu(menu, requireContext())
@@ -378,36 +409,40 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         val itemId = item.itemId
         when (itemId) {
             R.id.enable_selected -> {
-                val selectedPos = multiController!!.selectedItemsPosition
-                if (Objects.requireNonNull<ArrayList<Int?>?>(selectedPos).isEmpty()) {
+                val controller = multiController ?: return true
+                val selectedPos = controller.resolveSelectedPositions()
+                if (selectedPos.isEmpty()) {
                     mode?.finish()
                     return true
                 }
-                executeDisableTask(selectedPos!!.toTypedArray<Int?>(), BatchAction.ENABLE)
+                executeDisableTask(selectedPos, BatchAction.ENABLE)
                 mode?.finish()
                 return true
             }
 
             R.id.disable_selected -> {
-                val selectedPos = multiController!!.selectedItemsPosition
-                if (Objects.requireNonNull<ArrayList<Int?>?>(selectedPos).isEmpty()) {
+                val controller = multiController ?: return true
+                val selectedPos = controller.resolveSelectedPositions()
+                if (selectedPos.isEmpty()) {
                     mode?.finish()
                     return true
                 }
-                executeDisableTask(selectedPos!!.toTypedArray<Int?>(), BatchAction.DISABLE)
+                executeDisableTask(selectedPos, BatchAction.DISABLE)
                 mode?.finish()
                 return true
             }
 
             R.id.copy -> {
-                val selectedPos = multiController!!.selectedItemsPosition
+                val controller = multiController ?: return true
+                val adapter = mAdapter ?: return true
+                val entries = adapter.getItemsByKeys(controller.selectedKeys)
                 val sb = StringBuilder()
-                for (checkedItemId in Objects.requireNonNull<ArrayList<Int?>?>(selectedPos)) {
-                    val entry: ComponentEntry? = mAdapter!!.getItem(checkedItemId!!)
-                    if (mAdapter!!.isFullName) {
-                        sb.append(entry!!.packageName).append("/").append(entry.className)
+                for (entry in entries) {
+                    val className = entry.className.orEmpty()
+                    if (adapter.isFullName) {
+                        sb.append(entry.packageName.orEmpty()).append("/").append(className)
                     } else {
-                        sb.append(entry!!.className!!.substring(entry.className!!.lastIndexOf(".") + 1))
+                        sb.append(className.substring(className.lastIndexOf(".") + 1))
                     }
                     sb.append(" ")
                 }
@@ -419,23 +454,11 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             }
 
             R.id.selectAll -> {
-                val recyclerView: RecyclerView? = recyclerListView
-                if (multiController!!.selectedItemsPosition!!.size == mAdapter!!.itemCount) {
-                    for (i in 0..<mAdapter!!.itemCount) {
-                        val holder =
-                            recyclerView!!.findViewHolderForLayoutPosition(i) as MultiSelectableViewHolder?
-                        multiController!!.onStateChanged(i, false)
-                        if (holder != null) holder.isSelected = false
-                    }
-                    mode?.finish()
+                val controller = multiController ?: return true
+                if (controller.areAllVisibleSelected()) {
+                    controller.clearSelectionAndFinish()
                 } else {
-                    for (i in 0..<mAdapter!!.itemCount) {
-                        val holder =
-                            recyclerView!!.findViewHolderForLayoutPosition(i) as MultiSelectableViewHolder?
-                        multiController!!.onStateChanged(i, true)
-                        if (holder != null) holder.isSelected = true
-                    }
-                    multiController!!.updateTitle()
+                    controller.selectAllVisible()
                 }
                 return true
             }
@@ -645,7 +668,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     }
 
     override fun onQueryTextChange(query: String?): Boolean {
-        if (mAdapter != null) mAdapter!!.getFilter().filter(query)
+        triggerSearchFilter(query)
         return true
     }
 
@@ -689,5 +712,6 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     companion object {
         private const val TAG = "MultiSelRecyclerLF"
         private const val PROGRESS_DIALOG_TAG = "dialog"
+        private const val SEARCH_DEBOUNCE_MS = 150L
     }
 }

@@ -392,7 +392,13 @@ object ComponentBackupManager {
 
         val entry = if (!targetPackage.isNullOrEmpty()) {
             try {
-                IfwUtil.loadIfwFileForPkg(context, targetPackage, mask, loadLocalFirst = false)
+                IfwUtil.loadIfwFileForPkg(
+                    context,
+                    targetPackage,
+                    mask,
+                    loadLocalFirst = false,
+                    persistLocalCache = false
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "loadIfwFileForPkg failed for $targetPackage", e)
                 return IfwCollectResult.Error(
@@ -893,7 +899,13 @@ object ComponentBackupManager {
             }
 
             val ifwEntry = try {
-                IfwUtil.loadIfwFileForPkg(context, pkg, IfwUtil.COMPONENT_FLAG_ALL, loadLocalFirst = false)
+                IfwUtil.loadIfwFileForPkg(
+                    context,
+                    pkg,
+                    IfwUtil.COMPONENT_FLAG_ALL,
+                    loadLocalFirst = false,
+                    persistLocalCache = false
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "loadIfwFileForPkg failed for $pkg", e)
                 IfwUtil.IfwEntry.ROOT_ERROR

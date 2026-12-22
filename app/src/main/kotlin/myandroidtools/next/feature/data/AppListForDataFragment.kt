@@ -22,8 +22,8 @@ import android.widget.TextView
 import androidx.core.content.edit
 import androidx.fragment.app.FragmentTransaction
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.PreferenceManager
 import androidx.recyclerview.widget.RecyclerView
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.system.launchStoragePermissionRequest
@@ -64,7 +64,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
             0,
             getString(if (type == 0) R.string.sharedPreferences else R.string.database)
         )
-        sharedPreferences = PreferenceManager.getDefaultSharedPreferences(ctx)
+        sharedPreferences = MatApp.getPrefs(ctx)
         registerFileChooseListener()
         startLoadApps()
     }

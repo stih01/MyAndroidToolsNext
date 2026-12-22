@@ -69,14 +69,7 @@ class ProviderRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
         }
 
         result.sortWith(Comparator { lhs: ComponentEntry?, rhs: ComponentEntry? ->
-            val l = lhs!!.className!!.substring(
-                lhs.className!!.lastIndexOf(".") + 1
-            )
-            val r =
-                rhs!!.className!!.substring(
-                    rhs.className!!.lastIndexOf(".") + 1
-                )
-            l.compareTo(r)
+            ComponentInspector.compareSimpleClassNames(lhs!!.className!!, rhs!!.className!!)
         })
         return result
     }
@@ -101,7 +94,7 @@ class ProviderRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
             if (entry == null) {
                 vHolder.name.text = ""
                 vHolder.checkBox.isChecked = false
-                vHolder.itemView.isSelected = false
+                vHolder.isSelected = false
                 return
             }
 
@@ -116,7 +109,7 @@ class ProviderRecyclerListFragment : MultiSectionWithToolbarRecyclerFragment<Com
 
             vHolder.checkBox.setChecked(entry.enabled)
             vHolder.name.setTextColor(if (entry.enabled) primaryTextColor else redTextColor)
-            vHolder.itemView.isSelected = multiController!!.isSelectedAtPosition(position)
+            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
         }
     }
 

@@ -7,9 +7,8 @@ import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ActionMode
 import myandroidtools.next.R
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.core.ui.list.RecyclerListView.OnRecyclerItemClickListener
-import java.util.Objects
+import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.core.ui.theme.UiUtils
 
 object MultiSelectionUtils {
@@ -22,8 +21,7 @@ object MultiSelectionUtils {
         private var mRecyclerListView: RecyclerListView? = null
         private var mActivity: AppCompatActivity? = null
         private var mActionMode: ActionMode? = null
-        var selectedItemsPosition: ArrayList<Int?>? = null
-            private set
+        private val mSelectedKeys: LinkedHashSet<String> = LinkedHashSet()
         private var mFragment: MultiSelectionRecyclerListFragment<*>? = null
         private var mSavedStatusBarColor: Int = 0
         private var mHasSavedStatusBarColor: Boolean = false
@@ -32,99 +30,179 @@ object MultiSelectionUtils {
         val isInActionMode: Boolean
             get() = mActionMode != null
 
+        val selectedKeys: Set<String>
+            get() = mSelectedKeys
+
+        val selectedCount: Int
+            get() = mSelectedKeys.size
+
         fun startActionMode() {
             if (mActionMode == null) {
-                this.selectedItemsPosition = ArrayList()
-                mActionMode = mActivity!!.startSupportActionMode(this)
+                mSelectedKeys.clear()
+                mActionMode = mActivity?.startSupportActionMode(this)
                 updateTitle()
             }
         }
 
         fun updateTitle() {
             val mode = mActionMode ?: return
-            val count = selectedItemsPosition?.size ?: 0
-            mode.title = mActivity?.getString(R.string.multi_select_count, count)
+            mode.title = mActivity?.getString(R.string.multi_select_count, mSelectedKeys.size)
         }
 
         fun finish() {
-            if (mActionMode != null) {
-                mActionMode!!.finish()
-                mActionMode = null
-            }
+            mActionMode?.finish()
+            mActionMode = null
         }
 
         fun release() {
-            // Сначала завершаем активный ActionMode: его onDestroyActionMode() обращается
-            // к mRecyclerListView/mActivity, поэтому ссылки обнуляем после finish().
-            // selectedItemsPosition очищаем ДО finish(), чтобы цикл в onDestroyActionMode()
-            // по selectedItemsPosition не обращался к уже освобождённому mRecyclerListView.
+            // Очищаем ключи ДО finish(), чтобы onDestroyActionMode() не обращался
+            // к уже освобождаемому mRecyclerListView.
+            mSelectedKeys.clear()
             if (mActionMode != null) {
-                selectedItemsPosition = null
                 mActionMode!!.finish()
                 mActionMode = null
             }
             mRecyclerListView = null
             mFragment = null
             mActivity = null
-            selectedItemsPosition = null
         }
 
         private val stateKey: String
-            get() = MultiSelectionUtils::class.java.getSimpleName() + "_" + mRecyclerListView!!.id
+            get() = MultiSelectionUtils::class.java.simpleName + "_" + (mRecyclerListView?.id ?: 0)
 
         fun saveInstanceState(outState: Bundle) {
-            if (mActionMode != null) {
-                outState.putIntegerArrayList(this.stateKey, this.selectedItemsPosition)
+            if (mActionMode != null && mSelectedKeys.isNotEmpty()) {
+                outState.putStringArrayList(stateKey, ArrayList(mSelectedKeys))
             }
         }
 
         fun restoreInstanceState(savedInstanceState: Bundle?) {
-            this.selectedItemsPosition = null
-            if (savedInstanceState != null) {
-                this.selectedItemsPosition = savedInstanceState.getIntegerArrayList(this.stateKey)
-            }
-
-            val adapter = mRecyclerListView!!.adapter
-            if (this.selectedItemsPosition == null || adapter == null) {
+            mSelectedKeys.clear()
+            val restored = savedInstanceState?.getStringArrayList(stateKey) ?: return
+            if (restored.isEmpty() || mRecyclerListView?.adapter == null) {
                 return
             }
-            startActionMode()
+            mSelectedKeys.addAll(restored)
+            if (mActionMode == null) {
+                mActionMode = mActivity?.startSupportActionMode(this)
+                updateTitle()
+            }
         }
 
-        fun onStateChanged(position: Int, selected: Boolean) {
-            val index = selectedItemsPosition!!.indexOf(position)
-            if (selected && index < 0) {
-                selectedItemsPosition!!.add(position)
-            } else if (!selected && index >= 0) {
-                selectedItemsPosition!!.removeAt(index)
-                if (selectedItemsPosition!!.isEmpty()) {
-                    finish()
-                    return
+        private fun adapter(): AbstractComponentAdapter<*>? {
+            return mRecyclerListView?.adapter as? AbstractComponentAdapter<*>
+        }
+
+        private fun keyForPosition(position: Int): String? {
+            return adapter()?.getItemKey(position)
+        }
+
+        fun isSelected(key: String?): Boolean {
+            return key != null && mSelectedKeys.contains(key)
+        }
+
+        fun isSelectedAtPosition(position: Int): Boolean {
+            return isSelected(keyForPosition(position))
+        }
+
+        /** Переключает выделение элемента на позиции [position] и возвращает новое состояние. */
+        fun toggleAtPosition(position: Int): Boolean {
+            val key = keyForPosition(position) ?: return false
+            val nowSelected = if (mSelectedKeys.contains(key)) {
+                mSelectedKeys.remove(key)
+                false
+            } else {
+                mSelectedKeys.add(key)
+                true
+            }
+            if (mSelectedKeys.isEmpty()) {
+                finish()
+            } else {
+                updateTitle()
+            }
+            return nowSelected
+        }
+
+        fun setSelectedAtPosition(position: Int, selected: Boolean) {
+            val key = keyForPosition(position) ?: return
+            if (selected) {
+                mSelectedKeys.add(key)
+            } else {
+                mSelectedKeys.remove(key)
+            }
+        }
+
+        fun clearSelectionAndFinish() {
+            val rv = mRecyclerListView
+            val adapter = adapter()
+            if (rv != null && adapter != null) {
+                for (i in 0 until adapter.itemCount) {
+                    val holder = rv.findViewHolderForAdapterPosition(i) as? MultiSelectableViewHolder
+                    holder?.isSelected = false
                 }
+            }
+            mSelectedKeys.clear()
+            finish()
+        }
+
+        fun selectAllVisible() {
+            val rv = mRecyclerListView ?: return
+            val adapter = adapter() ?: return
+            for (i in 0 until adapter.itemCount) {
+                val key = adapter.getItemKey(i) ?: continue
+                mSelectedKeys.add(key)
+                val holder = rv.findViewHolderForAdapterPosition(i) as? MultiSelectableViewHolder
+                holder?.isSelected = true
             }
             updateTitle()
         }
 
-        fun isSelectedAtPosition(position: Int): Boolean {
-            return this.selectedItemsPosition != null && selectedItemsPosition!!.contains(position)
+        /** Возвращает актуальные позиции видимых выбранных элементов (с учётом фильтра/сортировки). */
+        fun resolveSelectedPositions(): Array<Int?> {
+            val adapter = adapter() ?: return emptyArray()
+            if (mSelectedKeys.isEmpty()) return emptyArray()
+            val positions = ArrayList<Int?>(mSelectedKeys.size)
+            for (i in 0 until adapter.itemCount) {
+                val key = adapter.getItemKey(i)
+                if (key != null && mSelectedKeys.contains(key)) {
+                    positions.add(i)
+                }
+            }
+            return positions.toTypedArray()
+        }
+
+        /** Возвращает true, если выбраны все видимые элементы списка. */
+        fun areAllVisibleSelected(): Boolean {
+            val adapter = adapter() ?: return false
+            val count = adapter.itemCount
+            if (count == 0) return false
+            for (i in 0 until count) {
+                val key = adapter.getItemKey(i) ?: continue
+                if (!mSelectedKeys.contains(key)) return false
+            }
+            return true
         }
 
         override fun onCreateActionMode(mode: ActionMode, menu: Menu?): Boolean {
-            val window = mActivity!!.window
+            val activity = mActivity ?: return false
+            val window = activity.window
             mSavedStatusBarColor = window.statusBarColor
             mHasSavedStatusBarColor = true
-            window.statusBarColor = UiUtils.getColorFromAttr(mActivity!!, R.attr.matHeaderGradStartColor)
+            window.statusBarColor = UiUtils.getColorFromAttr(activity, R.attr.matHeaderGradStartColor)
             mStatusGuardCleanup?.invoke()
-            mStatusGuardCleanup = ToolbarStyleHelper.attachActionModeStatusGuardSync(mActivity!!)
+            mStatusGuardCleanup = ToolbarStyleHelper.attachActionModeStatusGuardSync(activity)
             val fragment = mFragment
             if (fragment != null && fragment.onCreateActionMode(mode, menu)) {
-                if (this.selectedItemsPosition != null && !selectedItemsPosition!!.isEmpty()) {
-                    for (i in selectedItemsPosition!!.indices) {
-                        val viewHolder = mRecyclerListView!!.findViewHolderForLayoutPosition(
-                            selectedItemsPosition!![i]!!
-                        ) as MultiSelectableViewHolder?
-                        Objects.requireNonNull<MultiSelectableViewHolder?>(viewHolder).isSelected =
-                            true
+                val rv = mRecyclerListView
+                val adapter = adapter()
+                if (rv != null && adapter != null && mSelectedKeys.isNotEmpty()) {
+                    for (i in 0 until adapter.itemCount) {
+                        val key = adapter.getItemKey(i)
+                        if (key != null && mSelectedKeys.contains(key)) {
+                            val viewHolder =
+                                rv.findViewHolderForAdapterPosition(i) as? MultiSelectableViewHolder
+                            viewHolder?.isSelected = true
+                        }
                     }
                 }
                 return true
@@ -146,28 +224,29 @@ object MultiSelectionUtils {
             mStatusGuardCleanup?.invoke()
             mStatusGuardCleanup = null
             if (mHasSavedStatusBarColor) {
-                mActivity!!.window.statusBarColor = mSavedStatusBarColor
+                mActivity?.window?.statusBarColor = mSavedStatusBarColor
                 mHasSavedStatusBarColor = false
             }
             val fragment = mFragment
             fragment?.onDestroyActionMode(mode)
-            if (this.selectedItemsPosition != null && !selectedItemsPosition!!.isEmpty()) {
-                for (i in selectedItemsPosition!!.indices) {
-                    val viewHolder = mRecyclerListView!!.findViewHolderForLayoutPosition(
-                        selectedItemsPosition!![i]!!
-                    ) as MultiSelectableViewHolder?
-                    if (viewHolder != null) {
-                        viewHolder.isSelected = false
+            val rv = mRecyclerListView
+            val adapter = adapter()
+            if (rv != null && adapter != null && mSelectedKeys.isNotEmpty()) {
+                for (i in 0 until adapter.itemCount) {
+                    val key = adapter.getItemKey(i)
+                    if (key != null && mSelectedKeys.contains(key)) {
+                        val viewHolder =
+                            rv.findViewHolderForAdapterPosition(i) as? MultiSelectableViewHolder
+                        viewHolder?.isSelected = false
                     }
                 }
-                selectedItemsPosition!!.clear()
             }
+            mSelectedKeys.clear()
             mActionMode = null
         }
 
         override fun onItemClick(position: Int, v: View?) {
-            val fragment = mFragment
-            fragment?.onItemClick(position, v)
+            mFragment?.onItemClick(position, v)
         }
 
         companion object {

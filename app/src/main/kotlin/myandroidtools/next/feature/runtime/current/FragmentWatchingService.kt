@@ -31,7 +31,7 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.preference.PreferenceManager
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import com.topjohnwu.superuser.Shell
 import java.io.File
@@ -326,7 +326,7 @@ class FragmentWatchingService : Service() {
         // главном потоке даёт StrictMode DiskReadViolation (даже если префы уже
         // прогреты в памяти). После загрузки достраиваем UI на главном потоке.
         Handler(mHandlerThread!!.getLooper()).post {
-            val preferences = PreferenceManager.getDefaultSharedPreferences(this)
+            val preferences = MatApp.getPrefs(this)
             val loadedDelayTime = preferences.getInt("current_fragment_interval", 1500)
             val showFragment = preferences.getBoolean("current_fragment_show", false)
             Handler(Looper.getMainLooper()).post {

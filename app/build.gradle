@@ -60,6 +60,19 @@ android {
         abortOnError false
     }
 
+    packaging {
+        resources {
+            excludes += [
+                'DebugProbesKt.bin',
+                'META-INF/*.version',
+                'META-INF/com/android/build/gradle/app-metadata.properties',
+                'META-INF/version-control-info.textproto',
+                'META-INF/androidx/**/LICENSE.txt',
+                'kotlin/**/*.kotlin_builtins'
+            ]
+        }
+    }
+
     signingConfigs {
         release {
             if (hasReleaseSigning) {
@@ -131,10 +144,8 @@ tasks.configureEach { task ->
 dependencies {
     implementation libs.androidx.appcompat
     implementation libs.androidx.recyclerview
-    implementation libs.androidx.material
     implementation libs.androidx.core.ktx
-
-    implementation libs.androidx.preference
+    implementation libs.androidx.localbroadcastmanager
 
     implementation libs.libsu.core
 

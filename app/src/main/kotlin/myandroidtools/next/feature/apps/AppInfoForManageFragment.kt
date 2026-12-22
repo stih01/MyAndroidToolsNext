@@ -20,7 +20,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
-import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -41,6 +40,7 @@ import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment.Companion
 import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment.Companion.showProgressDialog
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
+import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.ui.theme.UiUtils
 import myandroidtools.next.feature.about.RenameDialogFragment
@@ -52,7 +52,7 @@ import java.util.Objects
 
 class AppInfoForManageFragment : BaseFragment() {
     private var mViewPager: ViewPager? = null
-    private var mTabLayout: TabLayout? = null
+    private var mTabLayout: SoftTabBar? = null
     private var packageName: String? = null
     private var mContext: Context? = null
     private var loadedWithoutRootInIfw: Boolean = false

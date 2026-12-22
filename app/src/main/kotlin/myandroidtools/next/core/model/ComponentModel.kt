@@ -12,4 +12,16 @@ open class ComponentModel {
 
     @JvmField
     var isIfwed: Boolean = false // заблокирован ли компонент через IFW
+
+    /** Стабильный ключ компонента для DiffUtil и выделения. */
+    fun stableKey(): String = "${packageName.orEmpty()}/${className.orEmpty()}"
+
+    /** Сравнение содержимого для DiffUtil (переопределяется в подклассах). */
+    open fun hasSameContent(other: ComponentModel): Boolean {
+        return javaClass == other.javaClass &&
+            packageName == other.packageName &&
+            className == other.className &&
+            enabledInManifest == other.enabledInManifest &&
+            isIfwed == other.isIfwed
+    }
 }

@@ -11,6 +11,13 @@ class ReceiverWithActionEntry : ComponentEntry(), Parcelable {
     @JvmField
     var appName: String? = null
 
+    override fun hasSameContent(other: ComponentModel): Boolean {
+        return super.hasSameContent(other) &&
+            other is ReceiverWithActionEntry &&
+            appName == other.appName &&
+            actions == other.actions
+    }
+
     override fun describeContents(): Int {
         return 0
     }

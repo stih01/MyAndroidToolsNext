@@ -8,3 +8,4 @@
 ./idea
 /output/mapping*
 .vscode/tasks.json
+output/MyAndroidToolsNext*

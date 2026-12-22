@@ -10,9 +10,8 @@ import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.UiUtils
 
-abstract class MultiSelectableViewHolder
-    (itemView: View) : RecyclerView.ViewHolder(itemView), OnLongClickListener,
-    View.OnClickListener {
+abstract class MultiSelectableViewHolder(itemView: View) :
+    RecyclerView.ViewHolder(itemView), OnLongClickListener, View.OnClickListener {
     private val mDefaultBackground: Drawable?
     private var mIsSelected = false
     private var mSelectedBackground: Drawable? = null
@@ -43,30 +42,33 @@ abstract class MultiSelectableViewHolder
         set(selected) {
             if (mIsSelected != selected) {
                 mIsSelected = selected
-
-                itemView.setBackground(if (selected) mSelectedBackground else mDefaultBackground)
+                itemView.isSelected = selected
+                itemView.background = if (selected) mSelectedBackground else mDefaultBackground
             }
         }
 
     override fun onLongClick(view: View?): Boolean {
-        if (!loadMultiController()!!.isInActionMode) {
-            loadMultiController()!!.startActionMode()
-            this.isSelected = true
-            loadMultiController()!!.onStateChanged(layoutPosition, true)
+        val controller = loadMultiController() ?: return false
+        val pos = bindingAdapterPosition
+        if (pos == RecyclerView.NO_POSITION) return false
+        if (!controller.isInActionMode) {
+            controller.startActionMode()
+            val selected = controller.toggleAtPosition(pos)
+            this.isSelected = selected
         } else {
             onClick(view)
         }
-
         return true
     }
 
     override fun onClick(view: View?) {
-        if (loadMultiController()!!.isInActionMode) {
-            val isSelected = this.isSelected
-            this.isSelected = !isSelected
-            loadMultiController()!!.onStateChanged(layoutPosition, !isSelected)
+        val controller = loadMultiController() ?: return
+        val pos = bindingAdapterPosition
+        if (pos == RecyclerView.NO_POSITION) return
+        if (controller.isInActionMode) {
+            this.isSelected = controller.toggleAtPosition(pos)
             return
         }
-        loadMultiController()!!.onItemClick(layoutPosition, view)
+        controller.onItemClick(pos, view)
     }
 }

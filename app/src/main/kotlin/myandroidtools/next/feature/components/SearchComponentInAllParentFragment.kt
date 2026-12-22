@@ -21,7 +21,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.viewpager.widget.ViewPager
 import androidx.viewpager.widget.ViewPager.OnPageChangeListener
-import com.google.android.material.tabs.TabLayout
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +35,7 @@ import myandroidtools.next.core.privileges.IfwUtil.loadAllIfwFile
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.ui.base.BaseFragment
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.FirstToastDialog
+import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import java.io.File
@@ -55,7 +55,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
     private var cType = 0
     private var mContext: Context? = null
     private var mViewPager: ViewPager? = null
-    private var mTabLayout: TabLayout? = null
+    private var mTabLayout: SoftTabBar? = null
     private var searchView: SearchView? = null
     private var searchMenuItem: MenuItem? = null
     private var toggleMenuItem: MenuItem? = null
@@ -316,7 +316,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
                             ifwOk = true
                         }
                     }
-                    val (thirdParty, system) = scanComponentsSplit(ctx, type, cType, isIfw, loadedIfw)
+                    val (thirdParty, system) = scanComponentsSplitAsync(ctx, type, cType, isIfw, loadedIfw)
                     LoadResult(thirdParty, system, isIfw, loadedIfw, ifwOk)
                 }
 
@@ -435,6 +435,68 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
             return SearchComponentInAllParentFragment().apply { arguments = args }
         }
 
+        internal suspend fun scanComponentsSplitAsync(
+            ctx: Context,
+            type: Int,
+            cType: Int,
+            isIfw: Boolean,
+            ifwEntry: IfwEntry?
+        ): Pair<MutableList<CnEntry?>, MutableList<CnEntry?>> {
+            val pm = ctx.packageManager
+            val pkgInfos = pm.getInstalledPackages(0)
+            val perPackage = ComponentInspector.mapParallel(pkgInfos) { pkgInfo ->
+                val aInfo = pkgInfo?.applicationInfo ?: return@mapParallel null
+                val isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                val models = ComponentInspector.getComponentModels(
+                    ctx,
+                    aInfo.packageName,
+                    type,
+                    aInfo.sourceDir,
+                    sort = false,
+                    lastUpdateTime = pkgInfo.lastUpdateTime
+                )
+                if (models.isEmpty()) return@mapParallel null
+                val appLabel = ComponentInspector.getAppLabel(pm, aInfo)
+                val entries = ArrayList<CnEntry>(models.size)
+                for (model in models) {
+                    if (model == null) continue
+                    val entry = CnEntry()
+                    entry.isSystem = isSystem
+                    entry.packageName = aInfo.packageName
+                    entry.className = model.className
+                    entry.label = appLabel
+                    if (isIfw) {
+                        entry.isIfwed = IfwUtil.isComponentInIfw(
+                            entry.packageName!!,
+                            model.className,
+                            cType,
+                            ifwEntry
+                        )
+                    } else {
+                        entry.enabled = ComponentInspector.isComponentEnabled(model, pm)
+                    }
+                    entries.add(entry)
+                }
+                isSystem to entries
+            }
+            val thirdParty: MutableList<CnEntry?> = ArrayList()
+            val system: MutableList<CnEntry?> = ArrayList()
+            for (pair in perPackage) {
+                if (pair == null) continue
+                if (pair.first) system.addAll(pair.second) else thirdParty.addAll(pair.second)
+            }
+            val comparator = Comparator<CnEntry?> { lhs, rhs ->
+                var result = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)
+                if (result == 0) {
+                    result = ComponentInspector.compareSimpleClassNames(lhs.className!!, rhs.className!!)
+                }
+                result
+            }
+            thirdParty.sortWith(comparator)
+            system.sortWith(comparator)
+            return Pair(thirdParty, system)
+        }
+
         internal fun scanComponentsSplit(
             ctx: Context,
             type: Int,
@@ -445,16 +507,17 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
             val thirdParty: MutableList<CnEntry?> = ArrayList()
             val system: MutableList<CnEntry?> = ArrayList()
             val pm = ctx.packageManager
-            val aInfos = pm.getInstalledApplications(0)
-            for (aInfo in aInfos) {
-                if (aInfo == null) continue
+            val pkgInfos = pm.getInstalledPackages(0)
+            for (pkgInfo in pkgInfos) {
+                val aInfo = pkgInfo?.applicationInfo ?: continue
                 val isSystem = (aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0
                 val models = ComponentInspector.getComponentModels(
                     ctx,
                     aInfo.packageName,
                     type,
                     aInfo.sourceDir,
-                    sort = false
+                    sort = false,
+                    lastUpdateTime = pkgInfo.lastUpdateTime
                 )
                 if (models.isEmpty()) continue
                 val appLabel = ComponentInspector.getAppLabel(pm, aInfo)

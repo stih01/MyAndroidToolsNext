@@ -10,10 +10,22 @@ import rikka.shizuku.ShizukuProvider
 import java.io.BufferedReader
 import java.io.InputStream
 import java.io.InputStreamReader
+import java.lang.reflect.Method
 import kotlin.concurrent.thread
 
 object ShizukuUtil {
     private const val TAG = "ShizukuUtil"
+
+    private val newProcessMethod: Method by lazy {
+        Shizuku::class.java.getDeclaredMethod(
+            "newProcess",
+            Array<String>::class.java,
+            Array<String>::class.java,
+            String::class.java
+        ).apply {
+            isAccessible = true
+        }
+    }
 
     /**
      * Запуск команды через [Shizuku] (`sh -c cmd`).
@@ -29,14 +41,7 @@ object ShizukuUtil {
      */
     @JvmStatic
     fun newShizukuProcess(cmd: String): Process {
-        val method = Shizuku::class.java.getDeclaredMethod(
-            "newProcess",
-            Array<String>::class.java,
-            Array<String>::class.java,
-            String::class.java
-        )
-        method.isAccessible = true
-        return method.invoke(
+        return newProcessMethod.invoke(
             null,
             arrayOf("sh", "-c", cmd),
             null,

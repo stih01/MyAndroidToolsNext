@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
 import myandroidtools.next.feature.apps.AppInfoActivity
+import myandroidtools.next.feature.components.ComponentInspector
 
 class PackageAddReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, data: Intent) {
@@ -24,6 +25,7 @@ class PackageAddReceiver : BroadcastReceiver() {
                 val dataString = data.dataString
                 if (dataString != null && dataString.length > 7) {
                     val packageName = dataString.substring(8)
+                    ComponentInspector.invalidatePackageCache(packageName)
 
                     var label = packageName
                     try {

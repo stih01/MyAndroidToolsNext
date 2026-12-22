@@ -6,14 +6,14 @@ import android.widget.NumberPicker
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.edit
 import androidx.fragment.app.DialogFragment
-import androidx.preference.PreferenceManager
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 
 class NumberPickerDialog : DialogFragment() {
     private var picker: NumberPicker? = null
 
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val sharedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        val sharedPreferences = MatApp.getPrefs(requireContext())
         val currentNum =
             (sharedPreferences.getInt("current_fragment_interval", DEFAULT_VALUE * 100) / 100)
                 .coerceIn(MIN_VALUE, MAX_VALUE)

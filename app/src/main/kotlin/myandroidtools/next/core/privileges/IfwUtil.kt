@@ -16,6 +16,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileWriter
 import java.io.IOException
+import java.io.StringReader
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.system.AppLog
 import java.util.UUID
@@ -365,7 +366,7 @@ object IfwUtil {
         val rawCmd =
             "if [ -d $qSysDir ]; then " +
                 "cp -fR $qSysDir/. $qDestDir || exit 1; " +
-                "find $qDestDir -type f -exec chmod 666 {} + 2>/dev/null; " +
+                "chmod 666 $qDestDir/* 2>/dev/null; " +
                 "fi; exit 0"
         val success = RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
         if (!success) {
@@ -430,25 +431,37 @@ object IfwUtil {
         return path ?: defaultPath
     }
 
+    @Volatile
+    private var cachedSystemIfwDir: String? = null
+
     val systemIfwDir: String
         get() {
+            cachedSystemIfwDir?.let { return it }
             val baseDir: String? = if (isEncryptedFilesystemEnabled) {
                 getDirectoryPath("ANDROID_SECURE_DATA", "/data/secure")
             } else {
                 getDirectoryPath("ANDROID_DATA", "/data")
             }
-            return baseDir + File.separator + "system" + File.separator + "ifw"
+            return (baseDir + File.separator + "system" + File.separator + "ifw").also {
+                cachedSystemIfwDir = it
+            }
         }
 
     @JvmStatic
+    @JvmOverloads
     @Throws(Exception::class)
     fun loadIfwFileForPkg(
         context: Context,
         packageName: String,
         cType: Int,
-        loadLocalFirst: Boolean
+        loadLocalFirst: Boolean,
+        persistLocalCache: Boolean = true
     ): IfwEntry {
-        val tempFile = getLocalTempIfwFile(context, packageName, null)
+        val tempFile = if (loadLocalFirst || persistLocalCache) {
+            getLocalTempIfwFile(context, packageName, null)
+        } else {
+            null
+        }
         if (!loadLocalFirst) {
             if (!RootUtil.isRootGrantedOrInit()) {
                 return IfwEntry.ROOT_ERROR
@@ -462,24 +475,27 @@ object IfwUtil {
                 return IfwEntry.ROOT_ERROR
             }
             val lines = shellResult.out
-            tempFile.parentFile?.mkdirs()
             if (lines.isEmpty()) {
-                if (tempFile.exists()) {
+                if (tempFile != null && tempFile.exists()) {
                     tempFile.delete()
                 }
                 return IfwEntry()
             }
-            tempFile.bufferedWriter(Charsets.UTF_8).use { writer ->
+            val xml = buildString(lines.size * 64) {
                 for (line in lines) {
                     if (line != null) {
-                        writer.write(line)
-                        writer.newLine()
+                        append(line).append('\n')
                     }
                 }
             }
+            if (persistLocalCache && tempFile != null) {
+                tempFile.parentFile?.mkdirs()
+                tempFile.writeText(xml, Charsets.UTF_8)
+            }
+            return parseIfwXml(null, cType, packageName, xml)
         }
 
-        return parseIfwFile(cType, packageName, tempFile)
+        return parseIfwFile(cType, packageName, tempFile!!)
     }
 
     @JvmStatic
@@ -612,6 +628,20 @@ object IfwUtil {
         return parseIfwFile(null, cType, packageName, tempPath)
     }
 
+    @Throws(Exception::class)
+    fun parseIfwXml(ifw: IfwEntry?, cType: Int, packageName: String?, xmlContent: String): IfwEntry {
+        val result = ifw ?: IfwEntry()
+        if (xmlContent.isEmpty()) {
+            return result
+        }
+        val parser = Xml.newPullParser()
+        StringReader(xmlContent).use { reader ->
+            parser.setInput(reader)
+            parseIfwParser(parser, result, cType, packageName)
+        }
+        return result
+    }
+
     @JvmStatic
     @Throws(Exception::class)
     fun parseIfwFile(ifw: IfwEntry?, cType: Int, packageName: String?, tempPath: File): IfwEntry {
@@ -622,20 +652,30 @@ object IfwUtil {
         val parser = Xml.newPullParser()
         FileInputStream(tempPath).use { input ->
             parser.setInput(input, "UTF-8")
-            var type: Int
-            while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
-                if (type == XmlPullParser.START_TAG && "rules" != parser.name) {
-                    if (((cType and COMPONENT_FLAG_ACTIVITY) > 0) && ("activity" == parser.name)) {
-                        parseComponent(parser, packageName, result.activityMap)
-                    } else if (((cType and COMPONENT_FLAG_RECEIVER) > 0) && ("broadcast" == parser.name)) {
-                        parseComponent(parser, packageName, result.receiverMap)
-                    } else if (((cType and COMPONENT_FLAG_SERVICE) > 0) && ("service" == parser.name)) {
-                        parseComponent(parser, packageName, result.serviceMap)
-                    }
+            parseIfwParser(parser, result, cType, packageName)
+        }
+        return result
+    }
+
+    @Throws(XmlPullParserException::class, IOException::class)
+    private fun parseIfwParser(
+        parser: XmlPullParser,
+        result: IfwEntry,
+        cType: Int,
+        packageName: String?
+    ) {
+        var type: Int
+        while ((parser.next().also { type = it }) != XmlPullParser.END_DOCUMENT) {
+            if (type == XmlPullParser.START_TAG && "rules" != parser.name) {
+                if (((cType and COMPONENT_FLAG_ACTIVITY) > 0) && ("activity" == parser.name)) {
+                    parseComponent(parser, packageName, result.activityMap)
+                } else if (((cType and COMPONENT_FLAG_RECEIVER) > 0) && ("broadcast" == parser.name)) {
+                    parseComponent(parser, packageName, result.receiverMap)
+                } else if (((cType and COMPONENT_FLAG_SERVICE) > 0) && ("service" == parser.name)) {
+                    parseComponent(parser, packageName, result.serviceMap)
                 }
             }
         }
-        return result
     }
 
     @Throws(XmlPullParserException::class, IOException::class)

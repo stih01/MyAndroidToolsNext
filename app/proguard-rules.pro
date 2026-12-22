@@ -45,15 +45,6 @@
 -dontwarn myandroidtools.next.core.ui.theme.LanguageUtils
 -dontwarn myandroidtools.next.core.ui.base.BaseActivity
 
-# Сохраняем Android-компоненты, объявленные в манифесте.
-# AGP/R8 автоматически сохраняет классы из AndroidManifest.xml,
-# но эти обобщённые правила гарантируют защиту от рефлексивного доступа
-# и обратную совместимость для всех Activity, Service, Receiver и Application.
--keep public class * extends android.app.Activity
--keep public class * extends android.app.Service
--keep public class * extends android.content.BroadcastReceiver
--keep public class * extends android.app.Application
-
 # Сохраняем имена исходных файлов и номера строк в стектрейсах release-сборки,
 # чтобы краш-логи от пользователей были читаемыми.
 -keepattributes SourceFile,LineNumberTable

@@ -270,7 +270,7 @@ class ReceiverWithActionListFragment :
                 vHolder.checkBox.isChecked = false
                 vHolder.wall.visibility = View.GONE
                 vHolder.actions.visibility = View.GONE
-                vHolder.itemView.isSelected = false
+                vHolder.isSelected = false
                 return
             }
 
@@ -283,7 +283,7 @@ class ReceiverWithActionListFragment :
                     ?.substring(entry.className!!.lastIndexOf(".") + 1)
             }
 
-            if (RootUtil.isPmByIfw(mContext!!)) {
+            if (isIfwMode) {
                 vHolder.checkBox.visibility = View.GONE
                 vHolder.wall.visibility = if (entry.isIfwed) View.VISIBLE else View.INVISIBLE
                 vHolder.receiverName.setTextColor(primaryTextColor)
@@ -316,7 +316,7 @@ class ReceiverWithActionListFragment :
                 }
             }
 
-            vHolder.itemView.isSelected = multiController?.isSelectedAtPosition(position) ?: false
+            vHolder.isSelected = multiController?.isSelected(entry.stableKey()) == true
         }
     }
 

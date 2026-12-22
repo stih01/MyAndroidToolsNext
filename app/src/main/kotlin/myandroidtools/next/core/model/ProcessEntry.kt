@@ -17,4 +17,10 @@ class ProcessEntry {
 
     @JvmField
     var icon: Drawable? = null
+
+    @JvmField
+    var pkgName: String? = null
+
+    @JvmField
+    var metaText: String? = null
 }

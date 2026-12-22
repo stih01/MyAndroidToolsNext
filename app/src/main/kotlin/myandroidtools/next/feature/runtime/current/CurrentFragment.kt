@@ -20,7 +20,7 @@ import androidx.core.net.toUri
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
-import androidx.preference.PreferenceManager
+import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment.Companion.newInstance
 import myandroidtools.next.core.ui.base.BaseFragment
@@ -116,7 +116,7 @@ class CurrentFragment : BaseFragment(), View.OnClickListener,
 
         initActionbar(0, getString(R.string.current))
 
-        sharedPreferences = PreferenceManager.getDefaultSharedPreferences(requireContext())
+        sharedPreferences = MatApp.getPrefs(requireContext())
         val interval = sharedPreferences!!.getInt(
             "current_fragment_interval",
             NumberPickerDialog.DEFAULT_VALUE * 100
