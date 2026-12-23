@@ -313,8 +313,9 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
                         val rawName = ComponentInspector.getAttributeValueByName(parser, resources, "name")
                             ?: continue
                         entry.className = ComponentInspector.normalizeClassName(packageName, rawName)
-                        entry.enabledInManifest =
-                            parser.getAttributeBooleanValue(ANDROID_RESOURCES, "enabled", true)
+                        entry.enabledInManifest = ComponentInspector.getAttributeBooleanByName(
+                            parser, resources, "enabled", true, android.R.attr.enabled
+                        )
                         parseActionTags(parser, resources, db, appName, entry, pm)
                     }
                 }
@@ -484,7 +485,6 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
     }
 
     companion object {
-        const val ANDROID_RESOURCES: String = "http://schemas.android.com/apk/res/android"
         private const val TAG = "ActionRecListFragment"
         private const val IS_ALL_SHOWN = false
     }

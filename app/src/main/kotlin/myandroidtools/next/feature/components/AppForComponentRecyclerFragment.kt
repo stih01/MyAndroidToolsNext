@@ -51,12 +51,16 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
     private var mChangeReceiver: SortChangeReceiver? = null
     private var clicked_pos = -1
     private var mContext: Context? = null
-    private var queryBefore: CharSequence? = null
     private var loadedChannel: Int? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
         mContext = context
+    }
+
+    override fun onDetach() {
+        mContext = null
+        super.onDetach()
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -117,7 +121,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                 type = bundle.getInt("type")
             }
 
-            mAdapter = ComponentAdapter(mContext)
+            mAdapter = ComponentAdapter()
             setAdapter(mAdapter)
             executeTask()
         } else {
@@ -141,6 +145,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
     }
 
     private fun executeTask() {
+        val appContext = (mContext ?: context)?.applicationContext ?: return
         val taskChannel = RootUtil.channelFlow.value
         viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
@@ -150,12 +155,12 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                         synchronized(AppForComponentRecyclerFragment::class.java) {
                             if (mReceiverFlag == 0 || mReceiverFlag == 0x3) {
                                 mReceiverFlag = 0
-                                val db = getInstance(mContext?.applicationContext).writableDatabase
+                                val db = getInstance(appContext).writableDatabase
                                 db.delete(DBHelper.APPS_TABLE_NAME, null, null)
                             }
                         }
                     }
-                    ComponentInspector.getAppsWithType(mContext!!, isSystem, type)
+                    ComponentInspector.getAppsWithType(appContext, isSystem, type)
                 }
                 loadedChannel = taskChannel
                 mAdapter!!.submitItems(result)
@@ -214,7 +219,6 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
             if (!TextUtils.isEmpty(searchView!!.query)) {
                 searchView!!.clearFocus()
             }
-            queryBefore = searchView!!.query
         }
 
         val entry = mAdapter!!.getItem(position) as AppEntry
@@ -269,7 +273,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
         }
     }
 
-    private inner class ComponentAdapter(private val context: Context?) :
+    private inner class ComponentAdapter :
         FilterableListAdapter<AppEntry, VHolder>() {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
@@ -306,15 +310,16 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
                 return
             }
 
+            val appContext = mContext?.applicationContext ?: return
             this@AppForComponentRecyclerFragment.viewLifecycleOwner.lifecycleScope.launch {
                 try {
                     val entry = withContext(Dispatchers.IO) {
                         val item = getItem(position)
-                        item.disabledNum = ComponentInspector.getDisabledNum(type, item.packageName!!, context!!)
+                        item.disabledNum = ComponentInspector.getDisabledNum(type, item.packageName!!, appContext)
                         if (type == 0) {
                             item.runningNum = ComponentInspector.getRunningNum(
                                 item.packageName,
-                                ComponentInspector.getRunningServiceInfos(context!!, item.packageName)
+                                ComponentInspector.getRunningServiceInfos(appContext, item.packageName)
                             )
                         }
                         item

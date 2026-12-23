@@ -241,6 +241,11 @@ class AppManageParentFragment : BaseFragment() {
         super.onDestroyView()
     }
 
+    override fun onDetach() {
+        mContext = null
+        super.onDetach()
+    }
+
     private fun initViews(rootView: View) {
         mViewPager = rootView.findViewById(R.id.view_pager)
         mViewPager!!.setAdapter(MyPagerAdapter(this@AppManageParentFragment))

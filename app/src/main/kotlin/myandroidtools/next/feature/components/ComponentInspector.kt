@@ -21,6 +21,7 @@ import kotlinx.coroutines.sync.withPermit
 import myandroidtools.next.MatApp
 import myandroidtools.next.core.data.DBHelper
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.model.AppEntry
 import myandroidtools.next.core.model.ComponentModel
 import myandroidtools.next.core.privileges.IfwUtil
@@ -202,7 +203,11 @@ object ComponentInspector {
         val ifwEntry = if (isIfw) IfwUtil.loadAllIfwSnapshot(context, ifwFlag!!) else null
 
         val pm = context.packageManager
-        val targetPkgs = pm.getInstalledPackages(0).filter { pkgInfo ->
+        val allInstalledPkgs = pm.getInstalledPackages(0)
+        ManualEnableStore.pruneUninstalledPackages {
+            allInstalledPkgs.mapNotNullTo(HashSet(allInstalledPkgs.size)) { it?.packageName }
+        }
+        val targetPkgs = allInstalledPkgs.filter { pkgInfo ->
             val aInfo = pkgInfo?.applicationInfo ?: return@filter false
             isSystemApp == ((aInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0)
         }
@@ -527,8 +532,8 @@ object ComponentInspector {
                     val component = ComponentModel()
                     component.className = normalizeClassName(packageName, name)
                     component.packageName = packageName
-                    component.enabledInManifest = parser.getAttributeBooleanValue(
-                        ANDROID_NAMESPACE, "enabled", true
+                    component.enabledInManifest = getAttributeBooleanByName(
+                        parser, resources, "enabled", true, android.R.attr.enabled
                     )
                     targetList.add(component)
                 }
@@ -568,25 +573,66 @@ object ComponentInspector {
         return counts
     }
 
+    private fun findAndroidAttributeIndex(
+        parser: XmlResourceParser,
+        resources: Resources,
+        name: String,
+        attrResId: Int = 0
+    ): Int {
+        for (i in 0..<parser.attributeCount) {
+            val attrName = parser.getAttributeName(i)
+            if (attrName == name && parser.getAttributeNamespace(i) == ANDROID_NAMESPACE) {
+                return i
+            }
+            if (TextUtils.isEmpty(attrName)) {
+                val res = parser.getAttributeNameResource(i)
+                if (res != 0) {
+                    if (attrResId != 0 && res == attrResId) return i
+                    val entryName = try {
+                        resources.getResourceEntryName(res)
+                    } catch (_: Resources.NotFoundException) {
+                        null
+                    }
+                    if (entryName == name) return i
+                }
+            }
+        }
+        return -1
+    }
+
     /** Читает строковый атрибут из бинарного `AndroidManifest.xml`, включая обфусцированные имена. */
     fun getAttributeValueByName(
         parser: XmlResourceParser,
         resources: Resources,
         name: String?
     ): String? {
-        var value = parser.getAttributeValue(ANDROID_NAMESPACE, name)
-        if (value == null) {
-            for (i in 0..<parser.attributeCount) {
-                if (TextUtils.isEmpty(parser.getAttributeName(i))) {
-                    val res = parser.getAttributeNameResource(i)
-                    if (res != 0 && resources.getResourceEntryName(res) == name) {
-                        value = parser.getAttributeValue(i)
-                        break
-                    }
-                }
+        if (name.isNullOrEmpty()) return null
+        val idx = findAndroidAttributeIndex(parser, resources, name)
+        return if (idx >= 0) parser.getAttributeValue(idx) else null
+    }
+
+    /**
+     * Читает boolean-атрибут из бинарного `AndroidManifest.xml`, разрешая `@bool/...` ссылки
+     * через [resources] и обфусцированные имена атрибутов по [attrResId].
+     */
+    fun getAttributeBooleanByName(
+        parser: XmlResourceParser,
+        resources: Resources,
+        name: String,
+        defaultValue: Boolean,
+        attrResId: Int = 0
+    ): Boolean {
+        val idx = findAndroidAttributeIndex(parser, resources, name, attrResId)
+        if (idx < 0) return defaultValue
+        val resId = parser.getAttributeResourceValue(idx, 0)
+        if (resId != 0) {
+            return try {
+                resources.getBoolean(resId)
+            } catch (_: Exception) {
+                defaultValue
             }
         }
-        return value
+        return parser.getAttributeBooleanValue(idx, defaultValue)
     }
 
     /** Проверяет, включён ли компонент с учётом манифеста и `PackageManager`. */

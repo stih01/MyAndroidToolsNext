@@ -43,16 +43,17 @@ class ApkIconLoader private constructor() {
             applyPlaceholder(context, imageView)
             return
         }
+        val appContext = context.applicationContext
         val cached = mIconCache.get(packageName)
         if (cached != null) {
             imageView.setImageDrawable(cached)
             return
         }
-        applyPlaceholder(context, imageView)
+        applyPlaceholder(appContext, imageView)
         imageView.tag = packageName
         mScope.launch {
             try {
-                val icon = withContext(Dispatchers.IO) { getDrawable(context, packageName, flags) }
+                val icon = withContext(Dispatchers.IO) { getDrawable(appContext, packageName, flags) }
                 if (icon != null) {
                     mIconCache.put(packageName, icon)
                     if (imageView.tag == packageName) {

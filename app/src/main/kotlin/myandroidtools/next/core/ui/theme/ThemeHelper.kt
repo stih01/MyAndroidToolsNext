@@ -4,6 +4,7 @@ import android.content.SharedPreferences
 import android.widget.ProgressBar
 import androidx.annotation.DrawableRes
 import androidx.annotation.StyleRes
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import myandroidtools.next.MatApp
@@ -102,6 +103,29 @@ object ThemeHelper {
         bar.indeterminateDrawable = ContextCompat.getDrawable(
             bar.context,
             getProgressDrawableRes(isDark)
+        )
+    }
+
+    @DrawableRes
+    fun getSwitchThumbRes(isDark: Boolean, showManifestDisabledMark: Boolean): Int {
+        return if (showManifestDisabledMark) {
+            if (isDark) R.drawable.switch_thumb_manifest_disabled_dark
+            else R.drawable.switch_thumb_manifest_disabled_light
+        } else {
+            if (isDark) R.drawable.switch_thumb_dark else R.drawable.switch_thumb_light
+        }
+    }
+
+    /** Устанавливает бегунок [SwitchCompat] с учётом темы и необходимости пометки `enabled="false"`. */
+    fun applySwitchThumb(
+        switchView: SwitchCompat?,
+        isDark: Boolean,
+        showManifestDisabledMark: Boolean
+    ) {
+        val view = switchView ?: return
+        view.thumbDrawable = ContextCompat.getDrawable(
+            view.context,
+            getSwitchThumbRes(isDark, showManifestDisabledMark)
         )
     }
 }

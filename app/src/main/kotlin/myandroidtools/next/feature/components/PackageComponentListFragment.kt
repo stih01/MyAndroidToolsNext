@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import myandroidtools.next.R
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
@@ -26,6 +27,8 @@ import myandroidtools.next.core.ui.base.MultiSectionWithToolbarRecyclerFragment
 import myandroidtools.next.core.ui.list.AbstractComponentAdapter
 import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
 import myandroidtools.next.core.ui.list.MultiSelectionUtils
+import myandroidtools.next.core.ui.theme.ThemeHelper
+import myandroidtools.next.core.ui.theme.UiUtils
 import java.util.Objects
 
 /**
@@ -117,6 +120,16 @@ abstract class PackageComponentListFragment<T : ComponentEntry> :
                                         )
                                         Triple(pos, entry, enabled)
                                     }
+                                    ManualEnableStore.reconcileStates(
+                                        resolved.map { (_, entry, actualEnabled) ->
+                                            ManualEnableStore.Update(
+                                                entry.packageName.orEmpty(),
+                                                entry.className.orEmpty(),
+                                                actualEnabled,
+                                                entry.enabledInManifest
+                                            )
+                                        }
+                                    )
                                     onAfterToggleIo(appContext, resolved.map { it.second to it.third })
                                     resolved
                                 }
@@ -153,10 +166,16 @@ abstract class PackageComponentListFragment<T : ComponentEntry> :
 
     protected fun reloadFromIo() {
         val adapterRef = componentAdapter
+        val ctx = hostContext ?: context
+        val isIfw = ctx != null && isSupportIfw && RootUtil.isPmByIfw(ctx)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val list = withContext(Dispatchers.IO) {
-                    loadData()
+                    loadData()?.also { loaded ->
+                        if (!isIfw) {
+                            ManualEnableStore.reconcileLoadedComponents(loaded)
+                        }
+                    }
                 }
                 if (isAdded) {
                     adapterRef?.setData(list)
@@ -208,6 +227,8 @@ abstract class PackageComponentListFragment<T : ComponentEntry> :
     protected inner class PackageComponentAdapter(context: Context) :
         AbstractComponentAdapter<T?>(context) {
 
+        private val isDarkTheme: Boolean = UiUtils.isSystemNightMode(context)
+
         override fun onCreateViewHolder(
             parent: ViewGroup,
             viewType: Int
@@ -240,6 +261,12 @@ abstract class PackageComponentListFragment<T : ComponentEntry> :
             } else {
                 vHolder.checkBox.visibility = View.VISIBLE
                 vHolder.wall?.visibility = View.GONE
+                val showManifestDisabled = !entry.enabledInManifest &&
+                    (!entry.enabled || ManualEnableStore.isManuallyEnabled(entry.packageName, entry.className))
+                if (vHolder.lastManifestDisabledMark != showManifestDisabled) {
+                    vHolder.lastManifestDisabledMark = showManifestDisabled
+                    ThemeHelper.applySwitchThumb(vHolder.checkBox, isDarkTheme, showManifestDisabled)
+                }
             }
 
             vHolder.name.setTextColor(
@@ -264,6 +291,7 @@ abstract class PackageComponentListFragment<T : ComponentEntry> :
         val wall: ImageView? = itemView.findViewById(R.id.wall)
         val homeImg: ImageView? = itemView.findViewById(R.id.home)
         val actions: TextView? = itemView.findViewById(R.id.actions)
+        var lastManifestDisabledMark: Boolean? = null
 
         override fun loadMultiController(): MultiSelectionUtils.Controller? {
             return controllerProvider()

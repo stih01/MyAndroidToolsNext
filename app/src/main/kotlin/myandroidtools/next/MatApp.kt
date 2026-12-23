@@ -24,6 +24,7 @@ import kotlin.math.max
 import kotlin.system.exitProcess
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.RootUtil
 
 class MatApp : Application(), Thread.UncaughtExceptionHandler {
@@ -43,6 +44,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // для BaseActivity.onCreate любой Activity.
         LanguageUtils.cacheChoosedLocale(defaultPrefs)
         ThemeHelper.cacheAccent(defaultPrefs)
+        ManualEnableStore.init(defaultPrefs)
         RootUtil.syncChannelFromPrefs(defaultPrefs)
 
         // Страховка для обновлений со старых версий: раньше иконкой лаунчера

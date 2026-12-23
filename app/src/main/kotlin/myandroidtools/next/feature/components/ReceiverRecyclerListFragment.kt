@@ -64,8 +64,9 @@ class ReceiverRecyclerListFragment : PackageComponentListFragment<ReceiverEntry>
                         val entry = ReceiverEntry().apply {
                             packageName = pkg
                             className = ComponentInspector.normalizeClassName(pkg, rawName)
-                            enabledInManifest =
-                                parser.getAttributeBooleanValue(ANDROID_NAMESPACE, "enabled", true)
+                            enabledInManifest = ComponentInspector.getAttributeBooleanByName(
+                                parser, resources, "enabled", true, android.R.attr.enabled
+                            )
                             if (isIfw) {
                                 isIfwed = IfwUtil.isComponentInIfw(
                                     pkg,

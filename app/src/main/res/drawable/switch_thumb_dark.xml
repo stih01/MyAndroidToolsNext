@@ -2,13 +2,13 @@
 <selector xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:state_checked="true">
         <shape android:shape="oval">
-            <size android:width="18dp" android:height="18dp" />
+            <size android:width="20dp" android:height="20dp" />
             <solid android:color="?attr/matAccentColor" />
         </shape>
     </item>
     <item>
         <shape android:shape="oval">
-            <size android:width="18dp" android:height="18dp" />
+            <size android:width="20dp" android:height="20dp" />
             <solid android:color="@color/obsidian_dark_switch_thumb_off" />
         </shape>
     </item>

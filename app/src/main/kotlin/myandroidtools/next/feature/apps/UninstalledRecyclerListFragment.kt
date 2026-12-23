@@ -58,19 +58,25 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         mContext = context
     }
 
+    override fun onDetach() {
+        mContext = null
+        super.onDetach()
+    }
+
     override fun onSelected() {
         // Переиспользуем уже созданный адаптер при обновлении, чтобы список
         // не сбрасывался в пустоту: восстановление/событие PackageManager
         // должно плавно подменять данные через addData(), как это делает
         // стартовый путь startLoadApps(false) во вкладке «Включённые».
         if (mAdapter == null) {
-            mAdapter = UninstallAdapter(mContext)
+            mAdapter = UninstallAdapter()
             setAdapter(mAdapter)
         }
         startLoadUninstalled()
     }
 
     private fun startLoadUninstalled() {
+        val appContext = (mContext ?: context)?.applicationContext ?: return
         viewLifecycleOwner.lifecycleScope.launch {
             // Показ «пусто/загрузка» только при первом отображении —
             // когда адаптер пуст или ещё не создан. При обновлении
@@ -82,13 +88,13 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
             }
             try {
                 val list = withContext(Dispatchers.IO) {
-                    val sp = MatApp.getPrefs(mContext!!)
+                    val sp = MatApp.getPrefs(appContext)
                     val sortType = sp.getInt("sort_uninstalled", 0)
                     // Сортировка: по алфавиту (0) либо по времени удаления (1).
                     // Записи без времени (старые, не через наш диалог) при сортировке
                     // по времени уходят в конец списка (COALESCE → 0).
                     val orderBy = if (sortType == 1) "COALESCE(time,0) DESC" else "appName asc"
-                    val db = getInstance(mContext?.applicationContext).readableDatabase
+                    val db = getInstance(appContext).readableDatabase
                     val cursor = db.query("uninstalled", null, null, null, null, null, orderBy)
                     val result: MutableList<UninstallEntry?> = ArrayList()
                     val labelIdx = cursor.getColumnIndex("appName")
@@ -191,7 +197,7 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
         var time: Long = 0
     }
 
-    private inner class UninstallAdapter(private val mContext: Context?) :
+    private inner class UninstallAdapter :
         FilterableListAdapter<UninstallEntry, VHolder>(UNINSTALL_DIFF_CALLBACK) {
 
         fun removeByPackage(packageName: String) {
@@ -200,7 +206,7 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
             return VHolder(
-                LayoutInflater.from(mContext).inflate(
+                LayoutInflater.from(parent.context).inflate(
                     R.layout.item_app_manage_list, parent, false
                 )
             )

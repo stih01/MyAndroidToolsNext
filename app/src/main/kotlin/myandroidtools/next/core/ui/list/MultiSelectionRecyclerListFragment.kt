@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.util.Log
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
@@ -14,6 +15,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.SearchView
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.edit
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.DialogFragment
@@ -24,10 +26,12 @@ import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
 import myandroidtools.next.core.privileges.IfwUtil.loadAllIfwFile
 import myandroidtools.next.core.privileges.ShizukuUtil
+import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.core.ui.theme.UiUtils
 import myandroidtools.next.core.model.ComponentEntry
@@ -159,7 +163,13 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         viewLifecycleOwner.lifecycleScope.launch {
             setListShown(shown = false, animate = true)
             try {
-                val list = withContext(Dispatchers.IO) { loadData() }
+                val list = withContext(Dispatchers.IO) {
+                    loadData()?.also { loaded ->
+                        if (!(isSupportIfw && RootUtil.isPmByIfw(mContext!!))) {
+                            ManualEnableStore.reconcileLoadedComponents(loaded)
+                        }
+                    }
+                }
                 setListShown(shown = true, animate = true)
                 mAdapter!!.setData(list)
                 loadedWithoutRootInIfw = isSupportIfw && !useParentIfw
@@ -641,47 +651,62 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     private fun resolveTargetStates(
         params: Array<Int?>,
         batchAction: BatchAction
-    ): List<Pair<ComponentName, Boolean>> {
+    ): List<TargetState> {
         val adapterRef = mAdapter ?: return emptyList()
         val pm = mContext!!.packageManager
-        val targets = ArrayList<Pair<ComponentName, Boolean>>(params.size)
+        val targets = ArrayList<TargetState>(params.size)
         for (i in params) {
             if (i == null || i >= adapterRef.itemCount) continue
             val entry: T = adapterRef.getItem(i) ?: continue
             val cName = ComponentName(entry.packageName!!, entry.className!!)
+            val state = pm.getComponentEnabledSetting(cName)
+            val currentlyEnabled = when {
+                state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ->
+                    state <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                entry is ReceiverWithActionEntry -> entry.enabled
+                else -> entry.enabledInManifest
+            }
             val enableTarget = when (batchAction) {
                 BatchAction.ENABLE -> true
                 BatchAction.DISABLE -> false
-                BatchAction.TOGGLE -> {
-                    val state = pm.getComponentEnabledSetting(cName)
-                    val currentlyEnabled = when {
-                        state != PackageManager.COMPONENT_ENABLED_STATE_DEFAULT ->
-                            state <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                        entry is ReceiverWithActionEntry -> entry.enabled
-                        else -> entry.enabledInManifest
-                    }
-                    !currentlyEnabled
-                }
+                BatchAction.TOGGLE -> !currentlyEnabled
             }
-            targets.add(cName to enableTarget)
+            targets.add(TargetState(cName, enableTarget, entry.enabledInManifest, currentlyEnabled))
         }
         return targets
     }
 
     private fun disableByShizuku(params: Array<Int?>, batchAction: BatchAction): DisableResult {
         val result = DisableResult()
-        for ((cName, enableTarget) in resolveTargetStates(params, batchAction)) {
+        val targets = resolveTargetStates(params, batchAction)
+        val updates = ArrayList<ManualEnableStore.Update>(targets.size)
+        for (target in targets) {
             try {
                 val cmd =
-                    "pm " + (if (enableTarget) "enable " else "disable ") +
-                        RootUtil.quoteSh(cName.flattenToString())
+                    "pm " + (if (target.enableTarget) "enable " else "disable ") +
+                        RootUtil.quoteSh(target.componentName.flattenToString())
                 val process = ShizukuUtil.newShizukuProcess(cmd)
                 if (process.waitFor() != 0) throw Exception("Exit code " + process.exitValue())
+                updates.add(
+                    ManualEnableStore.Update(
+                        target.componentName.packageName,
+                        target.componentName.className,
+                        target.enableTarget,
+                        target.enabledInManifest,
+                        target.wasEnabled
+                    )
+                )
             } catch (e: Exception) {
+                if (updates.isNotEmpty()) {
+                    ManualEnableStore.applyUpdates(updates)
+                }
                 result.errorType = 3
                 result.errorMessage = e.message
                 return result
             }
+        }
+        if (updates.isNotEmpty()) {
+            ManualEnableStore.applyUpdates(updates)
         }
         result.success = true
         return result
@@ -689,10 +714,14 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     private fun disableByPm(params: Array<Int?>, batchAction: BatchAction): DisableResult {
         val result = DisableResult()
+        val targets = resolveTargetStates(params, batchAction)
+        if (targets.isEmpty()) {
+            return result
+        }
         val builder = StringBuilder()
-        for ((cName, enableTarget) in resolveTargetStates(params, batchAction)) {
-            builder.append(if (enableTarget) "pm enable " else "pm disable ")
-                .append(RootUtil.quoteSh(cName.flattenToString()))
+        for (target in targets) {
+            builder.append(if (target.enableTarget) "pm enable " else "pm disable ")
+                .append(RootUtil.quoteSh(target.componentName.flattenToString()))
                 .append("\n")
         }
 
@@ -700,6 +729,19 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
             val r = RootUtil.runMultiPmDisableCommand(builder.toString())
             if (r == -2) result.errorType = 2
             result.success = r > 0
+            if (result.success || r == -2) {
+                ManualEnableStore.applyUpdates(
+                    targets.map {
+                        ManualEnableStore.Update(
+                            it.componentName.packageName,
+                            it.componentName.className,
+                            it.enableTarget,
+                            it.enabledInManifest,
+                            it.wasEnabled
+                        )
+                    }
+                )
+            }
             if (!result.success && r != -2) {
                 RootUtil.refreshRootAccess(force = true)
             }
@@ -735,6 +777,13 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         DISABLE
     }
 
+    private data class TargetState(
+        val componentName: ComponentName,
+        val enableTarget: Boolean,
+        val enabledInManifest: Boolean,
+        val wasEnabled: Boolean
+    )
+
     private class DisableResult {
         var success: Boolean = false
         var errorType: Int = 0
@@ -743,9 +792,18 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     class FirstToastDialog : DialogFragment() {
         override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-            return AlertDialog.Builder(requireContext())
+            val ctx = requireContext()
+            val content = LayoutInflater.from(ctx).inflate(R.layout.dialog_first_toast, null)
+            val manifestDisabledSwitch =
+                content.findViewById<SwitchCompat>(R.id.switch_manifest_disabled)
+            ThemeHelper.applySwitchThumb(
+                manifestDisabledSwitch,
+                UiUtils.isSystemNightMode(ctx),
+                showManifestDisabledMark = true
+            )
+            return AlertDialog.Builder(ctx)
                 .setTitle(R.string.hint_first_time)
-                .setView(R.layout.dialog_first_toast)
+                .setView(content)
                 .setPositiveButton(R.string.ok, null)
                 .create()
         }

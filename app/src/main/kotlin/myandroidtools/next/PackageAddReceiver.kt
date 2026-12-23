@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.util.Log
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.feature.apps.AppInfoActivity
 import myandroidtools.next.feature.components.ComponentInspector
 
@@ -26,6 +27,9 @@ class PackageAddReceiver : BroadcastReceiver() {
                 if (dataString != null && dataString.length > 7) {
                     val packageName = dataString.substring(8)
                     ComponentInspector.invalidatePackageCache(packageName)
+                    if (!data.getBooleanExtra(Intent.EXTRA_REPLACING, false)) {
+                        ManualEnableStore.clearPackage(packageName)
+                    }
 
                     var label = packageName
                     try {

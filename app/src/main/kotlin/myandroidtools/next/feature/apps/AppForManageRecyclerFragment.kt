@@ -51,11 +51,15 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     private var clicked_pos = 0
     private var mChangeReceiver: ChangeReceiver? = null
     private var mContext: Context? = null
-    private var queryBefore: CharSequence? = null
 
     override fun onAttach(context: Context) {
         super.onAttach(context)
         mContext = context
+    }
+
+    override fun onDetach() {
+        mContext = null
+        super.onDetach()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -67,7 +71,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     }
 
     override fun onSelected() {
-        queryBefore = null
         // Переиспользуем уже созданный адаптер при обновлении, чтобы список
         // не сбрасывался в пустоту: включение/выключение приложения и смена
         // сорта посылают ACTION_PACKAGE_CHANGED -> reloadCache -> onSelected,
@@ -75,7 +78,7 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         // setListShown(false). DiffUtil в setList плавно анимирует реальные
         // изменения и является no-op, если данные не менялись.
         if (mAdapter == null) {
-            mAdapter = AppAdapter(mContext)
+            mAdapter = AppAdapter()
             startLoadApps(true)
         } else {
             startLoadApps(false)
@@ -83,13 +86,14 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     }
 
     private fun startLoadApps(showLoading: Boolean) {
+        val appContext = (mContext ?: context)?.applicationContext ?: return
         viewLifecycleOwner.lifecycleScope.launch {
             setHasOptionsMenu(false)
             if (showLoading || mAdapter == null || mAdapter!!.itemCount == 0) {
                 setListShown(shown = false, animate = true)
             }
             try {
-                val result = withContext(Dispatchers.IO) { loadAppsFromDb() }
+                val result = withContext(Dispatchers.IO) { loadAppsFromDb(appContext) }
                 mAdapter!!.submitItems(result)
                 if (recyclerAdapter == null) {
                     setAdapter(mAdapter)
@@ -106,10 +110,10 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         }
     }
 
-    private fun loadAppsFromDb(): MutableList<LocalAppEntry?> {
-        val db = getInstance(mContext?.applicationContext).readableDatabase
+    private fun loadAppsFromDb(appContext: Context): MutableList<LocalAppEntry?> {
+        val db = getInstance(appContext).readableDatabase
         db.transaction {
-            val sp = MatApp.getPrefs(mContext!!)
+            val sp = MatApp.getPrefs(appContext)
             val sortType = sp.getInt("sort_app", 1)
             val result: MutableList<LocalAppEntry?> = ArrayList()
 
@@ -164,9 +168,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
                             or MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW
                 )
 
-                if (searchView != null && !TextUtils.isEmpty(searchView!!.query)) {
-                    queryBefore = searchView!!.query
-                }
                 setSearchHint(getString(R.string.hint_app_manage_search))
             }
 
@@ -274,12 +275,12 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         }
     }
 
-    private inner class AppAdapter(private val context: Context?) :
+    private inner class AppAdapter :
         FilterableListAdapter<LocalAppEntry, VHolder>(APP_DIFF_CALLBACK) {
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VHolder {
             return VHolder(
-                LayoutInflater.from(context).inflate(
+                LayoutInflater.from(parent.context).inflate(
                     R.layout.item_app_manage_list, parent, false
                 )
             )
@@ -325,10 +326,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
                 }
                 clicked_pos = layoutPosition
                 val entry: LocalAppEntry = mAdapter!!.getItem(clicked_pos) as LocalAppEntry
-
-                if (searchView != null) {
-                    queryBefore = searchView!!.query
-                }
 
                 val dialog = HandleDialogFragment()
                 dialog.setTargetFragment(this@AppForManageRecyclerFragment, 0)

@@ -49,7 +49,9 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
     private var mAdapter: AppAdapter? = null
     private var type = 0
     private var sharedPreferences: SharedPreferences? = null
-    private var queryBefore: CharSequence? = null
+    // Храним как String, а не CharSequence/Editable из SearchView.query:
+    // SpannableBuilder удерживает TextView$ChangeWatcher -> SearchAutoComplete -> Toolbar.
+    private var queryBefore: String? = null
     private var loadJob: Job? = null
     private var loadedChannel: Int? = null
 
@@ -289,7 +291,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
     override fun onCreateMenu(menu: Menu, inflater: MenuInflater) {
         val sv = searchView
         if (sv != null && !TextUtils.isEmpty(sv.query)) {
-            queryBefore = sv.query
+            queryBefore = sv.query.toString()
         }
         super.onCreateMenu(menu, inflater)
         if (type == 1) {
@@ -436,7 +438,7 @@ class AppListForDataFragment : SearchWithToolbarRecyclerFragment() {
                 if (imm != null && sv != null) {
                     imm.hideSoftInputFromWindow(sv.windowToken, 0)
                 }
-                if (sv != null) queryBefore = sv.query
+                if (sv != null) queryBefore = sv.query?.toString()
                 val position = bindingAdapterPosition
                 if (position == RecyclerView.NO_POSITION) return@setOnClickListener
                 val item = mAdapter?.getItem(position) ?: return@setOnClickListener

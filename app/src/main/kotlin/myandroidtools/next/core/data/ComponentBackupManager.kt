@@ -683,6 +683,7 @@ object ComponentBackupManager {
         val pm = context.packageManager
         val installedCache = HashMap<String, Boolean>()
         val manifestEnabledCache = HashMap<String, Map<String, Boolean>>()
+        val wasEnabledByKey = HashMap<String, Boolean>()
         val pending = ArrayList<BackupComponent>()
         val issues = ArrayList<RestoreIssue>()
         var skipped = 0
@@ -746,10 +747,13 @@ object ComponentBackupManager {
                     }
                 }
             }
+            wasEnabledByKey["${comp.packageName}/${comp.className}"] =
+                (currentState == PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
             pending.add(comp)
         }
 
         var applied = 0
+        val manualUpdates = ArrayList<ManualEnableStore.Update>()
         val actionWord = if (enableTarget) "enable" else "disable"
         val chunks = pending.chunked(PM_CHUNK_SIZE)
 
@@ -797,6 +801,19 @@ object ComponentBackupManager {
                     )
                 } else if (cmdResult.exitCode == 0) {
                     applied++
+                    val manifestEnabled =
+                        getManifestEnabled(comp.packageName, comp.className) ?: true
+                    val wasEnabled =
+                        wasEnabledByKey["${comp.packageName}/${comp.className}"] == true
+                    manualUpdates.add(
+                        ManualEnableStore.Update(
+                            comp.packageName,
+                            comp.className,
+                            enableTarget,
+                            manifestEnabled,
+                            wasEnabled
+                        )
+                    )
                 } else {
                     val detail = cmdResult.output.firstOrNull { it.isNotBlank() }?.trim()
                     val reason = if (cmdResult.output.any { componentNotFoundRegex.containsMatchIn(it) }) {
@@ -807,6 +824,10 @@ object ComponentBackupManager {
                     issues.add(RestoreIssue(comp.packageName, comp.className, reason))
                 }
             }
+        }
+
+        if (manualUpdates.isNotEmpty()) {
+            ManualEnableStore.applyUpdates(manualUpdates)
         }
 
         return RestoreReport(
