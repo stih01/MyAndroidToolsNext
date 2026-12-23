@@ -255,15 +255,6 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
         return sb.toString()
     }
 
-    /**
-     * Имя пакета из имени процесса: для процесса вида "com.example.app:remote"
-     * возвращается часть до первого двоеточия, иначе имя как есть.
-     */
-    private fun resolvePkgName(processName: String): String {
-        val quoteIndex = processName.indexOf(":")
-        return if (quoteIndex < 0) processName else processName.substring(0, quoteIndex)
-    }
-
     /** Исход остановки процесса: успех / процесса уже нет / нет привилегий / нужен root / ошибка. */
     private enum class KillOutcome { SUCCESS, ALREADY_GONE, NO_PRIVILEGES, NEED_ROOT, FAILED }
 
@@ -511,7 +502,7 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
          * список останется пустым, а дамп вывода сохранится в process_result.
          * Менять шаблон можно только вместе с образцом вывода с реального устройства.
          */
-        private val PS_MAIN_PATTERN: Pattern = Pattern.compile(
+        internal val PS_MAIN_PATTERN: Pattern = Pattern.compile(
             "u\\d+_a(\\d+) +(\\d+) +(?:-?\\d+ +)?\\d+ +\\d+ +(\\d+) +\\S+ +\\S+ +\\S+ +([\\w:./-]+)"
         )
 
@@ -524,8 +515,17 @@ class ProcessFragment : SearchWithToolbarRecyclerFragment() {
          * который используется в основном формате); group(3) — имя процесса.
          * Для строк этого формата uid/memory выставляются в -100 и скрываются в UI.
          */
-        private val PS_BUSYBOX_PATTERN: Pattern = Pattern.compile(
+        internal val PS_BUSYBOX_PATTERN: Pattern = Pattern.compile(
             " ?(\\d+) +(\\d+) +\\d+:\\d+ +\\{[\\w:./-]+\\} +([\\w:./-]+) ?"
         )
+
+        /**
+         * Имя пакета из имени процесса: для процесса вида "com.example.app:remote"
+         * возвращается часть до первого двоеточия, иначе имя как есть.
+         */
+        internal fun resolvePkgName(processName: String): String {
+            val quoteIndex = processName.indexOf(":")
+            return if (quoteIndex < 0) processName else processName.substring(0, quoteIndex)
+        }
     }
 }

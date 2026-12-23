@@ -36,7 +36,6 @@ import myandroidtools.next.core.data.ComponentBackupManager
 import myandroidtools.next.core.data.ComponentBackupManager.BackupFileMeta
 import myandroidtools.next.core.data.ComponentBackupManager.Mechanism
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
-import myandroidtools.next.core.ui.theme.UiUtils
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -151,20 +150,8 @@ class AboutChooseDialogFragment : DialogFragment() {
         val view = layoutInflater.inflate(R.layout.dialog_backup_choose, null)
         val typesContainer = view.findViewById<LinearLayout>(R.id.types_container)
         val typeLabels = resources.getStringArray(R.array.backup_choose)
-        val dividerHeight = (1 * resources.displayMetrics.density).toInt().coerceAtLeast(1)
-        val dividerColor = UiUtils.getColorFromAttr(context, R.attr.matDividerColor)
 
         typeLabels.forEachIndexed { index, label ->
-            if (index > 0) {
-                val divider = View(context).apply {
-                    layoutParams = LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT,
-                        dividerHeight
-                    )
-                    setBackgroundColor(dividerColor)
-                }
-                typesContainer.addView(divider)
-            }
             val row = layoutInflater.inflate(R.layout.item_backup_type_option, typesContainer, false)
             val checkBox = row.findViewById<CheckBox>(R.id.checkbox)
             val labelView = row.findViewById<TextView>(R.id.label)

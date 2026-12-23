@@ -159,4 +159,6 @@ dependencies {
     // Обнаружение утечек памяти (только Debug-сборка)
     debugImplementation libs.leakcanary
 
+    testImplementation libs.junit
+
 }

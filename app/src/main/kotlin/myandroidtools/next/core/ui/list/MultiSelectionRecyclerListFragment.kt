@@ -802,7 +802,6 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                 showManifestDisabledMark = true
             )
             return AlertDialog.Builder(ctx)
-                .setTitle(R.string.hint_first_time)
                 .setView(content)
                 .setPositiveButton(R.string.ok, null)
                 .create()

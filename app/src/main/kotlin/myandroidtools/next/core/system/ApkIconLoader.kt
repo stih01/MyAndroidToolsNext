@@ -7,8 +7,10 @@ import android.util.LruCache
 import android.widget.ImageView
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -28,7 +30,7 @@ class ApkIconLoader private constructor() {
     private val mIconCache = LruCache<String, Drawable>(512)
 
     @Volatile
-    private var mPlaceholderLoading = false
+    private var mPlaceholderDeferred: Deferred<Drawable?>? = null
 
     @Volatile
     private var mPlaceholder: Drawable? = null
@@ -39,18 +41,29 @@ class ApkIconLoader private constructor() {
         imageView: ImageView?,
         flags: Int = 0
     ) {
-        if (context == null || packageName == null || imageView == null) {
-            applyPlaceholder(context, imageView)
+        if (context == null || imageView == null) {
             return
         }
         val appContext = context.applicationContext
+        if (packageName == null) {
+            imageView.tag = null
+            applyPlaceholderOrAwait(appContext, imageView, expectedTag = null)
+            return
+        }
         val cached = mIconCache.get(packageName)
         if (cached != null) {
+            imageView.tag = packageName
             imageView.setImageDrawable(cached)
             return
         }
-        applyPlaceholder(appContext, imageView)
         imageView.tag = packageName
+        val placeholder = mPlaceholder
+        imageView.setImageDrawable(placeholder)
+        val placeholderDeferred = if (placeholder == null) {
+            getOrStartPlaceholderDeferred(appContext)
+        } else {
+            null
+        }
         mScope.launch {
             try {
                 val icon = withContext(Dispatchers.IO) { getDrawable(appContext, packageName, flags) }
@@ -58,6 +71,11 @@ class ApkIconLoader private constructor() {
                     mIconCache.put(packageName, icon)
                     if (imageView.tag == packageName) {
                         imageView.setImageDrawable(icon)
+                    }
+                } else {
+                    val resolvedPlaceholder = mPlaceholder ?: placeholderDeferred?.await()
+                    if (resolvedPlaceholder != null && imageView.tag == packageName) {
+                        imageView.setImageDrawable(resolvedPlaceholder)
                     }
                 }
             } catch (e: CancellationException) {
@@ -75,35 +93,45 @@ class ApkIconLoader private constructor() {
      * ThemeResources/IconCustomizer and performs disk IO on the calling thread.
      * The themed default icon is prepared once on a background thread and reused.
      */
-    private fun applyPlaceholder(context: Context?, imageView: ImageView?) {
-        if (imageView == null) {
-            return
-        }
+    private fun applyPlaceholderOrAwait(
+        appContext: Context,
+        imageView: ImageView,
+        expectedTag: String?
+    ) {
         val placeholder = mPlaceholder
         if (placeholder != null) {
             imageView.setImageDrawable(placeholder)
             return
         }
         imageView.setImageDrawable(null)
-        ensurePlaceholderAsync(context)
-    }
-
-    private fun ensurePlaceholderAsync(context: Context?) {
-        if (context == null || mPlaceholderLoading || mPlaceholder != null) {
-            return
-        }
-        mPlaceholderLoading = true
+        val deferred = getOrStartPlaceholderDeferred(appContext)
         mScope.launch {
             try {
-                val drawable = withContext(Dispatchers.IO) {
-                    context.applicationContext.getDrawable(android.R.drawable.sym_def_app_icon)
+                val resolved = deferred.await()
+                if (resolved != null && imageView.tag == expectedTag) {
+                    imageView.setImageDrawable(resolved)
                 }
-                mPlaceholder = drawable
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: Exception) {
-                mPlaceholderLoading = false
+            } catch (_: Exception) {
             }
+        }
+    }
+
+    private fun getOrStartPlaceholderDeferred(appContext: Context): Deferred<Drawable?> {
+        mPlaceholderDeferred?.let { return it }
+        return synchronized(this) {
+            mPlaceholderDeferred ?: mScope.async(Dispatchers.IO) {
+                try {
+                    appContext.getDrawable(android.R.drawable.sym_def_app_icon)
+                        .also { mPlaceholder = it }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    mPlaceholderDeferred = null
+                    null
+                }
+            }.also { mPlaceholderDeferred = it }
         }
     }
 
