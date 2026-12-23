@@ -15,7 +15,7 @@ class DBHelper private constructor(context: Context?) :
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS receiver (_id INTEGER PRIMARY KEY AUTOINCREMENT,"
-                    + "app_name TEXT,package_name TEXT,class_name TEXT,all_actions TEXT,enabled INTEGER,UNIQUE(package_name,class_name) ON CONFLICT IGNORE)"
+                    + "app_name TEXT,package_name TEXT,class_name TEXT,all_actions TEXT,enabled INTEGER,enabled_in_manifest INTEGER DEFAULT 1,UNIQUE(package_name,class_name) ON CONFLICT IGNORE)"
         )
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS \"action\" (_id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -35,6 +35,12 @@ class DBHelper private constructor(context: Context?) :
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         onCreate(db)
+        if (oldVersion < 11) {
+            try {
+                db.execSQL("ALTER TABLE receiver ADD COLUMN enabled_in_manifest INTEGER DEFAULT 1")
+            } catch (_: Exception) {
+            }
+        }
     }
 
     companion object {
@@ -46,7 +52,7 @@ class DBHelper private constructor(context: Context?) :
         @JvmField
         val RECEIVER_TABLE_COLUMNS: Array<String?> = arrayOf(
             "_id", "app_name",
-            "package_name", "class_name", "all_actions", "enabled"
+            "package_name", "class_name", "all_actions", "enabled", "enabled_in_manifest"
         )
 
         @JvmField
@@ -61,7 +67,7 @@ class DBHelper private constructor(context: Context?) :
             "package_name", "is_system"
         )
         private const val DB_NAME = "actions.db"
-        private const val DB_VERSION = 10
+        private const val DB_VERSION = 11
         private var instance: DBHelper? = null
 
         @JvmStatic

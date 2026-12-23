@@ -264,13 +264,10 @@
     <string name="hint_delete_empty_backup_file">В этом файле не найдено ни одного компонента. Удалить файл?</string>
     <string name="ifw_save_failed">Не удалось сохранить файл Intent Firewall!</string>
     <string name="load_ifw_by_root_failed">Не удалось прочитать файл IFW</string>
-    <string name="backup_types_label">Типы компонентов</string>
-    <string name="backup_only_3rd_party_summary">Не включать системные приложения</string>
-    <string name="backup_restore_mode_label">Целевое состояние</string>
     <string name="backup_restore_files_label">Файлы резервных копий</string>
     <string name="backup_files_count">Файлов: %d</string>
     <string name="backup_delete_confirm_title">Удалить резервную копию?</string>
-    <string name="backup_delete_confirm_message">Удалить файл «%s»? Это действие нельзя отменить.</string>
+    <string name="backup_delete_confirm_message">Удалить файл «%s»?</string>
     <string name="backup_file_deleted">Резервная копия удалена</string>
     <string name="backup_rename_hint">Имя файла</string>
     <string name="backup_file_name_invalid">Имя файла не должно содержать «/», «\\» или «..»</string>
@@ -352,7 +349,6 @@
     <string name="update_open_failed">Не найден браузер для открытия ссылки</string>
 
     <string name="appearance_category">Оформление</string>
-    <string name="theme_accent_label">Цветовой акцент</string>
     <string name="accent_mint">Мятный</string>
     <string name="accent_blue">Синий</string>
     <string name="accent_graphite">Графит</string>

@@ -11,14 +11,6 @@
         android:paddingTop="4dp"
         android:paddingBottom="8dp">
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:text="@string/backup_types_label"
-            android:textColor="?attr/matTextSecondaryColor"
-            android:textSize="13.5sp" />
-
         <LinearLayout
             android:id="@+id/types_container"
             android:layout_width="match_parent"
@@ -54,14 +46,6 @@
                     android:text="@string/backup_only_3rd_party"
                     android:textColor="?attr/matTextPrimaryColor"
                     android:textSize="14sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:text="@string/backup_only_3rd_party_summary"
-                    android:textColor="?attr/matTextSecondaryColor"
-                    android:textSize="13.5sp" />
             </LinearLayout>
 
             <androidx.appcompat.widget.SwitchCompat

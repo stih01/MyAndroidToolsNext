@@ -188,6 +188,35 @@ class ManualEnableStoreTest {
         assertFalse(ManualEnableStore.isManuallyEnabled("com.pkg.c", "com.pkg.c.C1"))
     }
 
+    @Test
+    fun shouldShowManifestDisabledMarkMatchesDisplayRules() {
+        val pkg = "com.example.app"
+        assertFalse(
+            ManualEnableStore.shouldShowManifestDisabledMark(
+                componentEntry(pkg, "$pkg.ManifestEnabled", enabled = false, enabledInManifest = true)
+            )
+        )
+        assertTrue(
+            ManualEnableStore.shouldShowManifestDisabledMark(
+                componentEntry(pkg, "$pkg.ManifestDisabledOff", enabled = false, enabledInManifest = false)
+            )
+        )
+        assertFalse(
+            ManualEnableStore.shouldShowManifestDisabledMark(
+                componentEntry(pkg, "$pkg.AppEnabled", enabled = true, enabledInManifest = false)
+            )
+        )
+
+        ManualEnableStore.applyUpdates(
+            listOf(ManualEnableStore.Update(pkg, "$pkg.ManualOn", enabled = true, enabledInManifest = false))
+        )
+        assertTrue(
+            ManualEnableStore.shouldShowManifestDisabledMark(
+                componentEntry(pkg, "$pkg.ManualOn", enabled = true, enabledInManifest = false)
+            )
+        )
+    }
+
     private fun componentEntry(
         pkg: String,
         cls: String,

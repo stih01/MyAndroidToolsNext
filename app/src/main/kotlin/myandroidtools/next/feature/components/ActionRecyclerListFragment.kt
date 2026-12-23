@@ -368,6 +368,7 @@ class ActionRecyclerListFragment : RecyclerListFragment() {
         v.put(DBHelper.RECEIVER_TABLE_COLUMNS[3], receiverEntry.className)
         v.put(DBHelper.RECEIVER_TABLE_COLUMNS[4], actionsListBuilder.toString())
         v.put(DBHelper.RECEIVER_TABLE_COLUMNS[5], ComponentInspector.isComponentEnabled(receiverEntry, pm))
+        v.put(DBHelper.RECEIVER_TABLE_COLUMNS[6], if (receiverEntry.enabledInManifest) 1 else 0)
         val receiverId = db.insert(DBHelper.RECEIVER_TABLE_NAME, null, v)
         for (aid in actionIds) {
             val cv = ContentValues()

@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import myandroidtools.next.R
 import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.model.CnEntry
 import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
@@ -29,6 +30,8 @@ import myandroidtools.next.core.ui.list.AbstractComponentAdapter
 import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
 import myandroidtools.next.core.ui.list.MultiSelectionUtils
 import myandroidtools.next.core.ui.theme.TabStyleHelper
+import myandroidtools.next.core.ui.theme.ThemeHelper
+import myandroidtools.next.core.ui.theme.UiUtils
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -227,6 +230,17 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
                                 }
                                 result.add(pos to (state <= PackageManager.COMPONENT_ENABLED_STATE_ENABLED))
                             }
+                            ManualEnableStore.reconcileStates(
+                                result.mapNotNull { (pos, actualEnabled) ->
+                                    val entry = adapter.getItem(pos) ?: return@mapNotNull null
+                                    ManualEnableStore.Update(
+                                        entry.packageName.orEmpty(),
+                                        entry.className.orEmpty(),
+                                        actualEnabled,
+                                        entry.enabledInManifest
+                                    )
+                                }
+                            )
                             result
                         }
                         if (!isAdded) return@launch
@@ -309,6 +323,9 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         val merged: MutableList<CnEntry?> = ArrayList(thirdParty.size + system.size)
         merged.addAll(thirdParty)
         merged.addAll(system)
+        if (!isIfw) {
+            ManualEnableStore.reconcileLoadedComponents(merged)
+        }
         merged.sortWith(Comparator { lhs, rhs ->
             var result = lhs!!.packageName!!.compareTo(rhs!!.packageName!!)
             if (result == 0) {
@@ -321,6 +338,7 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
 
     private inner class CnAdpater(context: Context?) :
         AbstractComponentAdapter<CnEntry?>(context!!) {
+        private val isDarkTheme: Boolean = UiUtils.isSystemNightMode(context!!)
         override fun onCreateViewHolder(
             parent: ViewGroup,
             viewType: Int
@@ -354,6 +372,13 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
             } else {
                 vHolder.checkBox.visibility = View.VISIBLE
                 vHolder.wall.setVisibility(View.GONE)
+                val showManifestDisabled = entry?.let {
+                    ManualEnableStore.shouldShowManifestDisabledMark(it)
+                } ?: false
+                if (vHolder.lastManifestDisabledMark != showManifestDisabled) {
+                    vHolder.lastManifestDisabledMark = showManifestDisabled
+                    ThemeHelper.applySwitchThumb(vHolder.checkBox, isDarkTheme, showManifestDisabled)
+                }
                 vHolder.className.setTextColor(if (entry?.enabled == true) primaryTextColor else redTextColor)
             }
 
@@ -368,6 +393,7 @@ class SearchComponentInAllFragment : MultiSectionWithToolbarRecyclerFragment<CnE
         val label: TextView = itemView.findViewById(R.id.label)
         val icon: ImageView? = itemView.findViewById(R.id.icon)
         val wall: ImageView = itemView.findViewById(R.id.wall)
+        var lastManifestDisabledMark: Boolean? = null
 
         override fun loadMultiController(): MultiSelectionUtils.Controller? {
             return multiController

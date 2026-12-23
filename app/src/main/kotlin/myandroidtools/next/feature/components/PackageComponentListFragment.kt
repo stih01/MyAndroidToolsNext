@@ -261,8 +261,7 @@ abstract class PackageComponentListFragment<T : ComponentEntry> :
             } else {
                 vHolder.checkBox.visibility = View.VISIBLE
                 vHolder.wall?.visibility = View.GONE
-                val showManifestDisabled = !entry.enabledInManifest &&
-                    (!entry.enabled || ManualEnableStore.isManuallyEnabled(entry.packageName, entry.className))
+                val showManifestDisabled = ManualEnableStore.shouldShowManifestDisabledMark(entry)
                 if (vHolder.lastManifestDisabledMark != showManifestDisabled) {
                     vHolder.lastManifestDisabledMark = showManifestDisabled
                     ThemeHelper.applySwitchThumb(vHolder.checkBox, isDarkTheme, showManifestDisabled)

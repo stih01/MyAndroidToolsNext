@@ -28,6 +28,7 @@ import kotlinx.coroutines.withContext
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.model.CnEntry
 import myandroidtools.next.core.privileges.IfwUtil
 import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
@@ -495,6 +496,10 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
             }
             thirdParty.sortWith(comparator)
             system.sortWith(comparator)
+            if (!isIfw) {
+                ManualEnableStore.reconcileLoadedComponents(thirdParty)
+                ManualEnableStore.reconcileLoadedComponents(system)
+            }
             return Pair(thirdParty, system)
         }
     }

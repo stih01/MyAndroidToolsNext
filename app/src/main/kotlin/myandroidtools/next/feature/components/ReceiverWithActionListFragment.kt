@@ -38,7 +38,9 @@ import java.util.Objects
 import java.util.UUID
 import kotlin.concurrent.thread
 import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.UiUtils
 
 class ReceiverWithActionListFragment :
@@ -111,12 +113,18 @@ class ReceiverWithActionListFragment :
             val classNameIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[3])
             val actionsIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[4])
             val enabledIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[5])
+            val enabledInManifestIdx = cursor.getColumnIndex(DBHelper.RECEIVER_TABLE_COLUMNS[6])
             while (cursor.moveToNext()) {
                 val entry = ReceiverWithActionEntry()
                 entry.appName = cursor.getString(appNameIdx)
                 entry.packageName = cursor.getString(packageNameIdx)
                 entry.className = cursor.getString(classNameIdx)
                 entry.actions = cursor.getString(actionsIdx)
+                entry.enabledInManifest = if (enabledInManifestIdx >= 0) {
+                    cursor.getInt(enabledInManifestIdx) != 0
+                } else {
+                    true
+                }
                 if (isIfw) {
                     val pkg = entry.packageName
                     if (pkg != null) {
@@ -183,6 +191,7 @@ class ReceiverWithActionListFragment :
 
     private inner class ReceiverInActionAdapter(context: Context?) :
         AbstractComponentAdapter<ReceiverWithActionEntry?>(context!!) {
+        private val isDarkTheme: Boolean = UiUtils.isSystemNightMode(context!!)
         private val foundTextColor: Int =
             UiUtils.getColorFromAttr(mContext!!, R.attr.matAccentColor)
 
@@ -269,6 +278,11 @@ class ReceiverWithActionListFragment :
                 vHolder.checkBox.visibility = View.VISIBLE
                 vHolder.checkBox.isChecked = entry.enabled
                 vHolder.wall.visibility = View.GONE
+                val showManifestDisabled = ManualEnableStore.shouldShowManifestDisabledMark(entry)
+                if (vHolder.lastManifestDisabledMark != showManifestDisabled) {
+                    vHolder.lastManifestDisabledMark = showManifestDisabled
+                    ThemeHelper.applySwitchThumb(vHolder.checkBox, isDarkTheme, showManifestDisabled)
+                }
                 vHolder.receiverName.setTextColor(if (entry.enabled) primaryTextColor else redTextColor)
             }
 
@@ -305,6 +319,7 @@ class ReceiverWithActionListFragment :
         val receiverName: TextView = itemView.findViewById(R.id.receiver_name)
         val actions: TextView = itemView.findViewById(R.id.actions)
         val icon: ImageView? = itemView.findViewById(R.id.icon)
+        var lastManifestDisabledMark: Boolean? = null
 
 
         override fun loadMultiController(): MultiSelectionUtils.Controller? {

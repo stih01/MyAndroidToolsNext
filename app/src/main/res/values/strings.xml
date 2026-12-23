@@ -282,9 +282,6 @@
     <string name="db_parent_dir_label">.. (parent directory)</string>
 
     <!-- Backup & Restore -->
-    <string name="backup_types_label">Component types</string>
-    <string name="backup_only_3rd_party_summary">Exclude system apps from backup</string>
-    <string name="backup_restore_mode_label">Target state</string>
     <string name="backup_restore_files_label">Backup files</string>
     <string name="backup_files_count">%d files</string>
     <string name="backup_delete_confirm_title">Delete backup?</string>
@@ -370,7 +367,6 @@
     <string name="update_open_failed">No browser found to open the link</string>
 
     <string name="appearance_category">Appearance</string>
-    <string name="theme_accent_label">Accent color</string>
     <string name="accent_mint">Mint</string>
     <string name="accent_blue">Blue</string>
     <string name="accent_graphite">Graphite</string>

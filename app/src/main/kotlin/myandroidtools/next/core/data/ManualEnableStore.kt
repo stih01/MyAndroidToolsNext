@@ -52,6 +52,14 @@ object ManualEnableStore {
         return enabledKeys.contains("$packageName/$className")
     }
 
+    /**
+     * Возвращает `true`, если на бегунке компонента нужно рисовать штрих «−»:
+     * компонент выключен по умолчанию в манифесте и либо выключен сейчас, либо включён вручную.
+     */
+    fun shouldShowManifestDisabledMark(entry: ComponentEntry): Boolean =
+        !entry.enabledInManifest &&
+            (!entry.enabled || isManuallyEnabled(entry.packageName, entry.className))
+
     /** Фиксирует результаты ручного включения/выключения или восстановления бэкапа. */
     fun applyUpdates(updates: Iterable<Update>) {
         synchronized(writeLock) {

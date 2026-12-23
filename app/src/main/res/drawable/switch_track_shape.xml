@@ -3,6 +3,8 @@
     android:paddingMode="stack">
     <item
         android:bottom="4dp"
+        android:left="2dp"
+        android:right="2dp"
         android:top="4dp">
         <shape android:shape="rectangle">
             <corners android:radius="99dp" />

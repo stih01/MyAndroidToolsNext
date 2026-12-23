@@ -50,22 +50,22 @@
         <item>Системные</item>
     </string-array>
     <string-array name="sort_app">
-        <item>По алфавиту</item>
-        <item>Время установки</item>
-        <item>Время включения/отключения</item>
+        <item>Алфавиту</item>
+        <item>Времени установки</item>
+        <item>Времени вкл/выкл</item>
     </string-array>
     <string-array name="sort_uninstalled">
-        <item>По алфавиту</item>
-        <item>Время удаления (по убыв.)</item>
+        <item>Алфавиту</item>
+        <item>Времени удаления</item>
     </string-array>
     <string-array name="sort_service">
-        <item>По алфавиту</item>
-        <item>По запущенным</item>
-        <item>По отключенным</item>
+        <item>Алфавиту</item>
+        <item>Запущенным</item>
+        <item>Отключенным</item>
     </string-array>
     <string-array name="pm_channel_options">
         <item>Root</item>
         <item>Shizuku</item>
-        <item>IFW</item>
+        <item>Ifw</item>
     </string-array>
 </resources>
