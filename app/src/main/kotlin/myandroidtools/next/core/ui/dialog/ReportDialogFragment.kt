@@ -3,6 +3,7 @@ package myandroidtools.next.core.ui.dialog
 import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -11,8 +12,11 @@ import android.view.View
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
@@ -37,12 +41,20 @@ class ReportDialogFragment : DialogFragment() {
     private var isPreviewExpanded = false
     private var includeDiagnostics = true
     private var hasSendError = false
+    private var hasScreenshotUploadError = false
     private var isSending = false
+    private var screenshotUri: Uri? = null
+    private var pendingReportId: String? = null
 
     private var messageView: TextView? = null
     private var inputContainer: View? = null
     private var feedbackInput: EditText? = null
     private var validationErrorView: TextView? = null
+    private var screenshotSection: View? = null
+    private var attachScreenshotBtn: TextView? = null
+    private var screenshotPreviewRow: View? = null
+    private var screenshotThumbnail: ImageView? = null
+    private var removeScreenshotBtn: TextView? = null
     private var diagnosticsRow: View? = null
     private var diagnosticsCheckbox: CheckBox? = null
     private var toggleDiagnosticsBtn: TextView? = null
@@ -54,6 +66,17 @@ class ReportDialogFragment : DialogFragment() {
     private var positiveButton: Button? = null
     private var neutralButton: Button? = null
     private var negativeButton: Button? = null
+
+    private val pickScreenshotLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            screenshotUri = uri
+            hasScreenshotUploadError = false
+            updateScreenshotUi()
+            updateOutsideTouchPolicy()
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +93,9 @@ class ReportDialogFragment : DialogFragment() {
             isPreviewExpanded = savedInstanceState.getBoolean(STATE_PREVIEW_EXPANDED, false)
             includeDiagnostics = savedInstanceState.getBoolean(STATE_INCLUDE_DIAGNOSTICS, true)
             hasSendError = savedInstanceState.getBoolean(STATE_HAS_SEND_ERROR, false)
+            hasScreenshotUploadError = savedInstanceState.getBoolean(STATE_HAS_SCREENSHOT_ERROR, false)
+            pendingReportId = savedInstanceState.getString(STATE_PENDING_REPORT_ID)
+            screenshotUri = savedInstanceState.getString(STATE_SCREENSHOT_URI)?.let { Uri.parse(it) }
         }
     }
 
@@ -82,6 +108,9 @@ class ReportDialogFragment : DialogFragment() {
             diagnosticsCheckbox?.isChecked ?: includeDiagnostics
         )
         outState.putBoolean(STATE_HAS_SEND_ERROR, hasSendError)
+        outState.putBoolean(STATE_HAS_SCREENSHOT_ERROR, hasScreenshotUploadError)
+        outState.putString(STATE_PENDING_REPORT_ID, pendingReportId)
+        outState.putString(STATE_SCREENSHOT_URI, screenshotUri?.toString())
     }
 
     override fun onDestroyView() {
@@ -89,6 +118,11 @@ class ReportDialogFragment : DialogFragment() {
         inputContainer = null
         feedbackInput = null
         validationErrorView = null
+        screenshotSection = null
+        attachScreenshotBtn = null
+        screenshotPreviewRow = null
+        screenshotThumbnail = null
+        removeScreenshotBtn = null
         diagnosticsRow = null
         diagnosticsCheckbox = null
         toggleDiagnosticsBtn = null
@@ -162,6 +196,11 @@ class ReportDialogFragment : DialogFragment() {
         inputContainer = view.findViewById(R.id.feedback_input_container)
         feedbackInput = view.findViewById(R.id.feedback_input)
         validationErrorView = view.findViewById(R.id.feedback_validation_error)
+        screenshotSection = view.findViewById(R.id.screenshot_section)
+        attachScreenshotBtn = view.findViewById(R.id.btn_attach_screenshot)
+        screenshotPreviewRow = view.findViewById(R.id.screenshot_preview_row)
+        screenshotThumbnail = view.findViewById(R.id.screenshot_thumbnail)
+        removeScreenshotBtn = view.findViewById(R.id.btn_remove_screenshot)
         diagnosticsRow = view.findViewById(R.id.diagnostics_toggle_row)
         diagnosticsCheckbox = view.findViewById(R.id.checkbox_diagnostics)
         toggleDiagnosticsBtn = view.findViewById(R.id.btn_toggle_diagnostics)
@@ -175,15 +214,39 @@ class ReportDialogFragment : DialogFragment() {
         if (mode == ReportType.CRASH) {
             messageView?.setText(R.string.crash_report_message)
             inputContainer?.visibility = View.GONE
+            screenshotSection?.visibility = View.GONE
             diagnosticsRow?.visibility = View.GONE
             previewScroll?.visibility = View.VISIBLE
             previewTextView?.text = crashReportText
         } else {
             messageView?.setText(R.string.feedback_message)
             inputContainer?.visibility = View.VISIBLE
+            screenshotSection?.visibility = View.VISIBLE
             diagnosticsRow?.visibility = View.VISIBLE
             diagnosticsCheckbox?.isChecked = includeDiagnostics
+            updateScreenshotUi()
             updateDiagnosticsPreviewUi()
+
+            attachScreenshotBtn?.setOnClickListener {
+                if (!isSending) {
+                    pickScreenshotLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+            }
+
+            removeScreenshotBtn?.setOnClickListener {
+                if (!isSending) {
+                    screenshotUri = null
+                    hasScreenshotUploadError = false
+                    if (pendingReportId != null) {
+                        dismissAllowingStateLoss()
+                        return@setOnClickListener
+                    }
+                    updateScreenshotUi()
+                    updateOutsideTouchPolicy()
+                }
+            }
 
             diagnosticsCheckbox?.setOnCheckedChangeListener { _, isChecked ->
                 includeDiagnostics = isChecked
@@ -210,11 +273,59 @@ class ReportDialogFragment : DialogFragment() {
             })
         }
 
-        if (hasSendError) {
+        if (hasScreenshotUploadError) {
+            errorBanner?.visibility = View.VISIBLE
+            errorTextView?.setText(R.string.feedback_screenshot_upload_failed)
+        } else if (hasSendError) {
             errorBanner?.visibility = View.VISIBLE
             errorTextView?.setText(R.string.crash_report_send_failed)
         } else {
             errorBanner?.visibility = View.GONE
+        }
+    }
+
+    private fun updateScreenshotUi() {
+        val uri = screenshotUri
+        if (uri == null) {
+            attachScreenshotBtn?.visibility = View.VISIBLE
+            screenshotPreviewRow?.visibility = View.GONE
+            screenshotThumbnail?.setImageDrawable(null)
+            return
+        }
+        attachScreenshotBtn?.visibility = View.GONE
+        screenshotPreviewRow?.visibility = View.VISIBLE
+        screenshotThumbnail?.setImageDrawable(null)
+
+        val appCtx = context?.applicationContext ?: return
+        lifecycleScope.launch {
+            try {
+                val bitmap = CrashReportHelper.loadScreenshotThumbnail(appCtx, uri)
+                if (!isAdded || screenshotUri != uri) return@launch
+                if (bitmap != null) {
+                    screenshotThumbnail?.setImageBitmap(bitmap)
+                } else {
+                    Log.e(TAG, "Failed to decode screenshot thumbnail uri=$uri")
+                    screenshotUri = null
+                    attachScreenshotBtn?.visibility = View.VISIBLE
+                    screenshotPreviewRow?.visibility = View.GONE
+                    updateOutsideTouchPolicy()
+                    context?.let {
+                        Toast.makeText(it, R.string.feedback_screenshot_read_failed, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to preview screenshot URI", e)
+                if (!isAdded || screenshotUri != uri) return@launch
+                screenshotUri = null
+                attachScreenshotBtn?.visibility = View.VISIBLE
+                screenshotPreviewRow?.visibility = View.GONE
+                updateOutsideTouchPolicy()
+                context?.let {
+                    Toast.makeText(it, R.string.feedback_screenshot_read_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
@@ -256,14 +367,18 @@ class ReportDialogFragment : DialogFragment() {
         }
         isCancelable = true
         val hasText = mode == ReportType.FEEDBACK && !feedbackInput?.text.isNullOrBlank()
-        dialog?.setCanceledOnTouchOutside(!hasText)
+        val hasShot = mode == ReportType.FEEDBACK && screenshotUri != null
+        dialog?.setCanceledOnTouchOutside(!hasText && !hasShot)
     }
 
     private fun updateSendingUi() {
         val enabled = !isSending
-        feedbackInput?.isEnabled = enabled
-        diagnosticsCheckbox?.isEnabled = enabled
+        val textAlreadySent = pendingReportId != null
+        feedbackInput?.isEnabled = enabled && !textAlreadySent
+        diagnosticsCheckbox?.isEnabled = enabled && !textAlreadySent
         toggleDiagnosticsBtn?.isEnabled = enabled
+        attachScreenshotBtn?.isEnabled = enabled
+        removeScreenshotBtn?.isEnabled = enabled
         neutralButton?.isEnabled = enabled
         negativeButton?.isEnabled = enabled
         positiveButton?.isEnabled = enabled
@@ -272,7 +387,7 @@ class ReportDialogFragment : DialogFragment() {
             positiveButton?.setText(R.string.crash_report_sending)
         } else if (CrashReportHelper.isRemoteSubmitEnabled()) {
             positiveButton?.setText(
-                if (hasSendError) R.string.report_retry else R.string.crash_report_send
+                if (hasSendError || hasScreenshotUploadError) R.string.report_retry else R.string.crash_report_send
             )
         } else {
             positiveButton?.setText(R.string.crash_report_share)
@@ -331,7 +446,12 @@ class ReportDialogFragment : DialogFragment() {
         val appCtx = ctx.applicationContext
         lifecycleScope.launch {
             try {
-                val chooser = CrashReportHelper.createShareIntent(appCtx, report, mode)
+                val chooser = CrashReportHelper.createShareIntent(
+                    appCtx,
+                    report,
+                    mode,
+                    if (mode == ReportType.FEEDBACK) screenshotUri else null
+                )
                 if (isAdded) {
                     startActivity(chooser)
                 }
@@ -356,6 +476,50 @@ class ReportDialogFragment : DialogFragment() {
         }
 
         val ctx = context ?: return
+        val existingReportId = pendingReportId
+        val selectedShot = if (mode == ReportType.FEEDBACK) screenshotUri else null
+
+        // Если текст отчёта уже сохранён на сервере, повторяем только загрузку скриншота.
+        if (existingReportId != null && selectedShot != null) {
+            hasSendError = false
+            hasScreenshotUploadError = false
+            errorBanner?.visibility = View.GONE
+            isSending = true
+            updateSendingUi()
+
+            val appCtx = ctx.applicationContext
+            lifecycleScope.launch {
+                try {
+                    val shotResult = CrashReportHelper.uploadScreenshot(appCtx, existingReportId, selectedShot)
+                    if (shotResult.isSuccess) {
+                        if (isAdded) {
+                            Toast.makeText(requireContext(), R.string.feedback_screenshot_sent, Toast.LENGTH_SHORT).show()
+                            dismissAllowingStateLoss()
+                        }
+                    } else if (isAdded) {
+                        Log.e(TAG, "Screenshot retry failed for $existingReportId", shotResult.exceptionOrNull())
+                        isSending = false
+                        hasScreenshotUploadError = true
+                        errorTextView?.setText(R.string.feedback_screenshot_upload_failed)
+                        errorBanner?.visibility = View.VISIBLE
+                        updateSendingUi()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Unexpected error uploading screenshot", e)
+                    if (isAdded) {
+                        isSending = false
+                        hasScreenshotUploadError = true
+                        errorTextView?.setText(R.string.feedback_screenshot_upload_failed)
+                        errorBanner?.visibility = View.VISIBLE
+                        updateSendingUi()
+                    }
+                }
+            }
+            return
+        }
+
         when (val limitStatus = CrashReportHelper.getSubmitLimitStatus(ctx, mode)) {
             SubmitLimitStatus.Allowed -> Unit
             is SubmitLimitStatus.Cooldown -> {
@@ -410,10 +574,28 @@ class ReportDialogFragment : DialogFragment() {
 
                 val result = CrashReportHelper.sendToRemote(finalReport, mode)
                 if (result.isSuccess) {
+                    val reportId = result.getOrThrow()
                     CrashReportHelper.markReportSent(appCtx, mode)
                     if (mode == ReportType.CRASH) {
                         CrashReportHelper.clearPendingCrash(appCtx)
                     }
+
+                    if (selectedShot != null) {
+                        val shotResult = CrashReportHelper.uploadScreenshot(appCtx, reportId, selectedShot)
+                        if (shotResult.isFailure) {
+                            Log.e(TAG, "Screenshot upload failed for $reportId", shotResult.exceptionOrNull())
+                            if (isAdded) {
+                                pendingReportId = reportId
+                                isSending = false
+                                hasScreenshotUploadError = true
+                                errorTextView?.setText(R.string.feedback_screenshot_upload_failed)
+                                errorBanner?.visibility = View.VISIBLE
+                                updateSendingUi()
+                            }
+                            return@launch
+                        }
+                    }
+
                     if (isAdded) {
                         val toastRes = if (mode == ReportType.CRASH) {
                             R.string.crash_report_sent
@@ -466,6 +648,9 @@ class ReportDialogFragment : DialogFragment() {
         private const val STATE_PREVIEW_EXPANDED = "state_preview_expanded"
         private const val STATE_INCLUDE_DIAGNOSTICS = "state_include_diagnostics"
         private const val STATE_HAS_SEND_ERROR = "state_has_send_error"
+        private const val STATE_HAS_SCREENSHOT_ERROR = "state_has_screenshot_error"
+        private const val STATE_PENDING_REPORT_ID = "state_pending_report_id"
+        private const val STATE_SCREENSHOT_URI = "state_screenshot_uri"
 
         fun newCrashInstance(reportText: String): ReportDialogFragment {
             return ReportDialogFragment().apply {

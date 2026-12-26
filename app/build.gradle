@@ -12,7 +12,8 @@ def releaseStorePassword = localProps.getProperty("release.storePassword", "")
 def releaseKeyAlias = localProps.getProperty("release.keyAlias", "")
 def releaseKeyPassword = localProps.getProperty("release.keyPassword", "")
 def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStorePath).exists()
-def web3formsKey = localProps.getProperty("web3forms.accessKey", "").trim().replace('"', '\\"')
+def reportBaseUrl = localProps.getProperty("report.baseUrl", "").trim().replaceAll('/+$', '').replace('"', '\\"')
+def reportApiToken = localProps.getProperty("report.apiToken", "").trim().replace('"', '\\"')
 def updateManifestUrl = localProps.getProperty("update.manifestUrl", "").trim().replace('"', '\\"')
 
 android {
@@ -46,9 +47,10 @@ android {
             abiFilters 'arm64-v8a'
         }
 
-        // Ключ Web3Forms берётся из local.properties (web3forms.accessKey).
-        // Если ключ не задан — используется только «Поделиться» и «Скопировать».
-        buildConfigField "String", "WEB3FORMS_ACCESS_KEY", "\"${web3formsKey}\""
+        // Базовый URL сервера отчётов и опциональный токен берутся из local.properties
+        // (report.baseUrl, report.apiToken). Если report.baseUrl не задан — используется только «Поделиться» и «Скопировать».
+        buildConfigField "String", "REPORT_BASE_URL", "\"${reportBaseUrl}\""
+        buildConfigField "String", "REPORT_API_TOKEN", "\"${reportApiToken}\""
 
         // URL JSON-манифеста обновлений берётся из local.properties (update.manifestUrl).
         // Если не задан — проверка обновлений отключена.

@@ -3,7 +3,10 @@ package myandroidtools.next.core.system
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
 import android.net.TrafficStats
+import android.net.Uri
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -18,9 +21,11 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import org.json.JSONObject
 import rikka.shizuku.Shizuku
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -57,9 +62,16 @@ object CrashReportHelper {
     private const val SHARE_DIR = "logs"
     private const val SHARE_CRASH_FILE = "crash_report.txt"
     private const val SHARE_FEEDBACK_FILE = "bug_report.txt"
-    private const val WEB3FORMS_URL = "https://api.web3forms.com/submit"
+    private const val SHARE_SCREENSHOT_FILE = "feedback_screenshot.jpg"
+    private const val REPORT_LOG_PATH = "/api/log"
+    private const val REPORT_SCREENSHOT_PATH = "/api/screenshot"
+    private const val HEADER_REPORT_TOKEN = "X-Report-Token"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 25_000
+    private const val MAX_SCREENSHOT_DIM_PX = 1600
+    private const val MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024
+    private const val SCREENSHOT_JPEG_QUALITY = 80
+    private const val SCREENSHOT_JPEG_FALLBACK_QUALITY = 60
 
     private const val PREF_LAST_FEEDBACK_SENT_MS = "last_feedback_sent_ms"
     private const val PREF_LAST_FEEDBACK_UPTIME_MS = "last_feedback_uptime_ms"
@@ -86,7 +98,7 @@ object CrashReportHelper {
     @Volatile
     var lastScreenName: String? = null
 
-    fun isRemoteSubmitEnabled(): Boolean = BuildConfig.WEB3FORMS_ACCESS_KEY.isNotBlank()
+    fun isRemoteSubmitEnabled(): Boolean = BuildConfig.REPORT_BASE_URL.isNotBlank()
 
     /**
      * Проверяет локальные антиспам-ограничения (нарастающий кулдаун и суточный лимит для FEEDBACK,
@@ -350,21 +362,18 @@ object CrashReportHelper {
     }
 
     /**
-     * Отправляет отчёт через Web3Forms API (`BuildConfig.WEB3FORMS_ACCESS_KEY`).
+     * Отправляет текстовый отчёт на свой VPS (`POST {REPORT_BASE_URL}/api/log`).
+     * При успехе возвращает `id` отчёта для привязки скриншота.
      */
     suspend fun sendToRemote(
         reportText: String,
         reportType: ReportType = ReportType.CRASH
-    ): Result<Unit> = withContext(Dispatchers.IO) {
-        val accessKey = BuildConfig.WEB3FORMS_ACCESS_KEY.trim()
-        if (accessKey.isEmpty()) {
-            return@withContext Result.failure(IllegalStateException("WEB3FORMS_ACCESS_KEY is empty"))
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.REPORT_BASE_URL.trim().trimEnd('/')
+        if (baseUrl.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("REPORT_BASE_URL is empty"))
         }
 
-        val subjectPrefix = when (reportType) {
-            ReportType.CRASH -> "MyAndroidTools crash"
-            ReportType.FEEDBACK -> "MyAndroidTools bug report"
-        }
         val typeLabel = when (reportType) {
             ReportType.CRASH -> "crash"
             ReportType.FEEDBACK -> "feedback"
@@ -379,28 +388,33 @@ object CrashReportHelper {
             } else {
                 sanitizedPayload
             }
-            val payload = JSONObject().apply {
-                put("access_key", accessKey)
-                put("subject", "$subjectPrefix v${BuildConfig.VERSION_NAME}")
-                put("from_name", "MyAndroidTools")
-                put("report_type", typeLabel)
-                put("app_version", "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
-                put("device", "${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-                put("report", boundedReport)
-            }.toString()
+            val hasDeviceSummary = boundedReport.contains("App: MyAndroidTools")
+            val bodyText = buildString {
+                appendLine("Type: $typeLabel")
+                if (!hasDeviceSummary) {
+                    appendLine("Version: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+                    appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} / Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+                }
+                appendLine()
+                append(boundedReport)
+            }
 
-            conn = (URL(WEB3FORMS_URL).openConnection() as HttpURLConnection).apply {
+            conn = (URL("$baseUrl$REPORT_LOG_PATH").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
                 doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                setRequestProperty("Content-Type", "text/plain; charset=UTF-8")
                 setRequestProperty("Accept", "application/json")
                 setRequestProperty("User-Agent", "MyAndroidTools/${BuildConfig.VERSION_NAME} (Android)")
+                val token = BuildConfig.REPORT_API_TOKEN.trim()
+                if (token.isNotEmpty()) {
+                    setRequestProperty(HEADER_REPORT_TOKEN, token)
+                }
             }
 
             conn.outputStream.use { os ->
-                os.write(payload.toByteArray(Charsets.UTF_8))
+                os.write(bodyText.toByteArray(Charsets.UTF_8))
             }
 
             val code = conn.responseCode
@@ -412,17 +426,19 @@ object CrashReportHelper {
             }
 
             if (code !in 200..299) {
-                Log.e(TAG, "Web3Forms submit failed: HTTP $code: $body")
+                Log.e(TAG, "Report submit failed: HTTP $code: $body")
                 return@withContext Result.failure(IllegalStateException("HTTP $code: $body"))
             }
-            if (body.isNotBlank()) {
-                val json = try { JSONObject(body) } catch (_: Exception) { null }
-                if (json != null && !json.optBoolean("success", false)) {
-                    Log.e(TAG, "Web3Forms submit rejected: $body")
-                    return@withContext Result.failure(IllegalStateException("Rejected: $body"))
-                }
+            val json = try { JSONObject(body) } catch (_: Exception) { null }
+            if (json == null || !json.optBoolean("ok", false)) {
+                Log.e(TAG, "Report submit rejected: $body")
+                return@withContext Result.failure(IllegalStateException("Rejected: $body"))
             }
-            Result.success(Unit)
+            val reportId = json.optString("id", "").trim()
+            if (reportId.isEmpty()) {
+                return@withContext Result.failure(IllegalStateException("Missing report id"))
+            }
+            Result.success(reportId)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -433,26 +449,153 @@ object CrashReportHelper {
         }
     }
 
+    /**
+     * Сжимает выбранный скриншот (до [MAX_SCREENSHOT_DIM_PX] px, JPEG) и загружает его на VPS
+     * с привязкой к [reportId] (`POST {REPORT_BASE_URL}/api/screenshot?id=...`).
+     */
+    suspend fun uploadScreenshot(
+        context: Context,
+        reportId: String,
+        screenshotUri: Uri
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.REPORT_BASE_URL.trim().trimEnd('/')
+        if (baseUrl.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("REPORT_BASE_URL is empty"))
+        }
+
+        val jpegBytes = compressScreenshotToJpeg(context, screenshotUri)
+            ?: run {
+                Log.e(TAG, "Screenshot upload aborted: failed to read/compress uri=$screenshotUri")
+                return@withContext Result.failure(IllegalStateException("Failed to read/compress screenshot"))
+            }
+        if (jpegBytes.isEmpty()) {
+            Log.e(TAG, "Screenshot upload aborted: compressed buffer is empty uri=$screenshotUri")
+            return@withContext Result.failure(IllegalStateException("Empty screenshot"))
+        }
+        if (jpegBytes.size > MAX_SCREENSHOT_BYTES) {
+            Log.e(TAG, "Screenshot upload aborted: size=${jpegBytes.size} exceeds $MAX_SCREENSHOT_BYTES")
+            return@withContext Result.failure(IllegalStateException("Screenshot exceeds max size"))
+        }
+
+        var conn: HttpURLConnection? = null
+        TrafficStats.setThreadStatsTag(0xC8A6)
+        try {
+            val encodedId = URLEncoder.encode(reportId, Charsets.UTF_8.name())
+            conn = (URL("$baseUrl$REPORT_SCREENSHOT_PATH?id=$encodedId").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = CONNECT_TIMEOUT_MS
+                readTimeout = READ_TIMEOUT_MS
+                doOutput = true
+                setFixedLengthStreamingMode(jpegBytes.size)
+                setRequestProperty("Content-Type", "image/jpeg")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("User-Agent", "MyAndroidTools/${BuildConfig.VERSION_NAME} (Android)")
+                val token = BuildConfig.REPORT_API_TOKEN.trim()
+                if (token.isNotEmpty()) {
+                    setRequestProperty(HEADER_REPORT_TOKEN, token)
+                }
+            }
+
+            conn.outputStream.use { os ->
+                os.write(jpegBytes)
+            }
+
+            val code = conn.responseCode
+            val body = try {
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+            } catch (_: Exception) {
+                ""
+            }
+
+            if (code !in 200..299) {
+                Log.e(TAG, "Screenshot upload failed: HTTP $code: $body")
+                return@withContext Result.failure(IllegalStateException("HTTP $code: $body"))
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to upload screenshot for $reportId", e)
+            Result.failure(e)
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    suspend fun loadScreenshotThumbnail(
+        context: Context,
+        uri: Uri,
+        maxDimPx: Int = 192
+    ): Bitmap? = withContext(Dispatchers.IO) {
+        try {
+            decodeScaledBitmap(context, uri, maxDimPx)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to load screenshot thumbnail uri=$uri", e)
+            null
+        }
+    }
+
+    private fun decodeScaledBitmap(context: Context, uri: Uri, maxDimPx: Int): Bitmap? {
+        return try {
+            val source = ImageDecoder.createSource(context.contentResolver, uri)
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                decoder.setOnPartialImageListener { exception ->
+                    Log.w(TAG, "Accepting partial image uri=$uri: ${exception.message}")
+                    true
+                }
+                val srcW = info.size.width
+                val srcH = info.size.height
+                val maxSide = maxOf(srcW, srcH)
+                if (maxSide > maxDimPx) {
+                    val scale = maxDimPx.toFloat() / maxSide
+                    val newW = (srcW * scale).toInt().coerceAtLeast(1)
+                    val newH = (srcH * scale).toInt().coerceAtLeast(1)
+                    decoder.setTargetSize(newW, newH)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to decode bitmap uri=$uri", e)
+            null
+        }
+    }
+
+    private fun compressScreenshotToJpeg(context: Context, uri: Uri): ByteArray? {
+        var decoded: Bitmap? = null
+        return try {
+            decoded = decodeScaledBitmap(context, uri, MAX_SCREENSHOT_DIM_PX) ?: return null
+            val out = ByteArrayOutputStream()
+            val ok = decoded.compress(Bitmap.CompressFormat.JPEG, SCREENSHOT_JPEG_QUALITY, out)
+            if (!ok) {
+                Log.e(TAG, "Bitmap.compress returned false for uri=$uri")
+                return null
+            }
+            if (out.size() > MAX_SCREENSHOT_BYTES) {
+                out.reset()
+                decoded.compress(Bitmap.CompressFormat.JPEG, SCREENSHOT_JPEG_FALLBACK_QUALITY, out)
+            }
+            out.toByteArray()
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to compress screenshot uri=$uri", e)
+            null
+        } finally {
+            decoded?.takeIf { !it.isRecycled }?.recycle()
+        }
+    }
+
     suspend fun createShareIntent(
         context: Context,
         reportText: String,
-        reportType: ReportType = ReportType.CRASH
+        reportType: ReportType = ReportType.CRASH,
+        screenshotUri: Uri? = null
     ): Intent = withContext(Dispatchers.IO) {
         val shareDir = File(context.cacheDir, SHARE_DIR)
         if (!shareDir.exists()) {
             shareDir.mkdirs()
         }
-        val fileName = when (reportType) {
-            ReportType.CRASH -> SHARE_CRASH_FILE
-            ReportType.FEEDBACK -> SHARE_FEEDBACK_FILE
-        }
-        val file = File(shareDir, fileName)
-        file.writeText(reportText, Charsets.UTF_8)
-        val uri = FileProvider.getUriForFile(
-            context,
-            "${BuildConfig.APPLICATION_ID}.fileprovider",
-            file
-        )
         val subjectRes = when (reportType) {
             ReportType.CRASH -> R.string.crash_report_share_subject
             ReportType.FEEDBACK -> R.string.feedback_share_subject
@@ -461,12 +604,47 @@ object CrashReportHelper {
             ReportType.CRASH -> R.string.crash_report_share_chooser
             ReportType.FEEDBACK -> R.string.feedback_share_chooser
         }
-        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-            setType("text/plain")
-            putExtra(Intent.EXTRA_SUBJECT, context.getString(subjectRes, BuildConfig.VERSION_NAME))
-            putExtra(Intent.EXTRA_TEXT, reportText)
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+        val compressedShot = if (screenshotUri != null) {
+            compressScreenshotToJpeg(context, screenshotUri)
+        } else {
+            null
+        }
+
+        val sendIntent = if (compressedShot != null) {
+            val imgFile = File(shareDir, SHARE_SCREENSHOT_FILE)
+            imgFile.writeBytes(compressedShot)
+            val imgUri = FileProvider.getUriForFile(
+                context,
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                imgFile
+            )
+            Intent(Intent.ACTION_SEND).apply {
+                setType("image/jpeg")
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(subjectRes, BuildConfig.VERSION_NAME))
+                putExtra(Intent.EXTRA_TEXT, reportText)
+                putExtra(Intent.EXTRA_STREAM, imgUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+        } else {
+            val fileName = when (reportType) {
+                ReportType.CRASH -> SHARE_CRASH_FILE
+                ReportType.FEEDBACK -> SHARE_FEEDBACK_FILE
+            }
+            val file = File(shareDir, fileName)
+            file.writeText(reportText, Charsets.UTF_8)
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                file
+            )
+            Intent(Intent.ACTION_SEND).apply {
+                setType("text/plain")
+                putExtra(Intent.EXTRA_SUBJECT, context.getString(subjectRes, BuildConfig.VERSION_NAME))
+                putExtra(Intent.EXTRA_TEXT, reportText)
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
         }
         Intent.createChooser(sendIntent, context.getString(chooserRes))
     }

@@ -351,6 +351,12 @@
     <string name="feedback_sent">Report sent. Thank you!</string>
     <string name="feedback_share_subject">MyAndroidTools bug report v%s</string>
     <string name="feedback_share_chooser">Share bug report</string>
+    <string name="feedback_attach_screenshot">Attach screenshot</string>
+    <string name="feedback_remove_screenshot">Remove</string>
+    <string name="feedback_screenshot_attached">Screenshot attached</string>
+    <string name="feedback_screenshot_upload_failed">Report saved, but screenshot failed to upload. Tap Retry to send the screenshot.</string>
+    <string name="feedback_screenshot_sent">Screenshot uploaded. Thank you!</string>
+    <string name="feedback_screenshot_read_failed">Failed to load the selected image</string>
     <string name="report_retry">Retry</string>
 
     <string name="update_check_button">Check for updates</string>

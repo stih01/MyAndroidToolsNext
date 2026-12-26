@@ -58,6 +58,67 @@
         </LinearLayout>
 
         <LinearLayout
+            android:id="@+id/screenshot_section"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/btn_attach_screenshot"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackground"
+                android:fontFamily="sans-serif-medium"
+                android:paddingHorizontal="8dp"
+                android:paddingVertical="6dp"
+                android:text="@string/feedback_attach_screenshot"
+                android:textColor="?attr/matAccentColor"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:id="@+id/screenshot_preview_row"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_subcard_obsidian"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="8dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/screenshot_thumbnail"
+                    android:layout_width="56dp"
+                    android:layout_height="56dp"
+                    android:contentDescription="@string/feedback_screenshot_attached"
+                    android:scaleType="centerCrop" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="10dp"
+                    android:layout_weight="1"
+                    android:text="@string/feedback_screenshot_attached"
+                    android:textColor="?attr/matTextPrimaryColor"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/btn_remove_screenshot"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:background="?attr/selectableItemBackground"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingHorizontal="8dp"
+                    android:paddingVertical="6dp"
+                    android:text="@string/feedback_remove_screenshot"
+                    android:textColor="?attr/matDangerTextColor"
+                    android:textSize="13.5sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <LinearLayout
             android:id="@+id/diagnostics_toggle_row"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -333,6 +333,12 @@
     <string name="feedback_sent">Сообщение отправлено. Спасибо!</string>
     <string name="feedback_share_subject">Отчёт о проблеме MyAndroidTools v%s</string>
     <string name="feedback_share_chooser">Поделиться отчётом</string>
+    <string name="feedback_attach_screenshot">Прикрепить скриншот</string>
+    <string name="feedback_remove_screenshot">Убрать</string>
+    <string name="feedback_screenshot_attached">Скриншот прикреплён</string>
+    <string name="feedback_screenshot_upload_failed">Отчёт сохранён, но скриншот не загрузился. Нажмите «Повторить», чтобы отправить только скриншот.</string>
+    <string name="feedback_screenshot_sent">Скриншот загружен. Спасибо!</string>
+    <string name="feedback_screenshot_read_failed">Не удалось загрузить выбранное изображение</string>
     <string name="report_retry">Повторить</string>
 
     <string name="update_check_button">Проверить обновления</string>
