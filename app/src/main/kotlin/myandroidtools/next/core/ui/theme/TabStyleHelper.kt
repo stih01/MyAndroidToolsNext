@@ -1,7 +1,10 @@
 package myandroidtools.next.core.ui.theme
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.View
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import androidx.fragment.app.Fragment
 import myandroidtools.next.R
 import java.util.WeakHashMap
@@ -89,14 +92,31 @@ object TabStyleHelper {
         tabView.isSelected = selected
         val titleView = tabView.findViewById<TextView>(R.id.tab_title)
         val countView = tabView.findViewById<TextView>(R.id.tab_count)
+        val headerStart = UiUtils.getColorFromAttr(ctx, R.attr.matHeaderGradStartColor)
+        val isDarkHeader = ColorUtils.calculateLuminance(headerStart) < 0.5
+
         if (selected) {
-            val accentText = UiUtils.getColorFromAttr(ctx, R.attr.matTintTextColor)
-            titleView?.setTextColor(accentText)
-            countView?.setTextColor(accentText)
+            val activeText = UiUtils.getColorFromAttr(ctx, R.attr.matHeaderTabActiveColor)
+            titleView?.setTextColor(activeText)
+            countView?.setTextColor(activeText)
         } else {
-            val secondaryText = UiUtils.getColorFromAttr(ctx, R.attr.matTextSecondaryColor)
+            val secondaryText = UiUtils.getColorFromAttr(ctx, R.attr.matHeaderSubtextColor)
             titleView?.setTextColor(secondaryText)
             countView?.setTextColor(secondaryText)
+        }
+
+        if (countView != null && isDarkHeader) {
+            val density = ctx.resources.displayMetrics.density
+            val indicatorColor = UiUtils.getColorFromAttr(ctx, R.attr.matHeaderTabIndicatorColor)
+            countView.background = GradientDrawable().apply {
+                cornerRadius = 999f * density
+                setColor(if (selected) Color.argb(56, 255, 255, 255) else Color.argb(28, 255, 255, 255))
+                setStroke(
+                    density.roundToInt().coerceAtLeast(1),
+                    if (selected) ColorUtils.setAlphaComponent(indicatorColor, 140)
+                    else Color.argb(60, 255, 255, 255)
+                )
+            }
         }
     }
 }

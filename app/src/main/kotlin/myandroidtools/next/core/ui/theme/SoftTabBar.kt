@@ -95,7 +95,7 @@ class SoftTabBar @JvmOverloads constructor(
 
         val density = resources.displayMetrics.density
         indicatorHeightPx = 2.5f * density
-        indicatorPaint.color = UiUtils.getColorFromAttr(context, R.attr.matAccentColor)
+        indicatorPaint.color = UiUtils.getColorFromAttr(context, R.attr.matHeaderTabIndicatorColor)
 
         val outValue = TypedValue()
         selectableBgResId = if (context.theme.resolveAttribute(

@@ -20,8 +20,8 @@
         android:inputType="text"
         android:paddingHorizontal="8dp"
         android:singleLine="true"
-        android:textColor="?attr/matTextPrimaryColor"
-        android:textColorHint="?attr/matTextSecondaryColor"
+        android:textColor="?attr/matHeaderTextColor"
+        android:textColorHint="?attr/matHeaderSubtextColor"
         android:textIsSelectable="false"
         android:textSize="15sp" />
 
@@ -29,7 +29,7 @@
         android:layout_width="1dp"
         android:layout_height="28dp"
         android:layout_gravity="center_vertical"
-        android:background="?attr/matDividerColor" />
+        android:background="?attr/matHeaderSubtextColor" />
 
     <ImageButton
         android:id="@+id/previous"
@@ -38,7 +38,7 @@
         android:layout_height="?attr/actionBarSize"
         android:contentDescription="@string/db_previous_page"
         app:srcCompat="@drawable/ic_keyboard_arrow_up_white_24dp"
-        app:tint="?attr/matTextPrimaryColor" />
+        app:tint="?attr/matHeaderTextColor" />
 
     <ImageButton
         android:id="@+id/next"
@@ -47,5 +47,5 @@
         android:layout_height="?attr/actionBarSize"
         android:contentDescription="@string/db_next_page"
         app:srcCompat="@drawable/ic_keyboard_arrow_down_white_24dp"
-        app:tint="?attr/matTextPrimaryColor" />
+        app:tint="?attr/matHeaderTextColor" />
 </LinearLayout>

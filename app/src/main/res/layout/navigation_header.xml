@@ -15,10 +15,12 @@
         android:paddingBottom="14dp">
 
         <ImageView
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginEnd="12dp"
+            android:background="@drawable/bg_drawer_logo_ring"
             android:contentDescription="@string/app_name"
+            android:padding="2dp"
             android:scaleType="fitCenter"
             android:src="?attr/matLogoDrawable" />
 
@@ -33,7 +35,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/app_name"
-                android:textColor="?attr/matTextPrimaryColor"
+                android:textColor="?attr/matHeaderTextColor"
                 android:textSize="17sp" />
 
             <TextView
@@ -41,7 +43,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
-                android:textColor="?attr/matTextSecondaryColor"
+                android:textColor="?attr/matHeaderSubtextColor"
                 android:textSize="13.5sp" />
         </LinearLayout>
     </LinearLayout>

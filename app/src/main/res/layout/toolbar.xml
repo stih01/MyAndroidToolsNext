@@ -13,10 +13,10 @@
         app:contentInsetStartWithNavigation="0dp"
         app:popupTheme="@style/ObsidianPopupOverlay.Light"
         app:subtitleTextAppearance="@style/ToolbarSubtitleCompact"
-        app:subtitleTextColor="?attr/matTextSecondaryColor"
+        app:subtitleTextColor="?attr/matHeaderSubtextColor"
         app:titleMarginStart="0dp"
         app:titleTextAppearance="@style/ToolbarTitleCompact"
-        app:titleTextColor="?attr/matTextPrimaryColor" />
+        app:titleTextColor="?attr/matHeaderTextColor" />
 
     <View
         android:id="@+id/toolbar_divider"

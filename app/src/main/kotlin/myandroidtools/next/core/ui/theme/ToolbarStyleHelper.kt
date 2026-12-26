@@ -50,10 +50,10 @@ object ToolbarStyleHelper {
     fun setup(toolbar: Toolbar?) {
         if (toolbar == null) return
         val context = toolbar.context
-        if (UiUtils.isSystemNightMode(context)) {
-            toolbar.popupTheme = R.style.ObsidianPopupOverlay_Dark
+        toolbar.popupTheme = if (UiUtils.isSystemNightMode(context)) {
+            R.style.ObsidianPopupOverlay_Dark
         } else {
-            toolbar.popupTheme = R.style.ObsidianPopupOverlay_Light
+            R.style.ObsidianPopupOverlay_Light
         }
 
         tintToolbarIcons(toolbar)
@@ -74,7 +74,7 @@ object ToolbarStyleHelper {
 
     fun tintToolbarIcons(toolbar: Toolbar?) {
         if (toolbar == null) return
-        val iconColor = UiUtils.getColorFromAttr(toolbar.context, R.attr.matTextPrimaryColor)
+        val iconColor = UiUtils.getColorFromAttr(toolbar.context, R.attr.matHeaderTextColor)
         toolbar.navigationIcon?.let { icon ->
             val wrapped = DrawableCompat.wrap(icon.mutate())
             DrawableCompat.setTint(wrapped, iconColor)
@@ -90,7 +90,7 @@ object ToolbarStyleHelper {
 
     fun tintMenu(menu: Menu?, context: Context) {
         if (menu == null) return
-        val iconColor = UiUtils.getColorFromAttr(context, R.attr.matTextPrimaryColor)
+        val iconColor = UiUtils.getColorFromAttr(context, R.attr.matHeaderTextColor)
         for (i in 0 until menu.size()) {
             tintMenuItem(menu.getItem(i), iconColor)
         }
@@ -98,7 +98,7 @@ object ToolbarStyleHelper {
 
     fun tintMenuItem(item: MenuItem?, context: Context) {
         if (item == null) return
-        tintMenuItem(item, UiUtils.getColorFromAttr(context, R.attr.matTextPrimaryColor))
+        tintMenuItem(item, UiUtils.getColorFromAttr(context, R.attr.matHeaderTextColor))
     }
 
     private fun tintMenuItem(item: MenuItem, iconColor: Int) {
@@ -119,7 +119,7 @@ object ToolbarStyleHelper {
             val icon = context.packageManager.getApplicationIcon(packageName!!)
             toolbar.setLogo(icon)
             toolbar.setTitleTextAppearance(context, R.style.ToolbarTitleCompact)
-            toolbar.setTitleTextColor(UiUtils.getColorFromAttr(context, R.attr.matTextPrimaryColor))
+            toolbar.setTitleTextColor(UiUtils.getColorFromAttr(context, R.attr.matHeaderTextColor))
             for (i in 0 until toolbar.childCount) {
                 val child = toolbar.getChildAt(i)
                 if (child is ImageView && child.drawable === icon) {

@@ -234,11 +234,11 @@ class ViewManifestActivity : BaseActivity() {
     }
 
     private fun buildManifestHtml(escapedXml: String, dark: Boolean): String {
-        val bg = if (dark) "#161B22" else "#FFFFFF"
-        val stripeBg = if (dark) "#1F2630" else "#F8FAFC"
-        val lineNumColor = if (dark) "#64748B" else "#94A3B8"
+        val bg = if (dark) "#212121" else "#FFFFFF"
+        val stripeBg = if (dark) "#2B2B2B" else "#F8FAFC"
+        val lineNumColor = if (dark) "#7B8794" else "#94A3B8"
         val tagColor = when (ThemeHelper.getAccent()) {
-            ThemeHelper.Accent.BLUE -> if (dark) "#42A5F5" else "#1976D2"
+            ThemeHelper.Accent.BLUE -> if (dark) "#8DC4DD" else "#21536B"
             ThemeHelper.Accent.GRAPHITE -> if (dark) "#94A3B8" else "#475569"
             ThemeHelper.Accent.MINT -> if (dark) "#2DD4BF" else "#0F766E"
         }

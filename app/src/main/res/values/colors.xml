@@ -9,9 +9,12 @@
     <color name="obsidian_light_tint_bg">#CCFBF1</color>
     <color name="obsidian_light_tint_border">#99F6E4</color>
     <color name="obsidian_light_tint_text">#0F766E</color>
-    <color name="obsidian_light_header_grad_start">#CCFBF1</color>
-    <color name="obsidian_light_header_grad_center">#ECFEFA</color>
-    <color name="obsidian_light_header_grad_end">#FFFFFF</color>
+    <color name="obsidian_light_header_grad_start">#0F766E</color>
+    <color name="obsidian_light_header_grad_center">#0F766E</color>
+    <color name="obsidian_light_header_grad_end">#0F766E</color>
+    <color name="obsidian_header_text">#FFFFFF</color>
+    <color name="obsidian_mint_header_subtext">#CBE5E2</color>
+    <color name="obsidian_mint_header_tab_indicator">#5EEAD4</color>
     <color name="obsidian_light_border">#E2E8F0</color>
     <color name="obsidian_light_text">#0F172A</color>
     <color name="obsidian_light_subtext">#475569</color>
@@ -22,21 +25,21 @@
     <color name="obsidian_light_danger_bg">#FEF2F2</color>
     <color name="obsidian_light_danger_border">#FECACA</color>
 
-    <color name="obsidian_dark_bg">#161B22</color>
-    <color name="obsidian_dark_surface">#1F2630</color>
-    <color name="obsidian_dark_seg_surface">#262F3C</color>
+    <color name="obsidian_dark_bg">#212121</color>
+    <color name="obsidian_dark_surface">#2B2B2B</color>
+    <color name="obsidian_dark_seg_surface">#333333</color>
     <color name="obsidian_dark_accent">#2DD4BF</color>
     <color name="obsidian_dark_accent_dark">#14B8A6</color>
     <color name="obsidian_dark_tint_bg">#163D3E</color>
     <color name="obsidian_dark_tint_border">#245E60</color>
     <color name="obsidian_dark_tint_text">#3CE6CE</color>
-    <color name="obsidian_dark_header_grad_start">#164E4E</color>
-    <color name="obsidian_dark_header_grad_center">#1B3038</color>
-    <color name="obsidian_dark_header_grad_end">#1F2630</color>
-    <color name="obsidian_dark_border">#323D4D</color>
-    <color name="obsidian_dark_divider">#232B36</color>
-    <color name="obsidian_dark_text">#E6EDF3</color>
-    <color name="obsidian_dark_subtext">#9CA7B8</color>
+    <color name="obsidian_dark_header_grad_start">#0F766E</color>
+    <color name="obsidian_dark_header_grad_center">#0F766E</color>
+    <color name="obsidian_dark_header_grad_end">#0F766E</color>
+    <color name="obsidian_dark_border">#3E3E3E</color>
+    <color name="obsidian_dark_divider">#303030</color>
+    <color name="obsidian_dark_text">#ECEFF1</color>
+    <color name="obsidian_dark_subtext">#A4B0B8</color>
     <color name="obsidian_dark_disabled">#FB7185</color>
     <color name="obsidian_dark_switch_track_off">#475569</color>
     <color name="obsidian_dark_switch_track_on">#5C2DD4BF</color>
@@ -44,25 +47,29 @@
     <color name="obsidian_dark_danger_bg">#331922</color>
     <color name="obsidian_dark_danger_border">#68283B</color>
 
-    <!-- Obsidian Blue Accent Palette (Classic Material Blue) -->
-    <color name="obsidian_blue_light_accent">#2196F3</color>
-    <color name="obsidian_blue_light_accent_dark">#1976D2</color>
-    <color name="obsidian_blue_light_tint_bg">#E3F2FD</color>
-    <color name="obsidian_blue_light_tint_border">#90CAF9</color>
-    <color name="obsidian_blue_light_tint_text">#1565C0</color>
-    <color name="obsidian_blue_light_header_grad_start">#E3F2FD</color>
-    <color name="obsidian_blue_light_header_grad_center">#F2F9FE</color>
-    <color name="obsidian_blue_light_header_grad_end">#FFFFFF</color>
+    <!-- Calm Steel Accent Palette (keeps obsidian_blue_* names for Accent.BLUE) -->
+    <color name="obsidian_blue_light_accent">#2A6885</color>
+    <color name="obsidian_blue_light_accent_dark">#21536B</color>
+    <color name="obsidian_blue_light_tint_bg">#D8EBF2</color>
+    <color name="obsidian_blue_light_tint_border">#9FC8DB</color>
+    <color name="obsidian_blue_light_tint_text">#21536B</color>
+    <color name="obsidian_blue_light_header_solid">#2A6885</color>
+    <color name="obsidian_blue_light_header_grad_start">#2A6885</color>
+    <color name="obsidian_blue_light_header_grad_center">#2A6885</color>
+    <color name="obsidian_blue_light_header_grad_end">#2A6885</color>
+    <color name="obsidian_blue_header_text">#FFFFFF</color>
+    <color name="obsidian_blue_header_subtext">#C6DCE2</color>
+    <color name="obsidian_blue_header_tab_indicator">#8DC4DD</color>
 
-    <color name="obsidian_blue_dark_accent">#42A5F5</color>
-    <color name="obsidian_blue_dark_accent_dark">#2196F3</color>
-    <color name="obsidian_blue_dark_tint_bg">#122A42</color>
-    <color name="obsidian_blue_dark_tint_border">#1E4976</color>
-    <color name="obsidian_blue_dark_tint_text">#64B5F6</color>
-    <color name="obsidian_blue_dark_header_grad_start">#102E4A</color>
-    <color name="obsidian_blue_dark_header_grad_center">#172536</color>
-    <color name="obsidian_blue_dark_header_grad_end">#1F2630</color>
-    <color name="obsidian_blue_dark_on_accent">#08192C</color>
+    <color name="obsidian_blue_dark_accent">#3B82A3</color>
+    <color name="obsidian_blue_dark_accent_dark">#2F6984</color>
+    <color name="obsidian_blue_dark_tint_bg">#1F3D4B</color>
+    <color name="obsidian_blue_dark_tint_border">#325F74</color>
+    <color name="obsidian_blue_dark_tint_text">#8DC4DD</color>
+    <color name="obsidian_blue_dark_header_grad_start">#2A6885</color>
+    <color name="obsidian_blue_dark_header_grad_center">#2A6885</color>
+    <color name="obsidian_blue_dark_header_grad_end">#2A6885</color>
+    <color name="obsidian_blue_dark_on_accent">#FFFFFF</color>
 
     <!-- Obsidian Graphite Accent Palette (#475569) -->
     <color name="obsidian_graphite_light_accent">#475569</color>
@@ -70,26 +77,28 @@
     <color name="obsidian_graphite_light_tint_bg">#F1F5F9</color>
     <color name="obsidian_graphite_light_tint_border">#CBD5E1</color>
     <color name="obsidian_graphite_light_tint_text">#334155</color>
-    <color name="obsidian_graphite_light_header_grad_start">#E2E8F0</color>
-    <color name="obsidian_graphite_light_header_grad_center">#F8FAFC</color>
-    <color name="obsidian_graphite_light_header_grad_end">#FFFFFF</color>
+    <color name="obsidian_graphite_light_header_grad_start">#475569</color>
+    <color name="obsidian_graphite_light_header_grad_center">#475569</color>
+    <color name="obsidian_graphite_light_header_grad_end">#475569</color>
+    <color name="obsidian_graphite_header_subtext">#CBD5E1</color>
+    <color name="obsidian_graphite_header_tab_indicator">#CBD5E1</color>
 
     <color name="obsidian_graphite_dark_accent">#94A3B8</color>
     <color name="obsidian_graphite_dark_accent_dark">#64748B</color>
     <color name="obsidian_graphite_dark_tint_bg">#262F3D</color>
     <color name="obsidian_graphite_dark_tint_border">#475569</color>
     <color name="obsidian_graphite_dark_tint_text">#CBD5E1</color>
-    <color name="obsidian_graphite_dark_header_grad_start">#2A3342</color>
-    <color name="obsidian_graphite_dark_header_grad_center">#232B38</color>
-    <color name="obsidian_graphite_dark_header_grad_end">#1F2630</color>
+    <color name="obsidian_graphite_dark_header_grad_start">#475569</color>
+    <color name="obsidian_graphite_dark_header_grad_center">#475569</color>
+    <color name="obsidian_graphite_dark_header_grad_end">#475569</color>
     <color name="obsidian_graphite_dark_on_accent">#0F172A</color>
 
 
     <!-- Logcat level badges (Obsidian Mint) -->
     <color name="log_badge_verbose_bg_light">#F1F5F9</color>
     <color name="log_badge_verbose_fg_light">#475569</color>
-    <color name="log_badge_verbose_bg_dark">#262F3C</color>
-    <color name="log_badge_verbose_fg_dark">#9CA7B8</color>
+    <color name="log_badge_verbose_bg_dark">#333333</color>
+    <color name="log_badge_verbose_fg_dark">#A4B0B8</color>
 
     <color name="log_badge_debug_bg_light">#E0F2FE</color>
     <color name="log_badge_debug_fg_light">#0369A1</color>
@@ -120,7 +129,7 @@
     <color name="status_glyph_dark">#0F172A</color>
 
     <color name="floating_background_default">#50000000</color>
-    <color name="splash_dark_background">#161B22</color>
-    <color name="dark_black">#161B22</color>
+    <color name="splash_dark_background">#212121</color>
+    <color name="dark_black">#212121</color>
 
 </resources>

@@ -13,6 +13,7 @@ import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -30,11 +31,12 @@ object UiUtils {
                 and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
     }
 
-    /** Синхронизирует цвет иконок статус-бара и панели навигации со светлой/тёмной темой. */
+    /** Синхронизирует цвет иконок статус-бара (по яркости шапки) и панели навигации со светлой/тёмной темой. */
     @JvmStatic
     fun syncSystemBarAppearance(activity: Activity, isDark: Boolean) {
         val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
-        controller.isAppearanceLightStatusBars = !isDark
+        val headerStart = getColorFromAttr(activity, R.attr.matHeaderGradStartColor)
+        controller.isAppearanceLightStatusBars = ColorUtils.calculateLuminance(headerStart) > 0.5
         controller.isAppearanceLightNavigationBars = !isDark
     }
 
