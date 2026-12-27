@@ -7,14 +7,12 @@ import android.util.Log
 import android.util.Xml
 import androidx.collection.ArrayMap
 import com.topjohnwu.superuser.Shell
-import myandroidtools.next.core.model.BackupEntry
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.ui.list.AbstractComponentAdapter
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserException
 import java.io.File
 import java.io.FileInputStream
-import java.io.FileWriter
 import java.io.IOException
 import java.io.StringReader
 import myandroidtools.next.core.data.DataFileHelper
@@ -126,28 +124,6 @@ object IfwUtil {
         val set = source[packageName]
         if (!set.isNullOrEmpty()) {
             target[packageName] = HashSet(set)
-        }
-    }
-
-    @Throws(IOException::class)
-    fun saveComponentIfwToLocal(
-        packageName: String,
-        list: MutableList<BackupEntry>?,
-        tempDir: String
-    ) {
-        if (list == null) {
-            return
-        }
-        val ifwEntry = IfwEntry()
-        for (entry in list) {
-            val componentMap = getComponentMapInIfwOrNull(entry.cType, ifwEntry) ?: continue
-            val cls = normalizeClassName(packageName, entry.className) ?: continue
-            val componentSet: MutableSet<String?> =
-                componentMap.computeIfAbsent(packageName) { _: String? -> HashSet() }
-            componentSet.add(cls)
-        }
-        if (!isPackageIfwEmpty(packageName, ifwEntry)) {
-            saveIfwEntryToLocalFile(packageName, ifwEntry, tempDir)
         }
     }
 
@@ -273,19 +249,6 @@ object IfwUtil {
         return true
     }
 
-    @Throws(IOException::class)
-    private fun saveIfwEntryToLocalFile(
-        packageName: String,
-        ifwEntry: IfwEntry,
-        destDir: String?
-    ) {
-        val sBuilder = StringBuilder("<rules>\n")
-        buildIfwEntryToString(sBuilder, packageName, ifwEntry)
-        sBuilder.append("</rules>\n")
-
-        saveIfwStringToLocalFile(sBuilder.toString(), packageName, destDir)
-    }
-
     private fun saveIfwStringToSystemFile(
         context: Context,
         content: String,
@@ -325,15 +288,6 @@ object IfwUtil {
         }
     }
 
-    @Throws(IOException::class)
-    private fun saveIfwStringToLocalFile(content: String?, pkgName: String, destDir: String?) {
-        val tempPath = destDir + File.separator + pkgName + BACKUP_SYSTEM_FILE_EXT_OF_MINE
-        FileWriter(tempPath, false).use { writer ->
-            writer.write(content)
-            writer.flush()
-        }
-    }
-
     private fun copy(srcFile: File, destPath: String): Boolean {
         val qSrc = RootUtil.quoteSh(srcFile.absolutePath)
         val qDir = RootUtil.quoteSh(systemIfwDir)
@@ -368,40 +322,6 @@ object IfwUtil {
                 "cp -fR $qSysDir/. $qDestDir || exit 1; " +
                 "chmod 666 $qDestDir/* 2>/dev/null; " +
                 "fi; exit 0"
-        val success = RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
-        if (!success) {
-            RootUtil.refreshRootAccess(force = true)
-        }
-        return success
-    }
-
-    @JvmStatic
-    fun copyToIfwDir(srcDir: File): Boolean {
-        if (!RootUtil.isRootGrantedOrInit()) {
-            return false
-        }
-        val files = srcDir.listFiles { file ->
-            file.isFile && (
-                file.name.endsWith(BACKUP_SYSTEM_FILE_EXT_OF_MINE) ||
-                    file.name.endsWith(BACKUP_SYSTEM_FILE_EXT_OF_STANDARD)
-                )
-        } ?: return false
-        if (files.isEmpty()) {
-            return true
-        }
-        val qDestDir = RootUtil.quoteSh(systemIfwDir)
-        val rawCmd = buildString {
-            append("if [ ! -d ").append(qDestDir).append(" ]; then ")
-            append("mkdir -p ").append(qDestDir).append(" && chmod 700 ").append(qDestDir)
-            append(" || exit 1; fi; ")
-            for (f in files) {
-                val qSrcFile = RootUtil.quoteSh(f.absolutePath)
-                val qTarget = RootUtil.quoteSh("$systemIfwDir${File.separator}${f.name}")
-                append("(cp -f ").append(qSrcFile).append(' ').append(qTarget)
-                append(" || cat ").append(qSrcFile).append(" > ").append(qTarget)
-                append(") && chmod 644 ").append(qTarget).append(" || exit 1; ")
-            }
-        }
         val success = RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
         if (!success) {
             RootUtil.refreshRootAccess(force = true)

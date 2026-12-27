@@ -3,8 +3,6 @@ package myandroidtools.next.core.ui.list
 import android.graphics.drawable.Drawable
 import android.view.View
 import android.view.View.OnLongClickListener
-import androidx.annotation.ColorRes
-import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
@@ -32,10 +30,6 @@ abstract class MultiSelectableViewHolder(itemView: View) :
     }
 
     abstract fun loadMultiController(): MultiSelectionUtils.Controller?
-
-    fun setSelectionnModeDrawable(@ColorRes colorRes: Int) {
-        mSelectedBackground = ContextCompat.getColor(itemView.context, colorRes).toDrawable()
-    }
 
     var isSelected: Boolean
         get() = mIsSelected

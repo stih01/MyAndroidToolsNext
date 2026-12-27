@@ -101,10 +101,6 @@ object MultiSelectionUtils {
             return key != null && mSelectedKeys.contains(key)
         }
 
-        fun isSelectedAtPosition(position: Int): Boolean {
-            return isSelected(keyForPosition(position))
-        }
-
         /** Переключает выделение элемента на позиции [position] и возвращает новое состояние. */
         fun toggleAtPosition(position: Int): Boolean {
             val key = keyForPosition(position) ?: return false
@@ -121,15 +117,6 @@ object MultiSelectionUtils {
                 updateTitle()
             }
             return nowSelected
-        }
-
-        fun setSelectedAtPosition(position: Int, selected: Boolean) {
-            val key = keyForPosition(position) ?: return
-            if (selected) {
-                mSelectedKeys.add(key)
-            } else {
-                mSelectedKeys.remove(key)
-            }
         }
 
         fun clearSelectionAndFinish() {

@@ -1,11 +1,9 @@
 package myandroidtools.next.core.privileges
 
 import android.content.Context
-import android.os.Handler
 import android.os.Looper
 import android.text.TextUtils
 import android.util.Log
-import android.widget.Toast
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -15,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import myandroidtools.next.MatApp
-import myandroidtools.next.R
 import myandroidtools.next.core.ui.base.BaseActivity
 import java.io.BufferedReader
 import java.io.InputStreamReader
@@ -28,6 +25,7 @@ import java.util.regex.Pattern
  */
 object RootUtil {
     private const val TAG = "RootUtil"
+    private const val PREF_ROOT_PREVIOUSLY_GRANTED = "root_previously_granted"
     private val PM_DISABLE_ERROR_PATTERN: Pattern =
         Pattern.compile("Component class [^ ]+ does not exist in [^ ]+")
 
@@ -38,6 +36,9 @@ object RootUtil {
     private var cachedRootGranted: Boolean? = null
 
     @Volatile
+    private var rootPreviouslyGranted: Boolean = false
+
+    @Volatile
     private var cachedRootFsPrefix: String? = null
 
     private val _rootStateFlow = MutableStateFlow<Boolean?>(null)
@@ -46,12 +47,13 @@ object RootUtil {
     private val _channelFlow = MutableStateFlow(BaseActivity.PM_CHANNEL_ROOT_COMMAND)
     val channelFlow: StateFlow<Int> = _channelFlow.asStateFlow()
 
-    /** Синхронизирует поток канала с кэшем настроек при старте процесса. */
+    /** Синхронизирует поток канала и флаг ранее выданного root с кэшем настроек при старте процесса. */
     fun syncChannelFromPrefs(prefs: android.content.SharedPreferences) {
         _channelFlow.value = prefs.getInt(
             BaseActivity.PREFERENCE_PM_CHANNER,
             BaseActivity.PM_CHANNEL_ROOT_COMMAND
         )
+        rootPreviouslyGranted = prefs.getBoolean(PREF_ROOT_PREVIOUSLY_GRANTED, false)
     }
 
     /** Уведомляет подписчиков о переключении канала управления. */
@@ -90,16 +92,21 @@ object RootUtil {
         !rootRefreshPending.get() && (cachedRootGranted != null || Shell.isAppGrantedRoot() != null)
 
     /**
+     * Возвращает `true`, если приложению ранее уже успешно выдавался root.
+     * Используется, чтобы не запрашивать `su` автоматически на первом старте
+     * и после отказа/отзыва прав.
+     */
+    @JvmStatic
+    fun wasRootPreviouslyGranted(): Boolean =
+        rootPreviouslyGranted || cachedRootGranted == true
+
+    /**
      * Планирует перепроверку root при возврате приложения из фона на передний план.
-     * Не трогает `su`, если в текущем сеансе root не выдавался и выбран канал Shizuku.
+     * Перепроверяет `su` только если в текущем сеансе root уже был выдан,
+     * чтобы не спамить запросом после отказа или при использовании Shizuku.
      */
     fun onAppReturnedToForeground(scope: CoroutineScope) {
-        val prevGranted = isRootGrantedCached()
-        val channel = MatApp.defaultPrefs.getInt(
-            BaseActivity.PREFERENCE_PM_CHANNER,
-            BaseActivity.PM_CHANNEL_ROOT_COMMAND
-        )
-        if (!prevGranted && channel == BaseActivity.PM_CHANNEL_SHIZUKU) {
+        if (!isRootGrantedCached()) {
             return
         }
         rootRefreshPending.set(true)
@@ -154,6 +161,12 @@ object RootUtil {
             if (prevGranted != granted || !granted) {
                 cachedRootFsPrefix = null
             }
+            if (rootPreviouslyGranted != granted) {
+                rootPreviouslyGranted = granted
+                MatApp.defaultPrefs.edit()
+                    .putBoolean(PREF_ROOT_PREVIOUSLY_GRANTED, granted)
+                    .apply()
+            }
             cachedRootGranted = granted
             rootRefreshPending.set(false)
             _rootStateFlow.value = granted
@@ -181,21 +194,6 @@ object RootUtil {
         return refreshRootAccess(force = false)
     }
 
-    /** Проверяет доступ к root и при его отсутствии показывает toast с ошибкой. */
-    fun checkRootAccess(context: Context?): Boolean {
-        val granted = if (Looper.myLooper() == Looper.getMainLooper()) {
-            isRootGrantedCached()
-        } else {
-            isRootGrantedOrInit()
-        }
-        if (!granted && context != null) {
-            Handler(Looper.getMainLooper()).post {
-                Toast.makeText(context, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
-            }
-        }
-        return granted
-    }
-
     /** Выполняет команду от имени root и возвращает строки stdout (или `null`, если root недоступен). */
     fun runRootCommandForResult(cmd: String): MutableList<String?>? {
         if (!isRootGrantedOrInit()) {
@@ -212,22 +210,6 @@ object RootUtil {
     /** Выполняет команду в текущей кэшированной shell-сессии без повторной проверки root. */
     fun runCommandForResult(cmd: String): MutableList<String?> {
         return Shell.cmd(cmd).exec().out
-    }
-
-    /** Выполняет команду в обычном процессе приложения (без root). */
-    fun runCommandWithoutRootForResult(cmd: String?): MutableList<String?>? {
-        try {
-            val process = Runtime.getRuntime().exec(cmd)
-            val stdout = BufferedReader(InputStreamReader(process.inputStream))
-            val lines: MutableList<String?> = ArrayList()
-            var line: String?
-            while ((stdout.readLine().also { line = it }) != null) lines.add(line)
-            process.waitFor()
-            return lines
-        } catch (e: Exception) {
-            Log.e(TAG, "runCommandWithoutRoot error:", e)
-            return null
-        }
     }
 
     /** Проверяет успешность выполнения команды без root (код возврата 0). */

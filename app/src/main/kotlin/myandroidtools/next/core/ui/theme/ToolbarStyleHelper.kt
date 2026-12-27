@@ -147,8 +147,12 @@ object ToolbarStyleHelper {
         val isActive = isChannelActiveNow(channel)
         applyBadgeVisuals(badge, label, isActive, trailingIconRes)
 
-        // Если root ещё не проверялся в текущей сессии или ждёт обновления, проверяем в фоне без блокировки UI.
-        if (channel != BaseActivity.PM_CHANNEL_SHIZUKU && !RootUtil.isRootStateKnown()) {
+        // Автоматически проверяем root только если он уже выдавался ранее
+        // (чтобы не вызывать запрос su на первом старте и после отказа).
+        if (channel != BaseActivity.PM_CHANNEL_SHIZUKU &&
+            RootUtil.wasRootPreviouslyGranted() &&
+            !RootUtil.isRootStateKnown()
+        ) {
             badge.post {
                 badge.findViewTreeLifecycleOwner()?.lifecycleScope?.launch {
                     try {
@@ -417,12 +421,12 @@ object ToolbarStyleHelper {
         trailingIconRes: Int,
         onChanged: (() -> Unit)?
     ) {
-        if (RootUtil.isRootStateKnown()) return
+        if (RootUtil.isRootGrantedCached()) return
         val lifecycleOwner = badge.findViewTreeLifecycleOwner() ?: return
         lifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
-                    RootUtil.isRootGrantedOrInit()
+                    RootUtil.refreshRootAccess(force = true)
                 }
                 updateChannelBadge(badge, trailingIconRes)
                 onChanged?.invoke()

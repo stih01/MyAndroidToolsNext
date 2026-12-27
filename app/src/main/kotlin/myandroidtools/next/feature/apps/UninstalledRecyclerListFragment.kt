@@ -1,41 +1,30 @@
 package myandroidtools.next.feature.apps
 
 import androidx.appcompat.app.AlertDialog
-import android.content.BroadcastReceiver
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.database.sqlite.SQLiteDatabase
 import android.os.Bundle
 import android.os.Process
 import android.util.Log
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.database.sqlite.transaction
-import androidx.core.view.MenuProvider
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
-import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
-import myandroidtools.next.core.ui.base.SearchRecyclerListFragment
-import myandroidtools.next.core.ui.dialog.SortDialogFragment
-import myandroidtools.next.feature.apps.AppManageParentFragment.FragmentSelectListener
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -46,21 +35,18 @@ import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.feature.components.ComponentInspector
 import java.io.File
 
-class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSelectListener {
-    private val mIconLoader = ApkIconLoader.instance
+class UninstalledRecyclerListFragment : BaseAppManageListFragment() {
+    override val sortArrayRes: Int = R.array.sort_uninstalled
+    override val sortPrefKey: String = "sort_uninstalled"
+    override val sortDefaultValue: Int = 0
+
     private var mAdapter: UninstallAdapter? = null
-    private var mContext: Context? = null
-    private var mChangeReceiver: ChangeReceiver? = null
     private var isRestoring = false
 
-    override fun onAttach(context: Context) {
-        super.onAttach(context)
-        mContext = context
-    }
-
-    override fun onDetach() {
-        mContext = null
-        super.onDetach()
+    override fun onAppListChanged() {
+        if (mAdapter != null) {
+            startLoadUninstalled()
+        }
     }
 
     override fun onSelected() {
@@ -120,72 +106,6 @@ class UninstalledRecyclerListFragment : SearchRecyclerListFragment(), FragmentSe
             } catch (e: Exception) {
                 Log.e(TAG, "Load uninstalled failed", e)
                 setListShown(shown = true, animate = true)
-            }
-        }
-    }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        setEmptyText(getString(R.string.empty))
-
-        requireActivity().addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                val menuItem = menu.add(0, R.id.menu_sort_id, 0, R.string.sort_by)
-                menuItem.setIcon(R.drawable.ic_sort_white)
-                menuItem.setShowAsAction(
-                    MenuItem.SHOW_AS_ACTION_IF_ROOM
-                            or MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW
-                )
-
-                setSearchHint(getString(R.string.hint_app_manage_search))
-            }
-
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                if (menuItem.itemId == R.id.menu_sort_id) {
-                    if (searchView != null) {
-                        searchView!!.setQuery("", false)
-                        searchView!!.clearFocus()
-                    }
-                    SortDialogFragment.newInstance(
-                        R.array.sort_uninstalled,
-                        "sort_uninstalled",
-                        0,
-                        AppForManageRecyclerFragment.ACTION_APP_SORT
-                    ).show(getChildFragmentManager(), "sort")
-                    return true
-                }
-                return false
-            }
-        }, getViewLifecycleOwner(), Lifecycle.State.RESUMED)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (mChangeReceiver == null) {
-            mChangeReceiver = ChangeReceiver()
-        }
-        // ACTION_APP_SORT шлётся после собственных операций приложения
-        // (удаление/включение/отключение). Соседние вкладки в пределах
-        // offscreenPageLimit находятся в состоянии STARTED, поэтому ресивер
-        // регистрируется в onStart: вкладка «Удалённые системные» обновится
-        // даже будучи невидимой, к моменту переключения на неё.
-        LocalBroadcastManager.getInstance(mContext!!).registerReceiver(
-            mChangeReceiver!!, IntentFilter(AppForManageRecyclerFragment.ACTION_APP_SORT)
-        )
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (mChangeReceiver != null) {
-            LocalBroadcastManager.getInstance(mContext!!)
-                .unregisterReceiver(mChangeReceiver!!)
-        }
-    }
-
-    private inner class ChangeReceiver : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent) {
-            if (AppForManageRecyclerFragment.ACTION_APP_SORT == intent.action && mAdapter != null) {
-                startLoadUninstalled()
             }
         }
     }

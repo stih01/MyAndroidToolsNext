@@ -16,7 +16,7 @@ Android-приложение для управления компонентам�
 - `core/model/`: модели данных (`AppEntry`, `ComponentEntry`, `ServiceEntry` и т.д.)
 - `core/data/`: `DBHelper.kt`, `DataFileHelper.kt`
 - `core/privileges/`: `RootUtil.kt`, `IfwUtil.kt`, `ShizukuUtil.kt` (libsu 6.0.0 + Shizuku 13.1.5)
-- `core/system/`: `ApkIconLoader.kt`, `AppLog.kt`, `CrashReportHelper.kt`, `UpdateCheckerHelper.kt`, `StoragePermission.kt`, `ZipUtil.kt`
+- `core/system/`: `ApkIconLoader.kt`, `AppLog.kt`, `CrashReportHelper.kt`, `UpdateCheckerHelper.kt`, `StoragePermission.kt`
 - `core/ui/`:
   - `base/`: `BaseActivity.kt` (локаль), `BaseFragment.kt`, `RecyclerListFragment.kt`, `SearchRecyclerListFragment.kt`, `RecyclerWithToolbarFragment.kt`, `SearchWithToolbarRecyclerFragment.kt`, `MultiSectionWithToolbarRecyclerFragment.kt`
   - `list/`: `RecyclerListView.kt`, `DividerItemDecoration.kt`, `AbstractComponentAdapter.kt`, `ListQueryFilter.kt`, `MultiSelectionRecyclerListFragment.kt`, `MultiSelectableViewHolder.kt`, `MultiSelectionUtils.kt`

@@ -3,10 +3,8 @@ package myandroidtools.next.feature.apps
 import android.Manifest
 import android.app.Activity
 import android.app.AppOpsManager
-import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Bundle
 import android.os.Process
@@ -14,52 +12,39 @@ import android.provider.Settings
 import android.text.TextUtils
 import android.util.Log
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.database.sqlite.transaction
-import androidx.core.view.MenuProvider
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.MatApp
 import myandroidtools.next.R
-import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
-import myandroidtools.next.core.ui.base.SearchRecyclerListFragment
-import myandroidtools.next.core.ui.dialog.SortDialogFragment
-import myandroidtools.next.feature.apps.AppManageParentFragment.FragmentSelectListener
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelectListener {
-    private val mIconLoader = ApkIconLoader.instance
+class AppForManageRecyclerFragment : BaseAppManageListFragment() {
+    override val sortArrayRes: Int = R.array.sort_app
+    override val sortPrefKey: String = "sort_app"
+    override val sortDefaultValue: Int = 1
+
     private var mAdapter: AppAdapter? = null
     private var isDisabled = false
     private var clicked_pos = 0
-    private var mChangeReceiver: ChangeReceiver? = null
-    private var mContext: Context? = null
 
-    override fun onAttach(context: Context) {
-        super.onAttach(context)
-        mContext = context
-    }
-
-    override fun onDetach() {
-        mContext = null
-        super.onDetach()
+    override fun onAppListChanged() {
+        if (mAdapter != null) {
+            startLoadApps(false)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -157,40 +142,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
     }
 
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        super.onViewCreated(view, savedInstanceState)
-        requireActivity().addMenuProvider(object : MenuProvider {
-            override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-                val menuItem = menu.add(0, R.id.menu_sort_id, 0, R.string.sort_by)
-                menuItem.setIcon(R.drawable.ic_sort_white)
-                menuItem.setShowAsAction(
-                    MenuItem.SHOW_AS_ACTION_IF_ROOM
-                            or MenuItem.SHOW_AS_ACTION_COLLAPSE_ACTION_VIEW
-                )
-
-                setSearchHint(getString(R.string.hint_app_manage_search))
-            }
-
-            override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-                if (menuItem.itemId == R.id.menu_sort_id) {
-                    if (searchView != null) {
-                        searchView!!.setQuery("", false)
-                        searchView!!.clearFocus()
-                    }
-                    SortDialogFragment.newInstance(
-                        R.array.sort_app,
-                        "sort_app",
-                        1,
-                        ACTION_APP_SORT
-                    ).show(getChildFragmentManager(), "sort")
-                    return true
-                }
-                return false
-            }
-        }, getViewLifecycleOwner(), Lifecycle.State.RESUMED)
-    }
-
-
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == 0) {
@@ -214,26 +165,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
             } else if (resultCode == Activity.RESULT_FIRST_USER) {
                 mAdapter?.removeAt(clicked_pos)
             }
-        }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        if (mChangeReceiver == null) {
-            mChangeReceiver = ChangeReceiver()
-        }
-        // Регистрируем в onStart (симметрично onStop): соседние вкладки в
-        // ViewPager находятся в STARTED, поэтому списки «Включённые»/«Отключённые»
-        // обновятся сразу после восстановления/изменения пакета в другой вкладке.
-        val filter = IntentFilter()
-        filter.addAction(AppForManageRecyclerFragment.ACTION_APP_SORT)
-        LocalBroadcastManager.getInstance(mContext!!).registerReceiver(mChangeReceiver!!, filter)
-    }
-
-    override fun onStop() {
-        super.onStop()
-        if (mChangeReceiver != null) {
-            LocalBroadcastManager.getInstance(mContext!!).unregisterReceiver(mChangeReceiver!!)
         }
     }
 
@@ -262,17 +193,6 @@ class AppForManageRecyclerFragment : SearchRecyclerListFragment(), FragmentSelec
         var label: String? = null
         var packageName: String? = null
         var time: Long = 0
-    }
-
-    private inner class ChangeReceiver : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent) {
-            val action = intent.action
-            if (AppForManageRecyclerFragment.ACTION_APP_SORT == action) {
-                if (mAdapter != null) {
-                    startLoadApps(false)
-                }
-            }
-        }
     }
 
     private inner class AppAdapter :

@@ -57,8 +57,7 @@ class ComponentParentFragment : BaseFragment() {
                     withContext(Dispatchers.IO) {
                         val byShizuku =
                             RootUtil.isPmByShizuku(requireContext()) && Shizuku.pingBinder()
-                        val byRoot = RootUtil.isRootGrantedOrInit()
-                        byShizuku || byRoot
+                        byShizuku || RootUtil.isRootGrantedOrInit()
                     }
                     hasCheckRoot = true
                     initViews(rootView) // строим UI независимо от результата проверки
