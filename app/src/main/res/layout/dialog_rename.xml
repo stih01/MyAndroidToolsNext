@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="20dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/backup_rename_hint"
+        android:textColor="?attr/matTextSecondaryColor"
+        android:textSize="13.5sp" />
+
+    <EditText
+        android:id="@+id/edittext"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:background="@drawable/bg_subcard_obsidian"
+        android:fontFamily="monospace"
+        android:hint="@string/backup_rename_hint"
+        android:imeOptions="actionDone"
+        android:importantForAutofill="no"
+        android:inputType="textNoSuggestions"
+        android:maxLines="1"
+        android:minHeight="44dp"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp"
+        android:singleLine="true"
+        android:textColor="?attr/matTextPrimaryColor"
+        android:textColorHint="?attr/matTextSecondaryColor"
+        android:textSize="14sp" />
+</LinearLayout>

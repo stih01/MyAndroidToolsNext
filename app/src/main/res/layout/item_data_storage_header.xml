@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/matSegSurfaceColor"
+    android:orientation="vertical"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="8dp">
+
+    <TextView
+        android:id="@+id/header_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:textColor="?attr/matTintTextColor"
+        android:textSize="13sp"
+        tools:text="CE" />
+
+    <TextView
+        android:id="@+id/header_path"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:ellipsize="middle"
+        android:fontFamily="monospace"
+        android:fontFeatureSettings="tnum"
+        android:maxLines="1"
+        android:textColor="?attr/matTextSecondaryColor"
+        android:textSize="12sp"
+        tools:text="/data/user/0/myandroidtools.next/shared_prefs" />
+</LinearLayout>

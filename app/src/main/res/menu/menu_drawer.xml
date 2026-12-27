@@ -1,0 +1,74 @@
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:title="@string/component_info">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/service"
+                    android:icon="@drawable/ic_nav_service"
+                    android:title="@string/service" />
+                <item
+                    android:id="@+id/receiver"
+                    android:icon="@drawable/ic_nav_receiver"
+                    android:title="@string/broadcast_receiver" />
+                <item
+                    android:id="@+id/activity"
+                    android:icon="@drawable/ic_nav_activity"
+                    android:title="@string/activity" />
+                <item
+                    android:id="@+id/provider"
+                    android:icon="@drawable/ic_nav_provider"
+                    android:title="@string/content_provider" />
+            </group>
+        </menu>
+    </item>
+    <item android:title="@string/data_info">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/preferece"
+                    android:icon="@drawable/ic_nav_pref"
+                    android:title="@string/sharedPreferences" />
+                <item
+                    android:id="@+id/database"
+                    android:icon="@drawable/ic_nav_db"
+                    android:title="@string/database" />
+            </group>
+        </menu>
+    </item>
+    <item android:title="@string/running_info">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/process"
+                    android:icon="@drawable/ic_nav_process"
+                    android:title="@string/process" />
+                <item
+                    android:id="@+id/logcat"
+                    android:icon="@drawable/ic_nav_logcat"
+                    android:title="@string/logcat" />
+                <item
+                    android:id="@+id/uid"
+                    android:icon="@drawable/ic_nav_uid"
+                    android:title="@string/Uid" />
+                <item
+                    android:id="@+id/current"
+                    android:icon="@drawable/ic_nav_current"
+                    android:title="@string/current" />
+            </group>
+        </menu>
+    </item>
+    <item android:title="@string/other_info">
+        <menu>
+            <group android:checkableBehavior="single">
+                <item
+                    android:id="@+id/apps"
+                    android:icon="@drawable/ic_nav_apps"
+                    android:title="@string/apps" />
+                <item
+                    android:id="@+id/about"
+                    android:icon="@drawable/ic_nav_about"
+                    android:title="@string/about" />
+            </group>
+        </menu>
+    </item>
+</menu>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="menu_sort_id" type="id" />
+    <item name="delete_current_page" type="id" />
+    <item name="clone" type="id" />
+    <item name="view_manifest" type="id" />
+    <item name="backup" type="id" />
+    <item name="open_database" type="id" />
+    <item name="process_refresh" type="id" />
+    <item name="data_refresh" type="id" />
+    <item name="spref_add" type="id" />
+    <item name="spref_refresh" type="id" />
+    <item name="db_refresh" type="id" />
+</resources>

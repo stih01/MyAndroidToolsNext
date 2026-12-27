@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <size android:width="20dp" android:height="20dp" />
+                    <solid android:color="?attr/matAccentColor" />
+                </shape>
+            </item>
+            <item
+                android:width="8dp"
+                android:height="2dp"
+                android:gravity="center">
+                <shape android:shape="rectangle">
+                    <corners android:radius="1dp" />
+                    <solid android:color="@color/obsidian_dark_bg" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item>
+                <shape android:shape="oval">
+                    <size android:width="20dp" android:height="20dp" />
+                    <solid android:color="@color/obsidian_dark_switch_thumb_off" />
+                </shape>
+            </item>
+            <item
+                android:width="8dp"
+                android:height="2dp"
+                android:gravity="center">
+                <shape android:shape="rectangle">
+                    <corners android:radius="1dp" />
+                    <solid android:color="@color/obsidian_dark_switch_track_off" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

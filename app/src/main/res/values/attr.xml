@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="matSurfaceColor" format="color" />
+    <attr name="matSegSurfaceColor" format="color" />
+    <attr name="matBorderColor" format="color" />
+    <attr name="matDividerColor" format="color" />
+    <attr name="matTintBgColor" format="color" />
+    <attr name="matTintBorderColor" format="color" />
+    <attr name="matTintTextColor" format="color" />
+    <attr name="matHeaderGradStartColor" format="color" />
+    <attr name="matHeaderGradCenterColor" format="color" />
+    <attr name="matHeaderGradEndColor" format="color" />
+    <attr name="matHeaderTextColor" format="color" />
+    <attr name="matHeaderSubtextColor" format="color" />
+    <attr name="matHeaderTabActiveColor" format="color" />
+    <attr name="matHeaderTabIndicatorColor" format="color" />
+    <attr name="matTextPrimaryColor" format="color" />
+    <attr name="matTextSecondaryColor" format="color" />
+    <attr name="matPillIdleBgColor" format="color" />
+    <attr name="matDisabledCountColor" format="color" />
+    <attr name="matAccentColor" format="color" />
+    <attr name="matOnAccentColor" format="color" />
+    <attr name="matPrimaryBtnBgColor" format="color" />
+    <attr name="matDangerBgColor" format="color" />
+    <attr name="matDangerBorderColor" format="color" />
+    <attr name="matDangerTextColor" format="color" />
+    <attr name="matProgressDrawable" format="reference" />
+    <attr name="matLogoDrawable" format="reference" />
+    <attr name="matDrawerLogoRingColor" format="color" />
+</resources>

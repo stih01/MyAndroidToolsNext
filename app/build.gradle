@@ -1,0 +1,166 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+def localProps = new Properties()
+def localPropsFile = rootProject.file("local.properties")
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { stream -> localProps.load(stream) }
+}
+def releaseStorePath = localProps.getProperty("release.storeFile", "").trim()
+def releaseStorePassword = localProps.getProperty("release.storePassword", "")
+def releaseKeyAlias = localProps.getProperty("release.keyAlias", "")
+def releaseKeyPassword = localProps.getProperty("release.keyPassword", "")
+def hasReleaseSigning = releaseStorePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword && file(releaseStorePath).exists()
+def reportBaseUrl = localProps.getProperty("report.baseUrl", "").trim().replaceAll('/+$', '').replace('"', '\\"')
+def reportApiToken = localProps.getProperty("report.apiToken", "").trim().replace('"', '\\"')
+def updateManifestUrl = localProps.getProperty("update.manifestUrl", "").trim().replace('"', '\\"')
+
+android {
+    namespace 'myandroidtools.next'
+    compileSdk 37
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        buildConfig true
+        aidl true
+    }
+
+    defaultConfig {
+        applicationId "myandroidtools.next"
+        minSdk 30
+        targetSdk 37
+        // Фиксированный versionCode для debug (чтобы смена часа не сбрасывала кэш сборки);
+        // для release остаётся дата yyyyMMddHH. Значение 2100000000 > текущей даты, чтобы debug обновлялся без переустановки.
+        def isReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
+        versionCode isReleaseBuild ? new Date().format("yyyyMMddHH").toInteger() : 2100000000
+        versionName "2.0.0"
+
+        // Ограничить языки только английским и русским
+        resConfigs "en", "ru"
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
+
+        // Базовый URL сервера отчётов и опциональный токен берутся из local.properties
+        // (report.baseUrl, report.apiToken). Если report.baseUrl не задан — используется только «Поделиться» и «Скопировать».
+        buildConfigField "String", "REPORT_BASE_URL", "\"${reportBaseUrl}\""
+        buildConfigField "String", "REPORT_API_TOKEN", "\"${reportApiToken}\""
+
+        // URL JSON-манифеста обновлений берётся из local.properties (update.manifestUrl).
+        // Если не задан — проверка обновлений отключена.
+        buildConfigField "String", "UPDATE_MANIFEST_URL", "\"${updateManifestUrl}\""
+    }
+
+    lint {
+        disable 'MissingTranslation'
+        abortOnError false
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                'DebugProbesKt.bin',
+                'META-INF/*.version',
+                'META-INF/com/android/build/gradle/app-metadata.properties',
+                'META-INF/version-control-info.textproto',
+                'META-INF/androidx/**/LICENSE.txt',
+                'kotlin/**/*.kotlin_builtins'
+            ]
+        }
+    }
+
+    signingConfigs {
+        release {
+            if (hasReleaseSigning) {
+                storeFile file(releaseStorePath)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            }
+        }
+        debug {
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+}
+
+// Копирование release-APK и mapping-файла в каталог output/ (надёжно для AGP 9)
+tasks.register("copyReleaseApkToOutput") {
+    group = 'build'
+    description = "Copy release APK and mapping file to ${rootDir}/output/"
+    dependsOn 'assembleRelease'
+    doLast {
+        def outputDir = file("${rootDir}/output")
+        outputDir.mkdirs()
+        def versionName = android.defaultConfig.versionName
+
+        def apkDir = file("build/outputs/apk/release")
+        def apkFile = apkDir.listFiles()?.find { it.name.endsWith('.apk') }
+        if (apkFile != null && apkFile.exists()) {
+            copy {
+                from apkFile
+                into outputDir
+                rename { "MyAndroidToolsNext_${versionName}.apk" }
+            }
+        }
+
+        def mappingFile = file("build/outputs/mapping/release/mapping.txt")
+        if (mappingFile.exists()) {
+            copy {
+                from mappingFile
+                into outputDir
+                rename { "mapping_${versionName}.txt" }
+            }
+        }
+
+        println "================ Сборка release завершена ==============="
+        println "Путь: ${outputDir}, версия: ${versionName}"
+    }
+}
+
+// Автоматически запускать копирование после сборки release (задача создаётся позже в AGP 9)
+tasks.configureEach { task ->
+    if (task.name == 'assembleRelease') {
+        task.finalizedBy 'copyReleaseApkToOutput'
+    }
+}
+
+dependencies {
+    implementation libs.androidx.appcompat
+    implementation libs.androidx.recyclerview
+    implementation libs.androidx.core.ktx
+    implementation libs.androidx.localbroadcastmanager
+
+    implementation libs.libsu.core
+
+    implementation libs.shizuku.api
+    // Провайдер Shizuku: без него Shizuku-сервер не может передать binder приложению,
+    // и Shizuku.pingBinder() всегда возвращает false (см. AndroidManifest.xml).
+    implementation libs.shizuku.provider
+    implementation libs.kotlinx.coroutines.android
+    implementation libs.androidx.lifecycle.runtime.ktx
+
+    // Обнаружение утечек памяти (только Debug-сборка)
+    debugImplementation libs.leakcanary
+
+    testImplementation libs.junit
+
+}

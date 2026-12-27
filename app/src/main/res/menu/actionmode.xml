@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:yourapp="http://schemas.android.com/apk/res-auto">
+
+    <item
+        android:id="@+id/selectAll"
+        android:icon="@drawable/ic_select_all_stroke"
+        android:title="@string/selectAll"
+        yourapp:showAsAction="always" />
+    <item
+        android:id="@+id/copy"
+        android:icon="@drawable/ic_copy_stroke"
+        android:title="@string/copy"
+        yourapp:showAsAction="always" />
+    <item
+        android:id="@+id/enable_selected"
+        android:icon="@drawable/ic_action_enable_circle"
+        android:title="@string/enable"
+        yourapp:showAsAction="always" />
+    <item
+        android:id="@+id/disable_selected"
+        android:icon="@drawable/ic_action_disable_circle"
+        android:title="@string/disable"
+        yourapp:showAsAction="always" />
+
+</menu>

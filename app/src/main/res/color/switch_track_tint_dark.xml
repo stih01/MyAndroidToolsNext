@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:alpha="0.36" android:color="?attr/matAccentColor" android:state_checked="true" />
+    <item android:color="@color/obsidian_dark_switch_track_off" />
+</selector>
+

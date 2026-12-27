@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/selectableItemBackground"
+    android:gravity="center_vertical"
+    android:minHeight="48dp"
+    android:orientation="horizontal"
+    android:paddingHorizontal="14dp"
+    android:paddingVertical="10dp">
+
+    <TextView
+        android:id="@+id/name"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="2"
+        android:textColor="?attr/matTextPrimaryColor"
+        android:textSize="15sp"
+        tools:text="Boot Completed" />
+
+    <TextView
+        android:id="@+id/disabled_num"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:fontFamily="sans-serif-medium"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end|center_vertical"
+        android:minWidth="28dp"
+        android:textColor="?attr/matDisabledCountColor"
+        android:textSize="14.5sp"
+        tools:text="3" />
+
+    <TextView
+        android:id="@+id/total_num"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:fontFeatureSettings="tnum"
+        android:gravity="end|center_vertical"
+        android:minWidth="34dp"
+        android:textColor="?attr/matTextSecondaryColor"
+        android:textSize="14.5sp"
+        tools:text="42" />
+
+</LinearLayout>
