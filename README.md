@@ -1,4 +1,4 @@
-# MyAndroidToolsPro (`myandroidtools.next`)
+# MyAndroidTools (`myandroidtools.next`)
 
 **Версия:** `2.0.0` · **Android:** 11+ (API 30–37) · **ABI:** `arm64-v8a` · **Языки:** Русский, English
 
@@ -16,8 +16,8 @@
 - **Управление приложениями** — просмотр информации, `AndroidManifest.xml`, очистка кэша/данных, резервное копирование и восстановление списка отключённых компонентов.
 - **Данные приложений (Root)** — просмотр и редактирование `SharedPreferences` и таблиц SQLite.
 - **Диагностика** — процессы, UID, журналы (`logcat`), определение текущей Activity/Fragment (поверх других окон).
-- **Оформление** — светлая и тёмная темы, выбор цветового акцента (Мятный / Синий / Графитовый).
-- **Обновления и обратная связь** — проверка обновлений по HTTPS JSON-манифесту и диалог отправки отчётов о сбоях.
+- **Оформление** — светлая и тёмная темы, выбор цветового акцента (Мятный / Синий).
+- **Обновления и обратная связь** — проверка обновлений по HTTPS JSON-манифесту и диалог отправки отчётов о сбоях (с возможностью прикрепить скриншот).
 
 ## Требования
 
@@ -38,12 +38,13 @@ release.storeFile=/path/to/keystore.jks
 release.storePassword=...
 release.keyAlias=...
 release.keyPassword=...
-web3forms.accessKey=...
+report.baseUrl=https://your-report-server.example
+report.apiToken=...
 update.manifestUrl=https://example.com/update.json
 ```
 
 - Если `release.*` заданы, `assembleRelease` автоматически подписывает APK (с R8 `minifyEnabled` + `shrinkResources`) и копирует `MyAndroidToolsNext_<versionName>.apk` и `mapping_<versionName>.txt` в `output/`.
-- Если `web3forms.accessKey` не задан — отчёт об ошибке доступен через «Поделиться» и «Скопировать».
+- Если `report.baseUrl` не задан — отчёт об ошибке доступен только через «Поделиться» и «Скопировать» (`report.apiToken` опционален).
 - Если `update.manifestUrl` не задан — проверка обновлений отключена.
 
 > **Примечание:** у `debug`-сборки фиксированный `versionCode = 2100000000`, а у `release` — дата `yyyyMMddHH`. Перед установкой release поверх debug удалите debug-версию.
@@ -52,7 +53,7 @@ update.manifestUrl=https://example.com/update.json
 
 Форк создан на основе открытого исходного кода [wangqi060934/MyAndroidToolsPro](https://github.com/wangqi060934/MyAndroidToolsPro) (`cn.wq.myandroidtoolspro`), опубликованного под лицензией **The Unlicense** (общественное достояние).
 
-Данный проект распространяется под той же лицензией — подробности в файле [LICENSE](LICENSE).
+Данный форк распространяется под лицензией **MIT** — подробности в файле [LICENSE](LICENSE).
 
 ---
 
@@ -72,8 +73,8 @@ A maintained fork of the open-source [wangqi060934/MyAndroidToolsPro](https://gi
 - **App management** — app details, `AndroidManifest.xml` viewer, cache/data clearing, backup and restore of disabled component lists.
 - **App data (Root)** — browse and edit `SharedPreferences` and SQLite tables.
 - **Runtime tools** — processes, UID list, `logcat` viewer, and current Activity/Fragment overlay.
-- **Theming** — light and dark themes with selectable accent colors (Mint / Blue / Graphite).
-- **Updates & feedback** — HTTPS JSON update checker and built-in crash/feedback dialog.
+- **Theming** — light and dark themes with selectable accent colors (Mint / Blue).
+- **Updates & feedback** — HTTPS JSON update checker and built-in crash/feedback dialog (with optional screenshot attachment).
 
 ## Requirements
 
@@ -91,11 +92,12 @@ release.storeFile=/path/to/keystore.jks
 release.storePassword=...
 release.keyAlias=...
 release.keyPassword=...
-web3forms.accessKey=...
+report.baseUrl=https://your-report-server.example
+report.apiToken=...
 update.manifestUrl=https://example.com/update.json
 ```
 
-When signing keys are configured, `assembleRelease` produces a signed, R8-minified APK and copies `MyAndroidToolsNext_<versionName>.apk` and `mapping_<versionName>.txt` into `output/`.
+When signing keys are configured, `assembleRelease` produces a signed, R8-minified APK and copies `MyAndroidToolsNext_<versionName>.apk` and `mapping_<versionName>.txt` into `output/`. If `report.baseUrl` is not set, feedback falls back to Share / Copy (`report.apiToken` is optional). If `update.manifestUrl` is not set, update checking is disabled.
 
 > **Note:** `debug` builds use a fixed `versionCode = 2100000000`, while `release` builds use `yyyyMMddHH`. Uninstall the debug build before installing release.
 
@@ -103,4 +105,4 @@ When signing keys are configured, `assembleRelease` produces a signed, R8-minifi
 
 Forked from [wangqi060934/MyAndroidToolsPro](https://github.com/wangqi060934/MyAndroidToolsPro) (`cn.wq.myandroidtoolspro`), released into the public domain under **The Unlicense**.
 
-This project is distributed under the same license — see [LICENSE](LICENSE).
+This fork is distributed under the **MIT License** — see [LICENSE](LICENSE).

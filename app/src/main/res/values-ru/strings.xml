@@ -344,9 +344,9 @@
     <string name="update_check_button">Проверить обновления</string>
     <string name="update_checking">Проверка…</string>
     <string name="update_available_title">Доступна версия %s</string>
-    <string name="update_available_message">На форуме 4PDA доступна новая версия приложения.</string>
+    <string name="update_available_message">На GitHub доступна новая версия приложения.</string>
     <string name="update_whats_new">Что нового</string>
-    <string name="update_open_4pda">Открыть 4PDA</string>
+    <string name="update_open_github">Открыть GitHub</string>
     <string name="update_later">Позже</string>
     <string name="update_skip_version">Пропустить</string>
     <string name="update_up_to_date">Установлена последняя версия</string>

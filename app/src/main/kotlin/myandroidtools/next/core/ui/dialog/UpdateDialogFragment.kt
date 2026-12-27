@@ -13,7 +13,7 @@ import myandroidtools.next.core.system.UpdateCheckerHelper.UpdateInfo
 
 /**
  * Диалог уведомления о выходе новой версии с локализованным списком изменений
- * и переходом на страницу загрузки (4PDA).
+ * и переходом на страницу загрузки (GitHub).
  */
 class UpdateDialogFragment : DialogFragment() {
 
@@ -37,7 +37,7 @@ class UpdateDialogFragment : DialogFragment() {
         return AlertDialog.Builder(ctx)
             .setTitle(getString(R.string.update_available_title, version))
             .setView(view)
-            .setPositiveButton(R.string.update_open_4pda) { _, _ ->
+            .setPositiveButton(R.string.update_open_github) { _, _ ->
                 if (!UpdateCheckerHelper.openDownloadPage(ctx, url)) {
                     Toast.makeText(ctx, R.string.update_open_failed, Toast.LENGTH_SHORT).show()
                 }
