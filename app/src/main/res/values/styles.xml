@@ -11,6 +11,7 @@
         <item name="android:windowDisablePreview">true</item>
         <item name="actionModeBackground">@drawable/bg_header_aurora_vertical</item>
         <item name="actionModeStyle">@style/ObsidianActionMode</item>
+        <item name="actionModeCloseDrawable">@drawable/ic_arrow_back_white_24dp</item>
         <item name="android:windowBackground">@color/obsidian_light_bg</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>
         <item name="android:statusBarColor">@color/obsidian_light_header_grad_start</item>
@@ -42,6 +43,7 @@
         <item name="matDisabledCountColor">@color/obsidian_light_disabled</item>
         <item name="matAccentColor">@color/obsidian_light_accent</item>
         <item name="matOnAccentColor">@android:color/white</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_light_accent</item>
         <item name="matDangerBgColor">@color/obsidian_light_danger_bg</item>
         <item name="matDangerBorderColor">@color/obsidian_light_danger_border</item>
         <item name="matDangerTextColor">@color/obsidian_light_disabled</item>
@@ -54,6 +56,7 @@
         <item name="listPopupWindowStyle">@style/ObsidianListPopupWindow.Light</item>
         <item name="matProgressDrawable">@drawable/progress</item>
         <item name="matLogoDrawable">@mipmap/ic_launcher</item>
+        <item name="matDrawerLogoRingColor">@color/drawer_logo_ring_light</item>
     </style>
 
     <style name="AppTheme" parent="AppBaseTheme" />
@@ -90,6 +93,7 @@
         <item name="matHeaderTabActiveColor">@color/obsidian_blue_header_text</item>
         <item name="matHeaderTabIndicatorColor">@color/obsidian_blue_header_tab_indicator</item>
         <item name="matAccentColor">@color/obsidian_blue_light_accent</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_blue_light_accent</item>
         <item name="alertDialogTheme">@style/ObsidianAlertDialog.Light.Blue</item>
         <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Light.Blue</item>
         <item name="matProgressDrawable">@drawable/progress_blue</item>
@@ -103,37 +107,6 @@
         <item name="android:activityCloseExitAnimation">@anim/slide_out_top</item>
     </style>
 
-    <style name="AppBaseTheme.Graphite" parent="AppBaseTheme">
-        <item name="colorPrimary">@color/obsidian_graphite_light_accent</item>
-        <item name="colorPrimaryDark">@color/obsidian_graphite_light_header_grad_start</item>
-        <item name="android:colorPrimaryDark">@color/obsidian_graphite_light_header_grad_start</item>
-        <item name="colorAccent">@color/obsidian_graphite_light_accent</item>
-        <item name="colorControlActivated">@color/obsidian_graphite_light_accent</item>
-        <item name="android:statusBarColor">@color/obsidian_graphite_light_header_grad_start</item>
-        <item name="matTintBgColor">@color/obsidian_graphite_light_tint_bg</item>
-        <item name="matTintBorderColor">@color/obsidian_graphite_light_tint_border</item>
-        <item name="matTintTextColor">@color/obsidian_graphite_light_tint_text</item>
-        <item name="matHeaderGradStartColor">@color/obsidian_graphite_light_header_grad_start</item>
-        <item name="matHeaderGradCenterColor">@color/obsidian_graphite_light_header_grad_center</item>
-        <item name="matHeaderGradEndColor">@color/obsidian_graphite_light_header_grad_end</item>
-        <item name="matHeaderTextColor">@color/obsidian_header_text</item>
-        <item name="matHeaderSubtextColor">@color/obsidian_graphite_header_subtext</item>
-        <item name="matHeaderTabActiveColor">@color/obsidian_header_text</item>
-        <item name="matHeaderTabIndicatorColor">@color/obsidian_graphite_header_tab_indicator</item>
-        <item name="matAccentColor">@color/obsidian_graphite_light_accent</item>
-        <item name="alertDialogTheme">@style/ObsidianAlertDialog.Light.Graphite</item>
-        <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Light.Graphite</item>
-        <item name="matProgressDrawable">@drawable/progress_graphite</item>
-        <item name="matLogoDrawable">@drawable/ic_logo_graphite</item>
-    </style>
-
-    <style name="AppTheme.Graphite" parent="AppBaseTheme.Graphite" />
-
-    <style name="AppTheme.Graphite.AppInfoTheme" parent="AppTheme.Graphite">
-        <item name="android:activityOpenEnterAnimation">@anim/slide_in_bottom</item>
-        <item name="android:activityCloseExitAnimation">@anim/slide_out_top</item>
-    </style>
-
 
     <style name="AppBaseThemeDark" parent="Theme.AppCompat.NoActionBar">
         <item name="colorPrimary">@color/obsidian_dark_accent</item>
@@ -143,6 +116,7 @@
         <item name="colorAccent">@color/obsidian_dark_accent</item>
         <item name="actionModeBackground">@drawable/bg_header_aurora_vertical</item>
         <item name="actionModeStyle">@style/ObsidianActionMode</item>
+        <item name="actionModeCloseDrawable">@drawable/ic_arrow_back_white_24dp</item>
         <item name="colorControlActivated">@color/obsidian_dark_accent</item>
         <item name="windowActionModeOverlay">true</item>
         <item name="android:windowDisablePreview">true</item>
@@ -177,7 +151,8 @@
         <item name="matPillIdleBgColor">@color/obsidian_dark_border</item>
         <item name="matDisabledCountColor">@color/obsidian_dark_disabled</item>
         <item name="matAccentColor">@color/obsidian_dark_accent</item>
-        <item name="matOnAccentColor">#042F2E</item>
+        <item name="matOnAccentColor">@color/obsidian_dark_on_accent</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_dark_tint_bg</item>
         <item name="matDangerBgColor">@color/obsidian_dark_danger_bg</item>
         <item name="matDangerBorderColor">@color/obsidian_dark_danger_border</item>
         <item name="matDangerTextColor">@color/obsidian_dark_disabled</item>
@@ -190,6 +165,7 @@
         <item name="listPopupWindowStyle">@style/ObsidianListPopupWindow.Dark</item>
         <item name="matProgressDrawable">@drawable/progress_dark</item>
         <item name="matLogoDrawable">@mipmap/ic_launcher_dark</item>
+        <item name="matDrawerLogoRingColor">@color/drawer_logo_ring_dark</item>
     </style>
 
     <style name="AppBaseThemeDark.Blue" parent="AppBaseThemeDark">
@@ -211,6 +187,7 @@
         <item name="matHeaderTabIndicatorColor">@color/obsidian_blue_header_tab_indicator</item>
         <item name="matAccentColor">@color/obsidian_blue_dark_accent</item>
         <item name="matOnAccentColor">@color/obsidian_blue_dark_on_accent</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_blue_dark_tint_bg</item>
         <item name="alertDialogTheme">@style/ObsidianAlertDialog.Dark.Blue</item>
         <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Dark.Blue</item>
         <item name="matProgressDrawable">@drawable/progress_blue_dark</item>
@@ -220,38 +197,6 @@
     <style name="AppThemeDark.Blue" parent="AppBaseThemeDark.Blue" />
 
     <style name="AppThemeDark.Blue.AppInfoTheme" parent="AppThemeDark.Blue">
-        <item name="android:activityOpenEnterAnimation">@anim/slide_in_bottom</item>
-        <item name="android:activityCloseExitAnimation">@anim/slide_out_top</item>
-    </style>
-
-    <style name="AppBaseThemeDark.Graphite" parent="AppBaseThemeDark">
-        <item name="colorPrimary">@color/obsidian_graphite_dark_accent</item>
-        <item name="colorPrimaryDark">@color/obsidian_graphite_dark_header_grad_start</item>
-        <item name="android:colorPrimaryDark">@color/obsidian_graphite_dark_header_grad_start</item>
-        <item name="colorAccent">@color/obsidian_graphite_dark_accent</item>
-        <item name="colorControlActivated">@color/obsidian_graphite_dark_accent</item>
-        <item name="android:statusBarColor">@color/obsidian_graphite_dark_header_grad_start</item>
-        <item name="matTintBgColor">@color/obsidian_graphite_dark_tint_bg</item>
-        <item name="matTintBorderColor">@color/obsidian_graphite_dark_tint_border</item>
-        <item name="matTintTextColor">@color/obsidian_graphite_dark_tint_text</item>
-        <item name="matHeaderGradStartColor">@color/obsidian_graphite_dark_header_grad_start</item>
-        <item name="matHeaderGradCenterColor">@color/obsidian_graphite_dark_header_grad_center</item>
-        <item name="matHeaderGradEndColor">@color/obsidian_graphite_dark_header_grad_end</item>
-        <item name="matHeaderTextColor">@color/obsidian_header_text</item>
-        <item name="matHeaderSubtextColor">@color/obsidian_graphite_header_subtext</item>
-        <item name="matHeaderTabActiveColor">@color/obsidian_header_text</item>
-        <item name="matHeaderTabIndicatorColor">@color/obsidian_graphite_header_tab_indicator</item>
-        <item name="matAccentColor">@color/obsidian_graphite_dark_accent</item>
-        <item name="matOnAccentColor">@color/obsidian_graphite_dark_on_accent</item>
-        <item name="alertDialogTheme">@style/ObsidianAlertDialog.Dark.Graphite</item>
-        <item name="android:alertDialogTheme">@style/ObsidianAlertDialog.Dark.Graphite</item>
-        <item name="matProgressDrawable">@drawable/progress_graphite_dark</item>
-        <item name="matLogoDrawable">@drawable/ic_logo_graphite_dark</item>
-    </style>
-
-    <style name="AppThemeDark.Graphite" parent="AppBaseThemeDark.Graphite" />
-
-    <style name="AppThemeDark.Graphite.AppInfoTheme" parent="AppThemeDark.Graphite">
         <item name="android:activityOpenEnterAnimation">@anim/slide_in_bottom</item>
         <item name="android:activityCloseExitAnimation">@anim/slide_out_top</item>
     </style>
@@ -366,6 +311,7 @@
         <item name="matDisabledCountColor">@color/obsidian_light_disabled</item>
         <item name="matAccentColor">@color/obsidian_light_accent</item>
         <item name="matOnAccentColor">@android:color/white</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_light_accent</item>
         <item name="matDangerBgColor">@color/obsidian_light_danger_bg</item>
         <item name="matDangerBorderColor">@color/obsidian_light_danger_border</item>
         <item name="matDangerTextColor">@color/obsidian_light_disabled</item>
@@ -394,7 +340,8 @@
         <item name="matTextSecondaryColor">@color/obsidian_dark_subtext</item>
         <item name="matDisabledCountColor">@color/obsidian_dark_disabled</item>
         <item name="matAccentColor">@color/obsidian_dark_accent</item>
-        <item name="matOnAccentColor">#042F2E</item>
+        <item name="matOnAccentColor">@color/obsidian_dark_on_accent</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_dark_tint_bg</item>
         <item name="matDangerBgColor">@color/obsidian_dark_danger_bg</item>
         <item name="matDangerBorderColor">@color/obsidian_dark_danger_border</item>
         <item name="matDangerTextColor">@color/obsidian_dark_disabled</item>
@@ -407,6 +354,7 @@
         <item name="matTintBorderColor">@color/obsidian_blue_light_tint_border</item>
         <item name="matTintTextColor">@color/obsidian_blue_light_tint_text</item>
         <item name="matAccentColor">@color/obsidian_blue_light_accent</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_blue_light_accent</item>
     </style>
 
     <style name="ObsidianAlertDialog.Dark.Blue" parent="ObsidianAlertDialog.Dark">
@@ -417,25 +365,7 @@
         <item name="matTintTextColor">@color/obsidian_blue_dark_tint_text</item>
         <item name="matAccentColor">@color/obsidian_blue_dark_accent</item>
         <item name="matOnAccentColor">@color/obsidian_blue_dark_on_accent</item>
-    </style>
-
-    <style name="ObsidianAlertDialog.Light.Graphite" parent="ObsidianAlertDialog.Light">
-        <item name="colorAccent">@color/obsidian_graphite_light_accent</item>
-        <item name="colorControlActivated">@color/obsidian_graphite_light_accent</item>
-        <item name="matTintBgColor">@color/obsidian_graphite_light_tint_bg</item>
-        <item name="matTintBorderColor">@color/obsidian_graphite_light_tint_border</item>
-        <item name="matTintTextColor">@color/obsidian_graphite_light_tint_text</item>
-        <item name="matAccentColor">@color/obsidian_graphite_light_accent</item>
-    </style>
-
-    <style name="ObsidianAlertDialog.Dark.Graphite" parent="ObsidianAlertDialog.Dark">
-        <item name="colorAccent">@color/obsidian_graphite_dark_accent</item>
-        <item name="colorControlActivated">@color/obsidian_graphite_dark_accent</item>
-        <item name="matTintBgColor">@color/obsidian_graphite_dark_tint_bg</item>
-        <item name="matTintBorderColor">@color/obsidian_graphite_dark_tint_border</item>
-        <item name="matTintTextColor">@color/obsidian_graphite_dark_tint_text</item>
-        <item name="matAccentColor">@color/obsidian_graphite_dark_accent</item>
-        <item name="matOnAccentColor">@color/obsidian_graphite_dark_on_accent</item>
+        <item name="matPrimaryBtnBgColor">@color/obsidian_blue_dark_tint_bg</item>
     </style>
 
     <style name="ObsidianPopupMenu.Light" parent="Widget.AppCompat.Light.PopupMenu">

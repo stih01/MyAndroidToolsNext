@@ -1,6 +1,7 @@
 package myandroidtools.next.feature.data
 
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.graphics.Paint
@@ -26,6 +27,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.database.sqlite.transaction
 import androidx.core.view.MenuProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -72,6 +74,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
     private var selectedRow = -1
     private var currentPage = 1
     private var totalPage = 0
+    private var totalRows = 0
     private var hasWal = false
     private var directFileAccess = false
     private var loadJob: Job? = null
@@ -367,6 +370,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
 
                 currentPage = result.resolvedPage
                 totalPage = result.totalPage
+                totalRows = result.totalRows
                 progressContainer?.visibility = View.INVISIBLE
                 emptyView?.visibility = View.GONE
                 dataGridParent?.visibility = View.VISIBLE
@@ -374,6 +378,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 (activity as? AppCompatActivity)?.supportActionBar?.subtitle =
                     getString(R.string.db_row_count, result.totalRows)
                 updateFilterBar(result.totalRows)
+                activity?.invalidateOptionsMenu()
 
                 if (totalPage > 1) {
                     totalPageTv?.text = getString(R.string.pre_total_page, totalPage)
@@ -392,9 +397,11 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Load data failed", e)
+                totalRows = 0
                 progressContainer?.visibility = View.INVISIBLE
                 dataGridParent?.visibility = View.GONE
                 updateFilterBar(0)
+                activity?.invalidateOptionsMenu()
                 val message = e.message ?: getString(R.string.spref_load_failed)
                 emptyView?.text = message
                 emptyView?.visibility = View.VISIBLE
@@ -430,21 +437,35 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
 
     private fun deleteFromTable(
         where: String,
+        fallbackLimitClause: String,
         logMessage: String,
         onSuccess: () -> Unit
     ) {
         val sqlTable = tableSqlId ?: return
         val appContext = requireContext().applicationContext
         val targetPath = fullPath
+        val filter = whereClause(queryStatement)
         viewLifecycleOwner.lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    withTempDb(appContext, SQLiteDatabase.OPEN_READWRITE) { db ->
-                        db.delete(sqlTable, where, null)
+                val deleted = withContext(Dispatchers.IO) {
+                    val count = withTempDb(appContext, SQLiteDatabase.OPEN_READWRITE) { db ->
+                        try {
+                            db.delete(sqlTable, where, null)
+                        } catch (e: SQLiteException) {
+                            if (e.message?.contains("rowid", ignoreCase = true) != true) throw e
+                            deleteRowsByPrimaryKey(db, sqlTable, filter, fallbackLimitClause, e)
+                        }
                     }
-                    DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
+                    if (count > 0) {
+                        DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
+                    }
+                    count
                 }
-                onSuccess()
+                if (deleted > 0) {
+                    onSuccess()
+                } else {
+                    startLoadData(queryStatement)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -458,14 +479,114 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         }
     }
 
+    private fun getPrimaryKeyColumns(db: SQLiteDatabase, sqlTable: String): List<String> {
+        val pks = ArrayList<Pair<Int, String>>()
+        db.rawQuery("PRAGMA table_info($sqlTable)", null).use { cursor ->
+            val nameIdx = cursor.getColumnIndexOrThrow("name")
+            val pkIdx = cursor.getColumnIndexOrThrow("pk")
+            while (cursor.moveToNext()) {
+                val pkOrder = cursor.getInt(pkIdx)
+                if (pkOrder > 0) {
+                    pks.add(pkOrder to cursor.getString(nameIdx).orEmpty())
+                }
+            }
+        }
+        return pks.sortedBy { it.first }.map { it.second }
+    }
+
+    private fun deleteRowsByPrimaryKey(
+        db: SQLiteDatabase,
+        sqlTable: String,
+        filter: String,
+        limitClause: String,
+        fallbackCause: SQLiteException
+    ): Int {
+        val pkCols = getPrimaryKeyColumns(db, sqlTable)
+        if (pkCols.isEmpty()) throw fallbackCause
+
+        val selectCols = pkCols.joinToString(", ") { DataFileHelper.quoteSqlId(it) }
+        val rowsToDelete = ArrayList<List<Any?>>()
+        db.rawQuery("SELECT $selectCols FROM $sqlTable$filter $limitClause", null).use { cursor ->
+            while (cursor.moveToNext()) {
+                val keyValues = ArrayList<Any?>(pkCols.size)
+                for (i in pkCols.indices) {
+                    keyValues.add(
+                        when (cursor.getType(i)) {
+                            Cursor.FIELD_TYPE_NULL -> null
+                            Cursor.FIELD_TYPE_INTEGER -> cursor.getLong(i)
+                            Cursor.FIELD_TYPE_FLOAT -> cursor.getDouble(i)
+                            Cursor.FIELD_TYPE_BLOB -> cursor.getBlob(i)
+                            else -> cursor.getString(i)
+                        }
+                    )
+                }
+                rowsToDelete.add(keyValues)
+            }
+        }
+        if (rowsToDelete.isEmpty()) return 0
+
+        var deleted = 0
+        val hasNullKey = rowsToDelete.any { row -> row.any { it == null } }
+        db.transaction {
+            if (!hasNullKey) {
+                val whereClauseSql = pkCols.joinToString(" AND ") { "${DataFileHelper.quoteSqlId(it)} = ?" }
+                compileStatement("DELETE FROM $sqlTable WHERE $whereClauseSql").use { stmt ->
+                    for (row in rowsToDelete) {
+                        stmt.clearBindings()
+                        row.forEachIndexed { idx, value ->
+                            val bindIdx = idx + 1
+                            when (value) {
+                                is Long -> stmt.bindLong(bindIdx, value)
+                                is Double -> stmt.bindDouble(bindIdx, value)
+                                is ByteArray -> stmt.bindBlob(bindIdx, value)
+                                is String -> stmt.bindString(bindIdx, value)
+                                else -> stmt.bindNull(bindIdx)
+                            }
+                        }
+                        deleted += stmt.executeUpdateDelete()
+                    }
+                }
+            } else {
+                for (row in rowsToDelete) {
+                    val parts = ArrayList<String>(pkCols.size)
+                    val args = ArrayList<Any>(pkCols.size)
+                    pkCols.forEachIndexed { idx, col ->
+                        val colId = DataFileHelper.quoteSqlId(col)
+                        val value = row[idx]
+                        if (value == null) {
+                            parts.add("$colId IS NULL")
+                        } else {
+                            parts.add("$colId = ?")
+                            args.add(value)
+                        }
+                    }
+                    compileStatement("DELETE FROM $sqlTable WHERE ${parts.joinToString(" AND ")}").use { stmt ->
+                        args.forEachIndexed { idx, value ->
+                            val bindIdx = idx + 1
+                            when (value) {
+                                is Long -> stmt.bindLong(bindIdx, value)
+                                is Double -> stmt.bindDouble(bindIdx, value)
+                                is ByteArray -> stmt.bindBlob(bindIdx, value)
+                                is String -> stmt.bindString(bindIdx, value)
+                            }
+                        }
+                        deleted += stmt.executeUpdateDelete()
+                    }
+                }
+            }
+        }
+        return deleted
+    }
+
     private fun performDeleteCurrentPage() {
         val sqlTable = tableSqlId ?: return
+        if (totalRows <= 0) return
         if (selectedRow >= 0) {
             clearSelection()
         }
         val offset = (currentPage - 1) * NUM_PER_PAGE
         val where = "rowid IN (SELECT rowid FROM $sqlTable${whereClause(queryStatement)} LIMIT $offset,$NUM_PER_PAGE)"
-        deleteFromTable(where, "Delete current page failed") {
+        deleteFromTable(where, "LIMIT $offset,$NUM_PER_PAGE", "Delete current page failed") {
             Toast.makeText(requireContext(), R.string.db_deleted, Toast.LENGTH_SHORT).show()
             startLoadData(queryStatement)
         }
@@ -480,6 +601,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         menu.findItem(R.id.edit)?.isVisible = hasSelection
         menu.findItem(R.id.delete)?.isVisible = hasSelection
         menu.findItem(R.id.clone)?.isVisible = hasSelection
+        menu.findItem(R.id.delete_current_page)?.isVisible = totalRows > 0
     }
 
     override fun onMenuItemSelected(item: MenuItem): Boolean {
@@ -522,6 +644,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
             }
 
             R.id.delete_current_page -> {
+                if (totalRows <= 0) return true
                 EnsureDialogFragment.newInstance(
                     title = getString(R.string.warning),
                     message = getString(R.string.delete_current_page_warning),
@@ -607,8 +730,12 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         val rowToDelete = selectedRow
         val offset = (currentPage - 1) * NUM_PER_PAGE + rowToDelete - 1
         val where = "rowid = (SELECT rowid FROM $sqlTable${whereClause(queryStatement)} LIMIT 1 OFFSET $offset)"
-        deleteFromTable(where, "Delete row failed") {
+        deleteFromTable(where, "LIMIT 1 OFFSET $offset", "Delete row failed") {
             dataGrid?.deleteLine(rowToDelete)
+            totalRows = (totalRows - 1).coerceAtLeast(0)
+            (activity as? AppCompatActivity)?.supportActionBar?.subtitle =
+                getString(R.string.db_row_count, totalRows)
+            updateFilterBar(totalRows)
             clearSelection()
         }
     }

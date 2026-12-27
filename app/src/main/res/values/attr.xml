@@ -20,9 +20,11 @@
     <attr name="matDisabledCountColor" format="color" />
     <attr name="matAccentColor" format="color" />
     <attr name="matOnAccentColor" format="color" />
+    <attr name="matPrimaryBtnBgColor" format="color" />
     <attr name="matDangerBgColor" format="color" />
     <attr name="matDangerBorderColor" format="color" />
     <attr name="matDangerTextColor" format="color" />
     <attr name="matProgressDrawable" format="reference" />
     <attr name="matLogoDrawable" format="reference" />
+    <attr name="matDrawerLogoRingColor" format="color" />
 </resources>

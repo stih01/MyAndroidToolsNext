@@ -26,6 +26,7 @@ import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.RootUtil
+import myandroidtools.next.debug.DebugPaletteBridge
 
 class MatApp : Application(), Thread.UncaughtExceptionHandler {
     private var mDefaultHandler: Thread.UncaughtExceptionHandler? = null
@@ -80,6 +81,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         mDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(this)
         registerScreenTracker()
+        DebugPaletteBridge.init(this)
     }
 
     private fun registerScreenTracker() {

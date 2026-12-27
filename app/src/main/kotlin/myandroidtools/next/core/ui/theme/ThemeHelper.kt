@@ -11,7 +11,7 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 
 /**
- * Управление цветовым акцентом приложения (Мятный / Синий / Графит) поверх
+ * Управление цветовым акцентом приложения (Мятный / Синий) поверх
  * системного светлого/тёмного режима. Значение кэшируется в памяти при старте
  * процесса в [MatApp.onCreate], чтобы Activity.onCreate не читали диск на main-потоке.
  */
@@ -21,8 +21,7 @@ object ThemeHelper {
 
     enum class Accent(val key: String) {
         MINT("mint"),
-        BLUE("blue"),
-        GRAPHITE("graphite");
+        BLUE("blue");
 
         companion object {
             fun fromKey(key: String?): Accent = entries.firstOrNull { it.key == key } ?: MINT
@@ -58,7 +57,6 @@ object ThemeHelper {
         return when (cachedAccent) {
             Accent.MINT -> if (isDark) R.style.AppThemeDark else R.style.AppTheme
             Accent.BLUE -> if (isDark) R.style.AppThemeDark_Blue else R.style.AppTheme_Blue
-            Accent.GRAPHITE -> if (isDark) R.style.AppThemeDark_Graphite else R.style.AppTheme_Graphite
         }
     }
 
@@ -67,7 +65,6 @@ object ThemeHelper {
         return when (cachedAccent) {
             Accent.MINT -> if (isDark) R.style.AppBaseThemeDark else R.style.AppBaseTheme
             Accent.BLUE -> if (isDark) R.style.AppBaseThemeDark_Blue else R.style.AppBaseTheme_Blue
-            Accent.GRAPHITE -> if (isDark) R.style.AppBaseThemeDark_Graphite else R.style.AppBaseTheme_Graphite
         }
     }
 
@@ -76,7 +73,6 @@ object ThemeHelper {
         return when (cachedAccent) {
             Accent.MINT -> if (isDark) R.style.AppThemeDark_AppInfoTheme else R.style.AppTheme_AppInfoTheme
             Accent.BLUE -> if (isDark) R.style.AppThemeDark_Blue_AppInfoTheme else R.style.AppTheme_Blue_AppInfoTheme
-            Accent.GRAPHITE -> if (isDark) R.style.AppThemeDark_Graphite_AppInfoTheme else R.style.AppTheme_Graphite_AppInfoTheme
         }
     }
 
@@ -85,7 +81,6 @@ object ThemeHelper {
         return when (cachedAccent) {
             Accent.MINT -> if (isDark) R.mipmap.ic_launcher_dark else R.mipmap.ic_launcher
             Accent.BLUE -> if (isDark) R.drawable.ic_logo_blue_dark else R.drawable.ic_logo_blue
-            Accent.GRAPHITE -> if (isDark) R.drawable.ic_logo_graphite_dark else R.drawable.ic_logo_graphite
         }
     }
 
@@ -94,7 +89,6 @@ object ThemeHelper {
         return when (cachedAccent) {
             Accent.MINT -> if (isDark) R.drawable.progress_dark else R.drawable.progress
             Accent.BLUE -> if (isDark) R.drawable.progress_blue_dark else R.drawable.progress_blue
-            Accent.GRAPHITE -> if (isDark) R.drawable.progress_graphite_dark else R.drawable.progress_graphite
         }
     }
 

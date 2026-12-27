@@ -2,6 +2,7 @@ package myandroidtools.next.feature.data
 
 import android.app.Dialog
 import android.content.ContentValues
+import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -13,6 +14,7 @@ import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -96,6 +98,10 @@ class TableEditDialogFragment : DialogFragment() {
             .create()
 
         dialog.setOnShowListener {
+            dialog.window?.clearFlags(
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+            )
             val saveBtn = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
             saveBtn?.isEnabled = false
             saveBtn?.setOnClickListener {
@@ -173,6 +179,7 @@ class TableEditDialogFragment : DialogFragment() {
                 content.removeAllViews()
 
                 val (columns, bitmaps, byteCounts) = prepared
+                var firstEditableInput: EditText? = null
                 columns.forEachIndexed { index, schema ->
                     val card = inflater.inflate(R.layout.item_table_edit_field, content, false)
                     val colNameView = card.findViewById<TextView>(R.id.col_name)
@@ -243,6 +250,8 @@ class TableEditDialogFragment : DialogFragment() {
                         if (readOnlyPk) {
                             colInput.isEnabled = false
                             colInput.alpha = 0.65f
+                        } else if (firstEditableInput == null) {
+                            firstEditableInput = colInput
                         }
                         fieldBindings.add(
                             FieldBinding(
@@ -260,6 +269,18 @@ class TableEditDialogFragment : DialogFragment() {
                 progressArea.visibility = View.GONE
                 scrollContent.visibility = View.VISIBLE
                 saveBtn?.isEnabled = true
+
+                if (isAddMode) {
+                    firstEditableInput?.let { input ->
+                        input.requestFocus()
+                        input.post {
+                            if (!isAdded) return@post
+                            val imm = requireContext().getSystemService(Context.INPUT_METHOD_SERVICE)
+                                as? InputMethodManager
+                            imm?.showSoftInput(input, InputMethodManager.SHOW_IMPLICIT)
+                        }
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

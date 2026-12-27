@@ -14,7 +14,7 @@
                 android:gravity="center">
                 <shape android:shape="rectangle">
                     <corners android:radius="1dp" />
-                    <solid android:color="?attr/matOnAccentColor" />
+                    <solid android:color="@color/obsidian_dark_bg" />
                 </shape>
             </item>
         </layer-list>

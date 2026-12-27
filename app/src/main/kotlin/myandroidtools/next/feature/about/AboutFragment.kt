@@ -104,7 +104,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         rootView.findViewById<Button>(R.id.report_issue)?.setOnClickListener(this)
 
         // Иконка в шапке: зависит и от системного ночного режима, и от выбранного
-        // цветового акцента (Мятный / Синий / Графит). Иконку лаунчера держим единой,
+        // цветового акцента (Мятный / Синий). Иконку лаунчера держим единой,
         // поэтому внутри приложения логотип переключаем кодом.
         val isDark = UiUtils.isSystemNightMode(mContext!!)
         val iconView = rootView.findViewById<ImageView>(R.id.icon)
@@ -146,14 +146,6 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 R.id.accent_blue_label,
                 R.color.obsidian_blue_dark_accent,
                 R.color.obsidian_blue_light_accent
-            ),
-            AccentOption(
-                ThemeHelper.Accent.GRAPHITE,
-                R.id.accent_graphite,
-                R.id.accent_graphite_dot,
-                R.id.accent_graphite_label,
-                R.color.obsidian_graphite_dark_accent,
-                R.color.obsidian_graphite_light_accent
             )
         )
 
