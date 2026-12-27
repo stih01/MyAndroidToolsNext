@@ -3,12 +3,8 @@
     android:height="24dp"
     android:viewportWidth="24.0"
     android:viewportHeight="24.0">
-    <!-- Tonal «Стоп» (полупрозрачный круг + скруглённый квадрат) -->
-    <path
-        android:fillAlpha="0.14"
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M12,2A10,10 0 1,0 12,22A10,10 0 1,0 12,2Z" />
+    <!-- Чистый скруглённый квадрат «Стоп» -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M10.05,8.25H13.95A1.8,1.8 0 0,1 15.75,10.05V13.95A1.8,1.8 0 0,1 13.95,15.75H10.05A1.8,1.8 0 0,1 8.25,13.95V10.05A1.8,1.8 0 0,1 10.05,8.25Z" />
+        android:pathData="M8.2,5H15.8A3.2,3.2 0 0,1 19,8.2V15.8A3.2,3.2 0 0,1 15.8,19H8.2A3.2,3.2 0 0,1 5,15.8V8.2A3.2,3.2 0 0,1 8.2,5Z" />
 </vector>
