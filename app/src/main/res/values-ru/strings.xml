@@ -98,7 +98,7 @@
     <string name="refresh">Обновить</string>
     <string name="restore">Восстановление</string>
     <string name="running_in_background">Запущенные в фоновом режиме в настоящее время</string>
-    <string name="disabled_by_default_in_manifest">Выключен по умолчанию в манифесте (или включён вручную)</string>
+    <string name="disabled_by_default_in_manifest">По умолчанию выключен в манифесте</string>
     <string name="running_info">ЗАПУСК</string>
     <string name="save">Сохранить</string>
     <string name="search">Поиск</string>

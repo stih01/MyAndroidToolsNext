@@ -139,7 +139,7 @@
     <string name="enabled">Enabled</string>
     <string name="disabled">Disabled</string>
     <string name="running_in_background">Running in background currently</string>
-    <string name="disabled_by_default_in_manifest">Disabled by default in manifest (or enabled manually)</string>
+    <string name="disabled_by_default_in_manifest">Disabled by default in manifest</string>
     <string name="add">Add</string>
     <string name="clone_record">Clone record</string>
     <string name="delete_current_page">Delete current page</string>
