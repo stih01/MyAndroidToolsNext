@@ -6,8 +6,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.TypedValue
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorInt
@@ -17,6 +20,8 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnAttach
+import androidx.fragment.app.Fragment
 import myandroidtools.next.R
 import kotlin.math.max
 
@@ -44,7 +49,8 @@ object UiUtils {
      * Применяет отступы системных панелей в режиме edge-to-edge (Android 15+ / targetSdk 35+):
      * - [statusBarSpacer] растягивается до высоты статус-бара (чтобы фон шапки не заезжал под часы);
      * - [headerContainer] получает боковые отступы выреза/навигации;
-     * - [contentContainer] получает боковые и нижний отступы (учитывая IME при [handleIme]).
+     * - [contentContainer] получает нижний отступ (учитывая IME при [handleIme]) и, если задан
+     *   [applyHorizontalPaddingToContent], боковые отступы выреза/навигации.
      */
     @JvmStatic
     fun applySystemBarInsets(
@@ -54,9 +60,12 @@ object UiUtils {
         statusBarSpacer: View?,
         headerContainer: View?,
         contentContainer: View?,
-        handleIme: Boolean = false
+        handleIme: Boolean = false,
+        applyHorizontalPaddingToContent: Boolean = true
     ) {
         syncSystemBarAppearance(activity, isDark)
+        val headerPad = headerContainer?.let { PaddingSnapshot.capture(it) }
+        val contentPad = contentContainer?.let { PaddingSnapshot.capture(it) }
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
@@ -75,11 +84,103 @@ object UiUtils {
                     statusBarSpacer.layoutParams = lp
                 }
             }
-            headerContainer?.setPadding(bars.left, 0, bars.right, 0)
-            contentContainer?.setPadding(bars.left, 0, bars.right, bottom)
+            if (headerContainer != null && headerPad != null) {
+                headerContainer.setPadding(
+                    headerPad.left + bars.left,
+                    headerPad.top,
+                    headerPad.right + bars.right,
+                    headerPad.bottom
+                )
+            }
+            if (contentContainer != null && contentPad != null) {
+                val hLeft = if (applyHorizontalPaddingToContent) bars.left else 0
+                val hRight = if (applyHorizontalPaddingToContent) bars.right else 0
+                contentContainer.setPadding(
+                    contentPad.left + hLeft,
+                    contentPad.top,
+                    contentPad.right + hRight,
+                    contentPad.bottom + bottom
+                )
+            }
             insets
         }
-        ViewCompat.requestApplyInsets(rootView)
+        requestApplyInsetsWhenAttached(rootView)
+    }
+
+    /**
+     * Разделяет горизонтальные insets (вырез камеры / боковая панель навигации в landscape) внутри
+     * фрагмента: цветная шапка ([component_header_container] или сам [toolbar]) сохраняет фоновую
+     * заливку во всю ширину экрана и получает внутренние боковые отступы, а содержимое под ней —
+     * собственные боковые отступы с сохранением исходного XML-padding.
+     */
+    @JvmStatic
+    fun applyFragmentEdgeToEdgeInsets(rootView: View, toolbar: View?) {
+        val componentHeader = rootView.findViewById<View?>(R.id.component_header_container)
+        val headerTarget = componentHeader ?: toolbar
+        val headerRow: View? = when {
+            componentHeader != null && componentHeader.parent === rootView -> componentHeader
+            toolbar != null -> findDirectChild(rootView, toolbar)
+            else -> null
+        }
+
+        val targets = ArrayList<Pair<View, PaddingSnapshot>>()
+        if (headerTarget != null) {
+            targets.add(headerTarget to PaddingSnapshot.capture(headerTarget))
+        }
+        if (rootView is ViewGroup) {
+            for (i in 0 until rootView.childCount) {
+                val child = rootView.getChildAt(i)
+                if (child !== headerRow && child !== headerTarget) {
+                    targets.add(child to PaddingSnapshot.capture(child))
+                }
+            }
+        }
+        if (targets.isEmpty()) return
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            for ((view, init) in targets) {
+                view.setPadding(
+                    init.left + bars.left,
+                    init.top,
+                    init.right + bars.right,
+                    init.bottom
+                )
+            }
+            insets
+        }
+        requestApplyInsetsWhenAttached(rootView)
+    }
+
+    @JvmStatic
+    fun requestApplyInsetsWhenAttached(view: View) {
+        view.doOnAttach { ViewCompat.requestApplyInsets(it) }
+    }
+
+    private fun findDirectChild(root: View, descendant: View): View? {
+        var current: View? = descendant
+        while (current != null && current.parent !== root) {
+            current = current.parent as? View
+        }
+        return current
+    }
+
+    private data class PaddingSnapshot(
+        val left: Int,
+        val top: Int,
+        val right: Int,
+        val bottom: Int
+    ) {
+        companion object {
+            fun capture(v: View) = PaddingSnapshot(
+                v.paddingLeft,
+                v.paddingTop,
+                v.paddingRight,
+                v.paddingBottom
+            )
+        }
     }
 
     /**
@@ -115,6 +216,8 @@ object UiUtils {
         return ContextCompat.getColor(context, R.color.obsidian_light_subtext)
     }
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     /** Копирует текст в системный буфер обмена и при необходимости показывает toast. */
     @JvmStatic
     fun copyToClipboard(
@@ -126,7 +229,65 @@ object UiUtils {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
         clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
         if (toastRes != null) {
-            Toast.makeText(context, toastRes, Toast.LENGTH_SHORT).show()
+            showToast(context, toastRes, Toast.LENGTH_SHORT)
         }
     }
+
+    /**
+     * Безопасно показывает Toast по строковому ресурсу на главном потоке.
+     * Использует [Context.getApplicationContext]; при null-контексте ничего не делает.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun showToast(
+        context: Context?,
+        @StringRes resId: Int,
+        duration: Int = Toast.LENGTH_SHORT
+    ) {
+        val appContext = context?.applicationContext ?: return
+        showToastOnMain(appContext, appContext.getString(resId), duration)
+    }
+
+    /**
+     * Безопасно показывает текстовый Toast на главном потоке.
+     * При null-контексте или пустом сообщении ничего не делает.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun showToast(
+        context: Context?,
+        message: CharSequence?,
+        duration: Int = Toast.LENGTH_SHORT
+    ) {
+        if (message.isNullOrEmpty()) return
+        val appContext = context?.applicationContext ?: return
+        showToastOnMain(appContext, message, duration)
+    }
+
+    private fun showToastOnMain(appContext: Context, message: CharSequence, duration: Int) {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            Toast.makeText(appContext, message, duration).show()
+        } else {
+            mainHandler.post {
+                Toast.makeText(appContext, message, duration).show()
+            }
+        }
+    }
+}
+
+/**
+ * Показывает Toast из фрагмента только пока он прикреплён (`isAdded && context != null`),
+ * защищая от [IllegalStateException] при завершении фоновых задач после ухода с экрана.
+ */
+fun Fragment.showToast(@StringRes resId: Int, duration: Int = Toast.LENGTH_SHORT) {
+    val ctx = context?.takeIf { isAdded } ?: return
+    UiUtils.showToast(ctx, resId, duration)
+}
+
+/**
+ * Показывает текстовый Toast из фрагмента только пока он прикреплён (`isAdded && context != null`).
+ */
+fun Fragment.showToast(message: CharSequence?, duration: Int = Toast.LENGTH_SHORT) {
+    val ctx = context?.takeIf { isAdded } ?: return
+    UiUtils.showToast(ctx, message, duration)
 }

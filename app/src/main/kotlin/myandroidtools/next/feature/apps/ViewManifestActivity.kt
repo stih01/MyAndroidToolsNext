@@ -17,7 +17,6 @@ import android.webkit.WebViewClient
 import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ProgressBar
-import android.widget.Toast
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.Toolbar
 import androidx.core.view.MenuProvider
@@ -26,6 +25,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.ui.theme.UiUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -34,7 +34,6 @@ import org.xmlpull.v1.XmlPullParser
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.R
 import myandroidtools.next.core.system.AppLog
-import myandroidtools.next.core.ui.theme.UiUtils
 import myandroidtools.next.feature.components.ComponentInspector
 
 class ViewManifestActivity : BaseActivity() {
@@ -190,11 +189,7 @@ class ViewManifestActivity : BaseActivity() {
                 val xmlContent = withContext(Dispatchers.IO) { readManifest() }
                 if (isFinishing) return@launch
                 if (xmlContent == null) {
-                    Toast.makeText(
-                        this@ViewManifestActivity,
-                        R.string.operation_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    UiUtils.showToast(this@ViewManifestActivity, R.string.operation_failed)
                     finish()
                     return@launch
                 }
@@ -223,11 +218,7 @@ class ViewManifestActivity : BaseActivity() {
                 throw e
             } catch (_: Throwable) {
                 if (isFinishing) return@launch
-                Toast.makeText(
-                    this@ViewManifestActivity,
-                    R.string.operation_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
+                UiUtils.showToast(this@ViewManifestActivity, R.string.operation_failed)
                 finish()
             }
         }
@@ -235,7 +226,7 @@ class ViewManifestActivity : BaseActivity() {
 
     private fun buildManifestHtml(escapedXml: String, dark: Boolean): String {
         val bg = if (dark) "#2E2E2E" else "#FFFFFF"
-        val stripeBg = if (dark) "#383838" else "#FAFAFA"
+        val gutterBorder = if (dark) "rgba(255, 255, 255, 0.08)" else "rgba(15, 23, 42, 0.09)"
         val lineNumColor = if (dark) "#7B8794" else "#94A3B8"
         val tagColor = when (ThemeHelper.getAccent()) {
             ThemeHelper.Accent.BLUE -> if (dark) "#6F9BB1" else "#175E83"
@@ -253,12 +244,42 @@ class ViewManifestActivity : BaseActivity() {
                 <script src="./run_prettify.js"></script>
                 <style>
                     body { margin: 0; background: $bg; color: $textColor; font-family: monospace; }
-                    pre.prettyprint { margin: 0; padding: 8px 0; border: 0; background: $bg; font-size: 12.5px; line-height: 1.5; }
-                    ol.linenums { margin: 0; padding-left: 44px; }
-                    li.L0, li.L1, li.L2, li.L3, li.L4, li.L5, li.L6, li.L7, li.L8, li.L9 {
-                        color: $lineNumColor; list-style-type: decimal; padding-right: 12px;
+                    pre.prettyprint {
+                        display: inline-block;
+                        min-width: 100%;
+                        margin: 0;
+                        padding: 8px 0;
+                        border: 0;
+                        background: $bg;
+                        font-size: 12.5px;
+                        line-height: 1.5;
                     }
-                    li.L1, li.L3, li.L5, li.L7, li.L9 { background: $stripeBg; }
+                    ol.linenums {
+                        margin: 0;
+                        padding: 0;
+                        list-style: none;
+                        counter-reset: linenum;
+                    }
+                    ol.linenums li {
+                        counter-increment: linenum;
+                        position: relative;
+                        padding: 0 12px 0 58px;
+                        background: transparent;
+                    }
+                    ol.linenums li::before {
+                        content: counter(linenum);
+                        position: absolute;
+                        left: 0;
+                        top: 0;
+                        bottom: 0;
+                        width: 48px;
+                        box-sizing: border-box;
+                        padding: 0 8px 0 4px;
+                        text-align: right;
+                        color: $lineNumColor;
+                        border-right: 1px solid $gutterBorder;
+                        user-select: none;
+                    }
                     .tag { color: $tagColor; font-weight: 600; }
                     .atn { color: $attrNameColor; }
                     .atv { color: $attrValColor; }

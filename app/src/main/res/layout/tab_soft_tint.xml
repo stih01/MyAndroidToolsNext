@@ -28,8 +28,10 @@
         android:duplicateParentState="true"
         android:fontFamily="sans-serif-medium"
         android:fontFeatureSettings="tnum"
+        android:gravity="center"
         android:maxLines="1"
-        android:paddingHorizontal="5dp"
+        android:minWidth="22dp"
+        android:paddingHorizontal="6dp"
         android:paddingVertical="1.5dp"
         android:textSize="14sp"
         android:visibility="gone" />

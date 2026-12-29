@@ -20,7 +20,6 @@ import android.view.View
 import android.widget.Button
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.database.sqlite.transaction
@@ -218,13 +217,13 @@ class HandleDialogFragment : DialogFragment() {
                 ?: appContext.packageManager.getLaunchIntentForPackage(pkg)
             if (startIntent == null) {
                 setActionButtonEnabled(openBtn, false)
-                Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                UiUtils.showToast(appContext, R.string.operation_failed)
                 return
             }
             hostActivity.startActivity(startIntent)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start package $pkg", e)
-            Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+            UiUtils.showToast(appContext, R.string.operation_failed)
         }
     }
 
@@ -301,7 +300,7 @@ class HandleDialogFragment : DialogFragment() {
         val hostActivity = activity ?: return
         val deleteIntent = Intent(Intent.ACTION_DELETE, "package:$pkg".toUri())
         if (deleteIntent.resolveActivity(appContext.packageManager) == null) {
-            Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+            UiUtils.showToast(appContext, R.string.operation_failed)
             return
         }
         try {
@@ -312,7 +311,7 @@ class HandleDialogFragment : DialogFragment() {
             hostActivity.startActivity(deleteIntent)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start uninstall dialog for $pkg", e)
-            Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+            UiUtils.showToast(appContext, R.string.operation_failed)
         }
     }
 
@@ -625,7 +624,7 @@ class HandleDialogFragment : DialogFragment() {
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to inspect package before uninstall: $pkg", e)
                     if (fragmentRef.get()?.isAdded == true) {
-                        Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, R.string.operation_failed)
                     }
                 }
             }
@@ -693,14 +692,14 @@ class HandleDialogFragment : DialogFragment() {
                     if (success) {
                         LocalBroadcastManager.getInstance(appContext)
                             .sendBroadcast(Intent(AppForManageRecyclerFragment.ACTION_APP_SORT))
-                        Toast.makeText(appContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, R.string.operation_done)
                     } else {
                         val errorRes = if (!useShizuku && !rootGranted) {
                             R.string.failed_to_gain_root
                         } else {
                             R.string.operation_failed
                         }
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                     fragmentRef.get()?.onUninstallFinished(success)
                 } catch (e: CancellationException) {
@@ -708,7 +707,7 @@ class HandleDialogFragment : DialogFragment() {
                 } catch (e: Exception) {
                     Log.e(TAG, "uninstall error", e)
                     fragmentRef.get()?.onUninstallFinished(false)
-                    Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                    UiUtils.showToast(appContext, R.string.operation_failed)
                 } finally {
                     fragmentRef.get()?.isUninstalling = false
                 }
@@ -779,7 +778,7 @@ class HandleDialogFragment : DialogFragment() {
                         } else {
                             R.string.operation_failed
                         }
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                     val fragment = fragmentRef.get()
                     if (fragment != null) {
@@ -798,7 +797,7 @@ class HandleDialogFragment : DialogFragment() {
                         open,
                         success = false
                     )
-                    Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                    UiUtils.showToast(appContext, R.string.operation_failed)
                 } finally {
                     fragmentRef.get()?.isDisabling = false
                 }
@@ -844,14 +843,14 @@ class HandleDialogFragment : DialogFragment() {
                     val fragment = fragmentRef.get()
                     if (fragment == null || !fragment.isAdded) return@launch
                     if (result) {
-                        Toast.makeText(appContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, R.string.operation_done)
                         fragment.refreshUsageData()
                     } else {
                         Log.e(TAG, "clearData: сброс не удался для $pkg")
                         fragment.setActionButtonEnabled(fragment.clearDataBtn, true)
                         val errorRes =
                             if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -862,7 +861,7 @@ class HandleDialogFragment : DialogFragment() {
                         fragment.setActionButtonEnabled(fragment.clearDataBtn, true)
                         val errorRes =
                             if (useShizuku) R.string.operation_failed else R.string.failed_to_gain_root
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                 } finally {
                     fragmentRef.get()?.isClearingData = false
@@ -879,9 +878,9 @@ class HandleDialogFragment : DialogFragment() {
         ) {
             scope.launch {
                 try {
-                    val result = withContext(Dispatchers.IO) {
+                    val (result, hasRoot) = withContext(Dispatchers.IO) {
                         if (pkg == appContext.packageName) {
-                            return@withContext clearSelfCache(appContext)
+                            return@withContext clearSelfCache(appContext) to true
                         }
 
                         val userId = Process.myUid() / 100_000
@@ -889,21 +888,24 @@ class HandleDialogFragment : DialogFragment() {
                         val cacheDirs = collectCacheDirectories(appContext, pkg, userId, ai)
 
                         var success = false
+                        var rootGranted = false
                         if (useShizuku) {
                             if (ShizukuUtil.isAuthorised()) {
                                 success = tryClearCacheByShizuku(pkg, userId, cacheDirs)
                             }
                         } else {
-                            success = tryClearCacheByRoot(pkg, userId, cacheDirs)
+                            val outcome = tryClearCacheByRoot(pkg, userId, cacheDirs)
+                            success = outcome.first
+                            rootGranted = outcome.second
                         }
-                        Log.d(TAG, "clearCache: итоговый результат для $pkg = $success")
-                        success
+                        Log.d(TAG, "clearCache: итоговый результат для $pkg = $success (hasRoot=$rootGranted)")
+                        success to rootGranted
                     }
 
                     val fragment = fragmentRef.get()
                     if (fragment == null || !fragment.isAdded) return@launch
                     if (result) {
-                        Toast.makeText(appContext, R.string.operation_done, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, R.string.operation_done)
                         fragment.refreshUsageData()
                     } else {
                         Log.e(TAG, "clearCache: очистка не удалась для $pkg")
@@ -911,9 +913,10 @@ class HandleDialogFragment : DialogFragment() {
                         val errorRes = when {
                             useShizuku && !ShizukuUtil.isAuthorisedSync() -> R.string.restore_shizuku_unavailable
                             useShizuku -> R.string.cache_clear_requires_root
-                            else -> R.string.failed_to_gain_root
+                            !hasRoot -> R.string.failed_to_gain_root
+                            else -> R.string.operation_failed
                         }
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -925,9 +928,10 @@ class HandleDialogFragment : DialogFragment() {
                         val errorRes = when {
                             useShizuku && !ShizukuUtil.isAuthorisedSync() -> R.string.restore_shizuku_unavailable
                             useShizuku -> R.string.cache_clear_requires_root
-                            else -> R.string.failed_to_gain_root
+                            !RootUtil.isRootGrantedCached() -> R.string.failed_to_gain_root
+                            else -> R.string.operation_failed
                         }
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                 } finally {
                     fragmentRef.get()?.isClearingCache = false
@@ -1156,7 +1160,9 @@ class HandleDialogFragment : DialogFragment() {
                         .append(" -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + || rc=1; }; ")
                 }
             }
-            sb.append("exit \$rc")
+            // Не вызываем `exit`: при прямом выполнении в libsu (без `su -mm -c`)
+            // `exit` завершает основной persistent shell до чтения кода возврата.
+            sb.append("[ \"\$rc\" -eq 0 ]")
             return sb.toString()
         }
 
@@ -1203,14 +1209,16 @@ class HandleDialogFragment : DialogFragment() {
             pkg: String,
             userId: Int,
             cacheDirs: List<String>
-        ): Boolean {
+        ): Pair<Boolean, Boolean> {
             if (!RootUtil.isRootGrantedOrInit()) {
                 Log.e(TAG, "clearCache: root-доступ не получен")
-                return false
+                return false to false
             }
+            var pmCleared = false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val pmCmd = "pm clear --cache-only --user $userId ${RootUtil.quoteSh(pkg)}"
                 val pmResult = Shell.cmd(pmCmd).exec()
+                pmCleared = isPmCommandSuccess(pmResult.code, pmResult.out, pmResult.err)
                 Log.d(
                     TAG,
                     "clearCache via Root (pm --cache-only): isSuccess=${pmResult.isSuccess}, code=${pmResult.code}, out=${pmResult.out}, err=${pmResult.err}"
@@ -1223,7 +1231,7 @@ class HandleDialogFragment : DialogFragment() {
                 TAG,
                 "clearCache via Root: isSuccess=${result.isSuccess}, code=${result.code}, out=${result.out}, err=${result.err}"
             )
-            return result.isSuccess
+            return (pmCleared || result.isSuccess) to true
         }
 
         private fun loadPkgInfo(pm: PackageManager, pkg: String, isDisabled: Boolean): PkgInfo {

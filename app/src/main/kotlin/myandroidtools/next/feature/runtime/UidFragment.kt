@@ -11,7 +11,6 @@ import android.widget.Filter
 import android.widget.Filterable
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -22,6 +21,7 @@ import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
+import myandroidtools.next.core.ui.theme.showToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -75,6 +75,7 @@ class UidFragment : SearchWithToolbarRecyclerFragment() {
                 val result = withContext(Dispatchers.IO) {
                     loadBatteryStatsInternal(useShizuku)
                 }
+                if (!isAdded) return@launch
                 loadedChannel = taskChannel
                 if (result == null) {
                     val errRes = if (useShizuku) {
@@ -85,7 +86,7 @@ class UidFragment : SearchWithToolbarRecyclerFragment() {
                     setEmptyText(getString(errRes))
                     mAdapter?.setData(mutableListOf())
                     setListShown(true, isResumed)
-                    Toast.makeText(context, errRes, Toast.LENGTH_SHORT).show()
+                    showToast(errRes)
                 } else {
                     setEmptyText(getString(R.string.empty))
                     mAdapter?.setData(result)

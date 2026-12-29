@@ -15,7 +15,6 @@ import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.ActionBar
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -24,6 +23,8 @@ import androidx.appcompat.widget.Toolbar
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.text.HtmlCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.findViewTreeLifecycleOwner
@@ -349,17 +350,16 @@ object ToolbarStyleHelper {
             lifecycleOwner?.lifecycleScope?.launch {
                 try {
                     val installed = ShizukuUtil.isShizukuInstalled(appContext.packageManager)
-                    Toast.makeText(
+                    UiUtils.showToast(
                         appContext,
                         if (installed) R.string.shizuku_not_running
-                        else R.string.shizuku_not_installed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                        else R.string.shizuku_not_installed
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (_: Exception) {
                 }
-            } ?: Toast.makeText(appContext, R.string.shizuku_not_installed, Toast.LENGTH_SHORT).show()
+            } ?: UiUtils.showToast(appContext, R.string.shizuku_not_installed)
             return
         }
 
@@ -387,9 +387,9 @@ object ToolbarStyleHelper {
                             trailingIconRes,
                             onChanged
                         )
-                        Toast.makeText(appContext, R.string.shizuku_auth_success, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, R.string.shizuku_auth_success)
                     } else {
-                        Toast.makeText(appContext, R.string.shizuku_auth_failed, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, R.string.shizuku_auth_failed)
                     }
                 }
             }
@@ -399,7 +399,7 @@ object ToolbarStyleHelper {
             Shizuku.requestPermission(SHIZUKU_PERMISSION_REQUEST_CODE)
         } catch (_: Throwable) {
             Shizuku.removeRequestPermissionResultListener(listener)
-            Toast.makeText(appContext, R.string.shizuku_not_running, Toast.LENGTH_SHORT).show()
+            UiUtils.showToast(appContext, R.string.shizuku_not_running)
         }
     }
 
@@ -477,8 +477,8 @@ object ToolbarStyleHelper {
     private const val PREFERENCE_IFW_WARNING_SHOWN = "ifw_implicit_warning_shown"
 
     /**
-     * Перекрашивает AppCompat statusGuard (по умолчанию чёрный/серый) в цвет начала градиента шапки,
-     * чтобы при активном ActionMode статус-бар в MainActivity (DrawerLayout с fitsSystemWindows) не чернел.
+     * Перекрашивает AppCompat statusGuard (по умолчанию чёрный/серый) в цвет начала градиента шапки
+     * и выравнивает `action_mode_bar` под вырезы камеры, панель навигации и статус-бар в edge-to-edge.
      */
     fun attachActionModeStatusGuardSync(activity: Activity): (() -> Unit)? {
         val actionModeBar = activity.findViewById<View?>(androidx.appcompat.R.id.action_mode_bar)
@@ -486,6 +486,11 @@ object ToolbarStyleHelper {
             ?: (activity.findViewById<View?>(android.R.id.content)?.parent as? ViewGroup)
             ?: return null
         val headerStartColor = UiUtils.getColorFromAttr(activity, R.attr.matHeaderGradStartColor)
+        var trackedBar: View? = null
+        var initLeft = 0
+        var initTop = 0
+        var initRight = 0
+        var initBottom = 0
 
         fun sync() {
             for (i in 0 until subDecor.childCount) {
@@ -494,6 +499,29 @@ object ToolbarStyleHelper {
                     if ((child.background as? ColorDrawable)?.color != headerStartColor) {
                         child.setBackgroundColor(headerStartColor)
                     }
+                }
+            }
+            val bar = activity.findViewById<View?>(androidx.appcompat.R.id.action_mode_bar)
+            val bars = ViewCompat.getRootWindowInsets(subDecor)?.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            if (bar != null && bars != null && bar.visibility == View.VISIBLE) {
+                if (trackedBar !== bar) {
+                    trackedBar = bar
+                    initLeft = bar.paddingLeft
+                    initTop = bar.paddingTop
+                    initRight = bar.paddingRight
+                    initBottom = bar.paddingBottom
+                }
+                val targetLeft = initLeft + bars.left
+                val targetRight = initRight + bars.right
+                if (bar.paddingLeft != targetLeft || bar.paddingRight != targetRight) {
+                    bar.setPadding(targetLeft, initTop, targetRight, initBottom)
+                }
+                val lp = bar.layoutParams as? ViewGroup.MarginLayoutParams
+                if (lp != null && lp.topMargin < bars.top) {
+                    lp.topMargin = bars.top
+                    bar.layoutParams = lp
                 }
             }
         }
@@ -508,6 +536,9 @@ object ToolbarStyleHelper {
             val vto = subDecor.viewTreeObserver
             if (vto.isAlive) {
                 vto.removeOnPreDrawListener(listener)
+            }
+            trackedBar?.let { bar ->
+                bar.setPadding(initLeft, initTop, initRight, initBottom)
             }
         }
     }

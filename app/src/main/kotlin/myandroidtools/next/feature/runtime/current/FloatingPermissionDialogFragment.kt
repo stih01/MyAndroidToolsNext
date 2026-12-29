@@ -4,11 +4,11 @@ import android.app.Dialog
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.os.BundleCompat
 import androidx.fragment.app.DialogFragment
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.showToast
 
 class FloatingPermissionDialogFragment : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
@@ -26,11 +26,7 @@ class FloatingPermissionDialogFragment : DialogFragment() {
                         startActivity(intent)
                     } catch (e: Exception) {
                         Log.e(TAG, "No activity found to handle intent: $intent", e)
-                        Toast.makeText(
-                            requireContext(),
-                            R.string.operation_failed,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        showToast(R.string.operation_failed)
                     }
                 }
             }

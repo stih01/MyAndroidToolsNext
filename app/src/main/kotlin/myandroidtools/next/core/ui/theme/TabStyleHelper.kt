@@ -107,14 +107,11 @@ object TabStyleHelper {
 
         if (countView != null && isDarkHeader) {
             val density = ctx.resources.displayMetrics.density
-            val indicatorColor = UiUtils.getColorFromAttr(ctx, R.attr.matHeaderTabIndicatorColor)
             countView.background = GradientDrawable().apply {
                 cornerRadius = 999f * density
-                setColor(if (selected) Color.argb(56, 255, 255, 255) else Color.argb(28, 255, 255, 255))
-                setStroke(
-                    density.roundToInt().coerceAtLeast(1),
-                    if (selected) ColorUtils.setAlphaComponent(indicatorColor, 140)
-                    else Color.argb(60, 255, 255, 255)
+                setColor(
+                    if (selected) Color.argb(66, 255, 255, 255)
+                    else Color.argb(31, 255, 255, 255)
                 )
             }
         }

@@ -24,7 +24,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.Spinner
 import android.widget.TextView
-import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
@@ -33,6 +32,7 @@ import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
+import myandroidtools.next.core.ui.theme.showToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -328,18 +328,17 @@ class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
                 val saved = withContext(Dispatchers.IO) {
                     writeEntriesToFile(appContext, path, candidateList)
                 }
+                if (!isAdded) return@launch
                 if (saved) {
                     applyEntries(candidateList)
                 } else {
-                    Toast.makeText(requireContext(), R.string.spref_save_failed, Toast.LENGTH_SHORT).show()
+                    showToast(R.string.spref_save_failed)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Save failed", e)
-                if (isAdded) {
-                    Toast.makeText(requireContext(), R.string.spref_save_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.spref_save_failed)
             }
         }
     }

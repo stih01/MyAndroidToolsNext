@@ -25,8 +25,13 @@
         <item>Провайдеры</item>
     </string-array>
     <string-array name="component_listfragment_title">
-        <item>Общие</item>
+        <item>Сторонние</item>
         <item>Системные</item>
+    </string-array>
+    <string-array name="process_fragment_title">
+        <item>Сторонние</item>
+        <item>Системные</item>
+        <item>Нативные</item>
     </string-array>
     <string-array name="log_level">
         <item>Все</item>
@@ -46,7 +51,7 @@
     </string-array>
     <string-array name="receiver_fragment_title">
         <item>Автозапуск</item>
-        <item>Общие</item>
+        <item>Сторонние</item>
         <item>Системные</item>
     </string-array>
     <string-array name="sort_app">

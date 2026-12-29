@@ -2,14 +2,19 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/drawer_layout"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:fitsSystemWindows="true">
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:id="@+id/content_container"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical">
+
+        <View
+            android:id="@+id/status_bar_inset"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:background="?attr/matHeaderGradStartColor" />
 
         <FrameLayout
             android:id="@+id/content"

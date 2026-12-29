@@ -36,6 +36,16 @@ class NavigationMenuPresenter {
     private var mItemBackground: Drawable? = null
 
     private var mPaddingTopDefault = 0
+    private var mMenuPaddingBottomDefault = 0
+    private var mInsetTop = 0
+    private var mInsetLeft = 0
+    private var mInsetRight = 0
+    private var mInsetBottom = 0
+    private var mHeaderInitLeft = 0
+    private var mHeaderInitTop = 0
+    private var mHeaderInitRight = 0
+    private var mHeaderInitBottom = 0
+    private var mHeaderPadCaptured = false
 
     /**
      * Колбэк клика по пункту. Возвращает true, если пункт можно отметить
@@ -52,6 +62,7 @@ class NavigationMenuPresenter {
             mMenuView = mLayoutInflater!!.inflate(
                 R.layout.design_grid_navigation_menu, root, false
             ) as NavigationMenuView
+            mMenuPaddingBottomDefault = mMenuView!!.paddingBottom
             mAdapter = NavigationMenuAdapter()
             mMenuView!!.setAdapter(mAdapter)
 
@@ -97,8 +108,15 @@ class NavigationMenuPresenter {
 
     fun addHeaderView(view: View) {
         mHeaderLayout!!.addView(view)
-
-        mMenuView!!.setPadding(0, 0, 0, mMenuView!!.paddingBottom)
+        if (!mHeaderPadCaptured) {
+            mHeaderInitLeft = view.paddingLeft
+            mHeaderInitTop = view.paddingTop
+            mHeaderInitRight = view.paddingRight
+            mHeaderInitBottom = view.paddingBottom
+            mHeaderPadCaptured = true
+        }
+        applyHeaderInsets()
+        updateMenuViewPadding()
     }
 
     fun getHeaderView(index: Int = 0): View? = mHeaderLayout?.getChildAt(index)
@@ -131,9 +149,58 @@ class NavigationMenuPresenter {
     fun setPaddingTopDefault(paddingTopDefault: Int) {
         if (mPaddingTopDefault != paddingTopDefault) {
             mPaddingTopDefault = paddingTopDefault
-            if (mHeaderLayout!!.isEmpty()) {
-                mMenuView!!.setPadding(0, mPaddingTopDefault, 0, mMenuView!!.paddingBottom)
+            updateMenuViewPadding()
+        }
+    }
+
+    /**
+     * Применяет системные отступы (статус-бар, вырез камеры, навигация) внутрь шапки и пунктов меню,
+     * не сдвигая саму панель от левого края экрана.
+     */
+    fun applySystemInsets(top: Int, left: Int, right: Int, bottom: Int) {
+        mInsetTop = top
+        mInsetLeft = left
+        mInsetRight = right
+        mInsetBottom = bottom
+        mPaddingTopDefault = top
+
+        applyHeaderInsets()
+        updateMenuViewPadding()
+        updateMenuItemMargins()
+    }
+
+    private fun applyHeaderInsets() {
+        val header = mHeaderLayout?.getChildAt(0) ?: return
+        header.setPadding(
+            mHeaderInitLeft + mInsetLeft,
+            mHeaderInitTop + mInsetTop,
+            mHeaderInitRight + mInsetRight,
+            mHeaderInitBottom
+        )
+    }
+
+    private fun updateMenuViewPadding() {
+        val menuView = mMenuView ?: return
+        val topPadding = if (mHeaderLayout?.isEmpty() != false) mPaddingTopDefault else 0
+        menuView.setPadding(0, topPadding, 0, mMenuPaddingBottomDefault + mInsetBottom)
+    }
+
+    private fun updateMenuItemMargins() {
+        val menuView = mMenuView ?: return
+        for (i in 0 until menuView.childCount) {
+            val child = menuView.getChildAt(i)
+            if (child !== mHeaderLayout) {
+                applyItemHorizontalMargins(child)
             }
+        }
+    }
+
+    private fun applyItemHorizontalMargins(view: View) {
+        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (lp.leftMargin != mInsetLeft || lp.rightMargin != mInsetRight) {
+            lp.leftMargin = mInsetLeft
+            lp.rightMargin = mInsetRight
+            view.layoutParams = lp
         }
     }
 
@@ -244,6 +311,9 @@ class NavigationMenuPresenter {
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+            if (holder !is HeaderViewHolder) {
+                applyItemHorizontalMargins(holder.itemView)
+            }
             when (val entry = mItems[position]) {
                 is DrawerMenu.Entry.Header -> {}
                 is DrawerMenu.Entry.Subheader -> {

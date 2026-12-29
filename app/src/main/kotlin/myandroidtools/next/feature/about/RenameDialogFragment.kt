@@ -12,6 +12,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
 import myandroidtools.next.core.data.ComponentBackupManager
+import myandroidtools.next.core.ui.theme.showToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -76,11 +77,7 @@ class RenameDialogFragment : DialogFragment() {
 
             val oldPath = path
             if (oldPath.isNullOrEmpty()) {
-                Toast.makeText(
-                    requireContext(),
-                    R.string.backup_file_rename_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
+                showToast(R.string.backup_file_rename_failed)
                 return@setOnClickListener
             }
             if (File(oldPath).name == newName) {
@@ -125,11 +122,10 @@ class RenameDialogFragment : DialogFragment() {
                             mEditText?.error = getString(R.string.backup_file_exists)
                         }
                         is RenameOutcome.Success -> {
-                            Toast.makeText(
-                                requireContext(),
-                                getString(R.string.backup_done, outcome.targetPath),
+                            showToast(
+                                getString(R.string.backup_done, newName),
                                 Toast.LENGTH_LONG
-                            ).show()
+                            )
                             val result = Bundle().apply {
                                 putString(ARG_PATH, newName)
                                 putString(RESULT_FULL_PATH, outcome.targetPath)
@@ -138,24 +134,14 @@ class RenameDialogFragment : DialogFragment() {
                             dismiss()
                         }
                         RenameOutcome.Failed -> {
-                            Toast.makeText(
-                                requireContext(),
-                                R.string.backup_file_rename_failed,
-                                Toast.LENGTH_LONG
-                            ).show()
+                            showToast(R.string.backup_file_rename_failed, Toast.LENGTH_LONG)
                         }
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Rename error", e)
-                    if (isAdded) {
-                        Toast.makeText(
-                            requireContext(),
-                            R.string.backup_file_rename_failed,
-                            Toast.LENGTH_LONG
-                        ).show()
-                    }
+                    showToast(R.string.backup_file_rename_failed, Toast.LENGTH_LONG)
                 } finally {
                     isRenaming = false
                     if (isAdded) {

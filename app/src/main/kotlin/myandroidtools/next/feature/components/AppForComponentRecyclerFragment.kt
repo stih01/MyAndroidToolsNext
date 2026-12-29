@@ -16,7 +16,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.view.MenuProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.FragmentTransaction
@@ -28,6 +27,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.TabStyleHelper
+import myandroidtools.next.core.ui.theme.showToast
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
@@ -225,8 +225,7 @@ class AppForComponentRecyclerFragment : SearchRecyclerListFragment(), OnRecycler
         try {
             mContext!!.getPackageManager().getPackageInfo(entry.packageName!!, 0)
         } catch (e: PackageManager.NameNotFoundException) {
-            Toast.makeText(activity, R.string.app_has_been_uninstalled, Toast.LENGTH_SHORT)
-                .show()
+            showToast(R.string.app_has_been_uninstalled)
             return
         }
 

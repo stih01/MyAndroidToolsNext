@@ -10,6 +10,7 @@
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
         android:background="@drawable/bg_header_aurora_vertical"
+        android:theme="@style/ObsidianToolbarOverlay"
         app:contentInsetStartWithNavigation="0dp"
         app:popupTheme="@style/ObsidianPopupOverlay.Light"
         app:subtitleTextAppearance="@style/ToolbarSubtitleCompact"

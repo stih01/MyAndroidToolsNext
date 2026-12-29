@@ -2,7 +2,6 @@ package myandroidtools.next.core.ui.navigation
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.os.Parcel
@@ -10,10 +9,13 @@ import android.os.Parcelable
 import android.util.AttributeSet
 import android.util.TypedValue
 import android.view.View
+import android.widget.FrameLayout
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.withStyledAttributes
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.UiUtils
 import kotlin.math.min
 
 /**
@@ -25,11 +27,12 @@ class GridNavigationView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
     defStyleAttr: Int = 0
-) : ScrimInsetsFrameLayout(context, attrs, defStyleAttr) {
+) : FrameLayout(context, attrs, defStyleAttr) {
     private val mPresenter = NavigationMenuPresenter()
 
     private var mListener: OnNavigationItemSelectedListener? = null
     private val mMaxWidth: Int
+    private var mInsetStart = 0
 
     init {
         var maxWidth = 0
@@ -59,10 +62,6 @@ class GridNavigationView @JvmOverloads constructor(
                     ).toFloat()
                 )
             }
-            ViewCompat.setFitsSystemWindows(
-                this@GridNavigationView,
-                getBoolean(R.styleable.GridNavigationView_android_fitsSystemWindows, false)
-            )
 
             maxWidth = getDimensionPixelSize(R.styleable.GridNavigationView_android_maxWidth, 0)
             itemIconTint = if (hasValue(R.styleable.GridNavigationView_itemIconTint)) {
@@ -106,8 +105,28 @@ class GridNavigationView @JvmOverloads constructor(
 
         mMaxWidth = maxWidth
 
-        // Отступ сверху задаёт сам header, чтобы градиент шапки начинался без разрыва
-        setPadding(getPaddingLeft(), 0, getPaddingRight(), paddingBottom)
+        // Отступ сверху и по бокам применяем внутри шапки и пунктов, чтобы панель прилегала к краю экрана
+        setPadding(0, 0, 0, 0)
+
+        ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets ->
+            val bars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            val isRtl = layoutDirection == LAYOUT_DIRECTION_RTL
+            val startInset = if (isRtl) bars.right else bars.left
+            if (mInsetStart != startInset) {
+                mInsetStart = startInset
+                requestLayout()
+            }
+            mPresenter.applySystemInsets(
+                top = bars.top,
+                left = if (isRtl) 0 else bars.left,
+                right = if (isRtl) bars.right else 0,
+                bottom = bars.bottom
+            )
+            insets
+        }
+        UiUtils.requestApplyInsetsWhenAttached(this)
     }
 
     fun inflateMenu(resId: Int) {
@@ -146,21 +165,18 @@ class GridNavigationView @JvmOverloads constructor(
 
     override fun onMeasure(widthSpec: Int, heightSpec: Int) {
         var widthSpec = widthSpec
+        val effectiveMaxWidth = if (mMaxWidth > 0) mMaxWidth + mInsetStart else 0
         when (MeasureSpec.getMode(widthSpec)) {
             MeasureSpec.EXACTLY -> {}
             MeasureSpec.AT_MOST -> widthSpec = MeasureSpec.makeMeasureSpec(
-                min(MeasureSpec.getSize(widthSpec), mMaxWidth), MeasureSpec.EXACTLY
+                min(MeasureSpec.getSize(widthSpec), effectiveMaxWidth), MeasureSpec.EXACTLY
             )
 
             MeasureSpec.UNSPECIFIED -> widthSpec =
-                MeasureSpec.makeMeasureSpec(mMaxWidth, MeasureSpec.EXACTLY)
+                MeasureSpec.makeMeasureSpec(effectiveMaxWidth, MeasureSpec.EXACTLY)
         }
 
         super.onMeasure(widthSpec, heightSpec)
-    }
-
-    override fun onInsetsChanged(insets: Rect?) {
-        mPresenter.setPaddingTopDefault(insets?.top ?: 0)
     }
 
     private fun createDefaultColorStateList(baseColorThemeAttr: Int): ColorStateList? {

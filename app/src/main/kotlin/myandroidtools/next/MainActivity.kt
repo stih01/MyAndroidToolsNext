@@ -61,12 +61,21 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         super.onCreate(savedInstanceState)
 
         setContentView(R.layout.activity_main)
-        UiUtils.syncSystemBarAppearance(this, dark)
+        val contentContainer = findViewById<View>(R.id.content_container)
+        val statusBarSpacer = findViewById<View>(R.id.status_bar_inset)
+        val content = findViewById<View>(R.id.content)
+        UiUtils.applySystemBarInsets(
+            activity = this,
+            isDark = dark,
+            rootView = contentContainer,
+            statusBarSpacer = statusBarSpacer,
+            headerContainer = null,
+            contentContainer = content,
+            handleIme = true,
+            applyHorizontalPaddingToContent = false
+        )
 
         mDrawerLayout = findViewById(R.id.drawer_layout)
-        mDrawerLayout!!.setStatusBarBackgroundColor(
-            UiUtils.getColorFromAttr(this, R.attr.matHeaderGradStartColor)
-        )
         mNavigationView = findViewById(R.id.navigationView)
         mNavigationView!!.setNavigationItemSelectedListener(this)
         setupDrawerHeader()
@@ -207,12 +216,16 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
             try {
                 val tempDB = File(DataFileHelper.getTempDBPath(this))
                 val tempDBwal = File(DataFileHelper.getTempDBWalPath(this))
+                val tempDBshm = File("${DataFileHelper.getTempDBPath(this)}-shm")
                 val tempSPrefs = File(DataFileHelper.getTempSPfrefsPath(this))
                 if (tempDB.exists() && !tempDB.delete()) {
                     Log.w(TAG, "Failed to delete temp DB: $tempDB")
                 }
                 if (tempDBwal.exists() && !tempDBwal.delete()) {
                     Log.w(TAG, "Failed to delete temp DB WAL: $tempDBwal")
+                }
+                if (tempDBshm.exists() && !tempDBshm.delete()) {
+                    Log.w(TAG, "Failed to delete temp DB SHM: $tempDBshm")
                 }
                 if (tempSPrefs.exists() && !tempSPrefs.delete()) {
                     Log.w(TAG, "Failed to delete temp shared prefs: $tempSPrefs")

@@ -17,7 +17,6 @@ import android.widget.Filterable
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import kotlinx.coroutines.CancellationException
@@ -38,6 +37,7 @@ import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
 import java.io.File
 import java.util.Locale
 
@@ -119,13 +119,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Delete empty backup error", e)
-                    if (isAdded) {
-                        Toast.makeText(
-                            requireContext(),
-                            R.string.operation_failed,
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    showToast(R.string.operation_failed)
                 }
             }
         }
@@ -305,11 +299,7 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                 if (isAdded) {
                     setListShown(shown = true, animate = false)
                     setEmptyText(getString(R.string.failed_to_load_backup_file))
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.failed_to_load_backup_file,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(R.string.failed_to_load_backup_file)
                 }
             }
         }
@@ -334,20 +324,12 @@ class BackupEditFragment : SearchWithToolbarRecyclerFragment(), OnBackListener {
                 }
                 loadedDocument = updatedDoc
                 hasSavedContent = true
-                if (isAdded) {
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.operation_done,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                showToast(R.string.operation_done)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "save error", e)
-                if (isAdded) {
-                    Toast.makeText(requireContext(), R.string.operation_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.operation_failed)
             } finally {
                 CustomProgressDialogFragment.hideProgressDialog("save", fm)
             }

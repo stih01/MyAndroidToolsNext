@@ -19,7 +19,6 @@ import android.widget.ListView
 import android.widget.ProgressBar
 import android.widget.RadioButton
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.edit
@@ -36,6 +35,7 @@ import myandroidtools.next.core.data.ComponentBackupManager
 import myandroidtools.next.core.data.ComponentBackupManager.BackupFileMeta
 import myandroidtools.next.core.data.ComponentBackupManager.Mechanism
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
+import myandroidtools.next.core.ui.theme.showToast
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -273,11 +273,7 @@ class AboutChooseDialogFragment : DialogFragment() {
                         return@setOnClickListener
                     }
                 }
-                Toast.makeText(
-                    requireContext(),
-                    R.string.backup_select_first,
-                    Toast.LENGTH_SHORT
-                ).show()
+                showToast(R.string.backup_select_first)
             }
         }
         return alertDialog
@@ -305,11 +301,7 @@ class AboutChooseDialogFragment : DialogFragment() {
                     filesCountView?.visibility = View.GONE
                     okButton?.isEnabled = false
                     updateListContainerHeight()
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.operation_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(R.string.operation_failed)
                 }
             }
         }
@@ -432,29 +424,15 @@ class AboutChooseDialogFragment : DialogFragment() {
                     okButton?.isEnabled = false
                     updateFilesMetaUi(adapter.count)
                     updateListContainerHeight()
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.backup_file_deleted,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(R.string.backup_file_deleted)
                 } else {
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.backup_delete_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(R.string.backup_delete_failed)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "deleteBackupFile error", e)
-                if (isAdded) {
-                    Toast.makeText(
-                        requireContext(),
-                        R.string.backup_delete_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+                showToast(R.string.backup_delete_failed)
             }
         }
     }

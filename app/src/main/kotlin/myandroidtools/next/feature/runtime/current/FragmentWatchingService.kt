@@ -25,7 +25,6 @@ import android.view.View.OnTouchListener
 import android.view.ViewConfiguration
 import android.view.WindowManager
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -116,11 +115,7 @@ class FragmentWatchingService : Service() {
                         } else {
                             R.string.failed_to_gain_root
                         }
-                        Toast.makeText(
-                            applicationContext,
-                            errRes,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        UiUtils.showToast(applicationContext, errRes)
                         stopSelf()
                     }
 

@@ -16,9 +16,11 @@ import androidx.fragment.app.FragmentManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.system.CrashReportHelper
 import myandroidtools.next.core.ui.theme.LanguageUtils
 import myandroidtools.next.core.ui.theme.ThemeHelper
+import myandroidtools.next.feature.components.ComponentInspector
 import kotlin.concurrent.thread
 import kotlin.math.max
 import kotlin.system.exitProcess
@@ -27,6 +29,7 @@ import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.debug.DebugPaletteBridge
+import java.io.File
 
 class MatApp : Application(), Thread.UncaughtExceptionHandler {
     private var mDefaultHandler: Thread.UncaughtExceptionHandler? = null
@@ -69,12 +72,14 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         // Prognosis: чтение SharedPreferences и externalCacheDir на главном потоке
         // вызывает дисковые StrictMode-нарушения и тормозит старт Activity (~290 мс
         // на чтение темы). Прогреваем кеши в фоновом потоке при старте процесса.
+        val processStartMs = System.currentTimeMillis()
         thread(start = true) {
-            DataFileHelper.getExternalCachePath(this)
+            val extCachePath = DataFileHelper.getExternalCachePath(this)
             DataFileHelper.getTempDBPath(this)
             DataFileHelper.getTempDBWalPath(this)
             DataFileHelper.getTempSPfrefsPath(this)
             defaultPrefs.all
+            cleanupOrphanCacheFiles(extCachePath, processStartMs)
         }
 
 
@@ -82,6 +87,67 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         Thread.setDefaultUncaughtExceptionHandler(this)
         registerScreenTracker()
         DebugPaletteBridge.init(this)
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        ApkIconLoader.trimMemoryIfCreated(level)
+        ComponentInspector.trimMemory(level)
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onLowMemory() {
+        super.onLowMemory()
+        ApkIconLoader.clearCacheIfCreated()
+        ComponentInspector.clearCache()
+    }
+
+    /**
+     * Удаляет осиротевшие временные файлы, оставшиеся после принудительного закрытия
+     * процесса (когда `MainActivity.onDestroy()` / `Fragment.onDestroy()` не выполнились).
+     * Вызывается один раз на старте процесса в фоновом потоке, до открытия экранов.
+     */
+    private fun cleanupOrphanCacheFiles(extCachePath: String?, processStartMs: Long) {
+        try {
+            if (!extCachePath.isNullOrEmpty()) {
+                val extDir = File(extCachePath)
+                if (extDir.isDirectory) {
+                    for (name in ORPHAN_EXT_CACHE_FILES) {
+                        val file = File(extDir, name)
+                        if (file.exists() && file.lastModified() < processStartMs) {
+                            file.delete()
+                        }
+                    }
+                    cleanupOrphanTempDirs(extDir, processStartMs)
+                }
+            }
+            val internalCache = cacheDir
+            if (internalCache != null && internalCache.isDirectory) {
+                cleanupOrphanTempDirs(internalCache, processStartMs)
+                val logsDir = File(internalCache, "logs")
+                if (logsDir.isDirectory) {
+                    val cutoff = processStartMs - LOG_CACHE_MAX_AGE_MS
+                    logsDir.listFiles()?.forEach { f ->
+                        if (f.isFile && f.lastModified() < cutoff) {
+                            f.delete()
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            // Фоновая очистка кэша некритична.
+        }
+    }
+
+    private fun cleanupOrphanTempDirs(parentDir: File, processStartMs: Long) {
+        parentDir.listFiles()?.forEach { entry ->
+            if (entry.isDirectory &&
+                entry.lastModified() < processStartMs &&
+                (entry.name.startsWith(IFW_SNAPSHOT_PREFIX) || UUID_DIR_REGEX.matches(entry.name))
+            ) {
+                DataFileHelper.deleteFile(entry)
+            }
+        }
     }
 
     private fun registerScreenTracker() {
@@ -184,6 +250,17 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
 
     companion object {
         private const val TAG = "MatApp"
+        private const val IFW_SNAPSHOT_PREFIX = "ifw_snapshot_"
+        private const val LOG_CACHE_MAX_AGE_MS = 3L * 24 * 60 * 60 * 1000
+        private val ORPHAN_EXT_CACHE_FILES = arrayOf(
+            "temp2.db",
+            "temp2.db-wal",
+            "temp2.db-shm",
+            "temp2.xml",
+            "process_result"
+        )
+        private val UUID_DIR_REGEX =
+            Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
         // Общий in-memory экземпляр дефолтных префов; инициализируется в onCreate
         // раньше любого обращения к нему из Activity/Service/Fragment.

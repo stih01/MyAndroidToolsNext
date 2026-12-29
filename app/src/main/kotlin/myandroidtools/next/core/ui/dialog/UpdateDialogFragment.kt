@@ -4,12 +4,12 @@ import android.app.Dialog
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import myandroidtools.next.R
 import myandroidtools.next.core.system.UpdateCheckerHelper
 import myandroidtools.next.core.system.UpdateCheckerHelper.UpdateInfo
+import myandroidtools.next.core.ui.theme.UiUtils
 
 /**
  * Диалог уведомления о выходе новой версии с локализованным списком изменений
@@ -39,7 +39,7 @@ class UpdateDialogFragment : DialogFragment() {
             .setView(view)
             .setPositiveButton(R.string.update_open_github) { _, _ ->
                 if (!UpdateCheckerHelper.openDownloadPage(ctx, url)) {
-                    Toast.makeText(ctx, R.string.update_open_failed, Toast.LENGTH_SHORT).show()
+                    UiUtils.showToast(ctx, R.string.update_open_failed)
                 }
             }
             .setNegativeButton(R.string.update_later, null)

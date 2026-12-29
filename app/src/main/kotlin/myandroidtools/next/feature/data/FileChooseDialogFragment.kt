@@ -12,7 +12,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.widget.ImageViewCompat
 import androidx.fragment.app.DialogFragment
@@ -30,6 +29,7 @@ import java.io.File
 import java.util.Arrays
 import java.util.Stack
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
 
 class FileChooseDialogFragment : DialogFragment() {
     private var rootPath: String = ""
@@ -222,11 +222,7 @@ class FileChooseDialogFragment : DialogFragment() {
                     if (!isAdded || currentPath != requestPath) return@launch
 
                     if (outcome == null) {
-                        Toast.makeText(
-                            requireContext(),
-                            getString(R.string.db_file_not_exists, requestPath),
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        showToast(getString(R.string.db_file_not_exists, requestPath))
                         if (requestPath != rootPath) {
                             currentPath = rootPath
                             lastTopIndexStack.clear()

@@ -30,6 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import myandroidtools.next.core.data.DataFileHelper
+import myandroidtools.next.core.ui.theme.showToast
 
 /**
  * Диалог добавления, редактирования или клонирования строки таблицы SQLite.
@@ -286,11 +287,7 @@ class TableEditDialogFragment : DialogFragment() {
             } catch (e: Exception) {
                 Log.e(TAG, "Load table schema failed", e)
                 if (isAdded) {
-                    Toast.makeText(
-                        requireContext(),
-                        e.message ?: getString(R.string.spref_load_failed),
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(e.message ?: getString(R.string.spref_load_failed))
                     dismissAllowingStateLoss()
                 }
             }
@@ -378,11 +375,10 @@ class TableEditDialogFragment : DialogFragment() {
                 isSaving = false
                 if (isAdded) {
                     saveBtn.isEnabled = true
-                    Toast.makeText(
-                        requireContext(),
+                    showToast(
                         e.message ?: getString(R.string.spref_save_failed),
                         Toast.LENGTH_LONG
-                    ).show()
+                    )
                 }
             }
         }

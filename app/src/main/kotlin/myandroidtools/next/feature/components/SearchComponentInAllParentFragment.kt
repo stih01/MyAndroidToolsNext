@@ -10,7 +10,6 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
-import android.widget.Toast
 import androidx.appcompat.widget.SearchView
 import androidx.core.content.edit
 import androidx.core.view.MenuProvider
@@ -39,6 +38,7 @@ import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.First
 import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.ui.theme.showToast
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread
@@ -344,7 +344,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
                     prefs.edit { putBoolean("first_toast", true) }
                 }
                 if (result.isIfw && !hasLoadIfw && mIfwEntry != null && mIfwEntry!!.status < 0) {
-                    Toast.makeText(ctx, R.string.load_ifw_by_root_failed, Toast.LENGTH_SHORT).show()
+                    showToast(R.string.load_ifw_by_root_failed)
                 }
             } catch (e: CancellationException) {
                 isLoading = false

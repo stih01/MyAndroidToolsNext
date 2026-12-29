@@ -24,7 +24,6 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.database.sqlite.transaction
@@ -33,6 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.base.BaseFragment
+import myandroidtools.next.core.ui.theme.showToast
 import myandroidtools.next.feature.data.DataGrid.OnLongPressListener
 import myandroidtools.next.feature.data.DataGrid.OnSelectChangedListener
 import kotlinx.coroutines.CancellationException
@@ -397,6 +397,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Load data failed", e)
+                if (!isAdded) return@launch
                 totalRows = 0
                 progressContainer?.visibility = View.INVISIBLE
                 dataGridParent?.visibility = View.GONE
@@ -405,7 +406,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 val message = e.message ?: getString(R.string.spref_load_failed)
                 emptyView?.text = message
                 emptyView?.visibility = View.VISIBLE
-                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                showToast(message)
             }
         }
     }
@@ -461,6 +462,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                     }
                     count
                 }
+                if (!isAdded) return@launch
                 if (deleted > 0) {
                     onSuccess()
                 } else {
@@ -470,11 +472,9 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, logMessage, e)
-                Toast.makeText(
-                    requireContext(),
-                    e.message ?: getString(R.string.spref_save_failed),
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (isAdded) {
+                    showToast(e.message ?: getString(R.string.spref_save_failed))
+                }
             }
         }
     }
@@ -587,7 +587,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         val offset = (currentPage - 1) * NUM_PER_PAGE
         val where = "rowid IN (SELECT rowid FROM $sqlTable${whereClause(queryStatement)} LIMIT $offset,$NUM_PER_PAGE)"
         deleteFromTable(where, "LIMIT $offset,$NUM_PER_PAGE", "Delete current page failed") {
-            Toast.makeText(requireContext(), R.string.db_deleted, Toast.LENGTH_SHORT).show()
+            showToast(R.string.db_deleted)
             startLoadData(queryStatement)
         }
     }
@@ -765,7 +765,7 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Save temp DB to source failed", e)
-                Toast.makeText(requireContext(), R.string.spref_save_failed, Toast.LENGTH_SHORT).show()
+                showToast(R.string.spref_save_failed)
             }
         }
     }

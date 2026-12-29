@@ -292,8 +292,10 @@ object IfwUtil {
         val qSrc = RootUtil.quoteSh(srcFile.absolutePath)
         val qDir = RootUtil.quoteSh(systemIfwDir)
         val qDest = RootUtil.quoteSh(destPath)
+        // Не используем `exit`: при прямом выполнении в libsu (без `su -mm -c`)
+        // `exit` завершает основной persistent shell до чтения кода возврата.
         val rawCmd =
-            "if [ ! -d $qDir ]; then mkdir -p $qDir && chmod 700 $qDir || exit 1; fi; " +
+            "{ [ -d $qDir ] || { mkdir -p $qDir && chmod 700 $qDir; }; } && " +
                 "(cp -f $qSrc $qDest || cat $qSrc > $qDest) && chmod 644 $qDest"
         val success = RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
         if (!success) {
@@ -317,11 +319,12 @@ object IfwUtil {
         }
         val qSysDir = RootUtil.quoteSh(systemIfwDir)
         val qDestDir = RootUtil.quoteSh(destDir.absolutePath)
+        // Не используем `exit`: при прямом выполнении в libsu (без `su -mm -c`)
+        // `exit` завершает основной persistent shell до чтения кода возврата.
         val rawCmd =
             "if [ -d $qSysDir ]; then " +
-                "cp -fR $qSysDir/. $qDestDir || exit 1; " +
-                "chmod 666 $qDestDir/* 2>/dev/null; " +
-                "fi; exit 0"
+                "cp -fR $qSysDir/. $qDestDir && { chmod 666 $qDestDir/* 2>/dev/null || true; }; " +
+                "else true; fi"
         val success = RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
         if (!success) {
             RootUtil.refreshRootAccess(force = true)

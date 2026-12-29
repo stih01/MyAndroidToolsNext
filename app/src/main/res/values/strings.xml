@@ -35,6 +35,10 @@
     <string name="failed_to_gain_root">Failed to gain root access!</string>
     <string name="failed_to_stop_process">Failed to stop process</string>
     <string name="process_stop_requires_root">This process can only be stopped with Root access</string>
+    <string name="process_stop_native_title">Stop native process?</string>
+    <string name="process_stop_native_message">Stop %1$s (PID %2$d)? This may disrupt system components.</string>
+    <string name="process_stop_critical_title">Critical system process</string>
+    <string name="process_stop_critical_message">Stopping %1$s (PID %2$d) will likely crash the system or reboot the device immediately. Continue anyway?</string>
     <string name="cache_clear_requires_root">Failed to clear cache via Shizuku. Root access may be required on this Android version</string>
     <string name="data_requires_root">Root access is required to read app data (/data/data)</string>
     <string name="data_db_requires_root_hint">Root access is required to browse app databases (/data/data). You can still open a .db file from storage via the menu.</string>
@@ -74,7 +78,7 @@
     <string name="uninstall_restore_confirm_title">Restore app?</string>
     <string name="uninstall_restore_soft_success_toast">App restored.</string>
     <string name="operation_done">Done!</string>
-    <string name="backup_done">Done! Saved at %s</string>
+    <string name="backup_done">Done! Saved: %s</string>
     <string name="backup_category">Disabled Components Backup</string>
     <string name="app_has_been_uninstalled">This app has been uninstalled.</string>
     <string name="detail">Detail</string>
@@ -299,7 +303,7 @@
     <string name="backup_type_service">S</string>
     <string name="backup_type_receiver">R</string>
     <string name="backup_type_provider">P</string>
-    <string name="backup_done_count">Done! Saved %1$d components to %2$s</string>
+    <string name="backup_done_count">Done! Saved: %1$d (%2$s)</string>
     <string name="backup_no_disabled_found">No disabled or blocked components found</string>
     <string name="backup_no_types_selected">Select at least one component type</string>
     <string name="backup_provider_ifw_unsupported">%s (not supported by IFW)</string>

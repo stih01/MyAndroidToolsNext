@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_drawer_header_aurora"
     android:orientation="vertical"
-    android:paddingTop="40dp">
+    android:paddingTop="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"

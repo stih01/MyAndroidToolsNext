@@ -60,6 +60,7 @@
 
         <activity
             android:name=".feature.apps.ViewManifestActivity"
+            android:configChanges="orientation|keyboardHidden|screenSize"
             android:exported="false" />
 
         <service

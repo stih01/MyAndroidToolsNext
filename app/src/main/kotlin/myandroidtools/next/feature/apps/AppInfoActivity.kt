@@ -24,7 +24,8 @@ class AppInfoActivity : BaseActivity() {
             rootView = rootView,
             statusBarSpacer = statusBarSpacer,
             headerContainer = null,
-            contentContainer = content
+            contentContainer = content,
+            applyHorizontalPaddingToContent = false
         )
 
         if (savedInstanceState == null) {

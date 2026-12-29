@@ -21,7 +21,6 @@ import android.view.ViewGroup
 import android.widget.Filter
 import android.widget.Filterable
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
@@ -34,6 +33,8 @@ import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException
@@ -54,7 +55,6 @@ import java.util.Locale
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.regex.Pattern
 import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
 
 class LogFragment : SearchWithToolbarRecyclerFragment() {
 
@@ -563,7 +563,7 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
         val adapter = mAdapter ?: return
         val lines = adapter.snapshotFormattedLines()
         if (lines.isEmpty()) {
-            Toast.makeText(context, R.string.log_empty_export, Toast.LENGTH_SHORT).show()
+            showToast(R.string.log_empty_export)
             return
         }
         val items = arrayOf(
@@ -591,27 +591,26 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
     }
 
     private fun writeLinesToUri(uri: Uri, lines: List<String>) {
+        val appContext = context?.applicationContext ?: return
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val ok = withContext(Dispatchers.IO) {
-                    val resolver = context?.contentResolver ?: return@withContext false
-                    resolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                    appContext.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
                         for (line in lines) {
                             writer.write(line)
                             writer.newLine()
                         }
                     } != null
                 }
-                Toast.makeText(
-                    context,
-                    if (ok) R.string.log_saved else R.string.log_save_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
+                UiUtils.showToast(
+                    appContext,
+                    if (ok) R.string.log_saved else R.string.log_save_failed
+                )
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to save logs via SAF", e)
-                Toast.makeText(context, R.string.log_save_failed, Toast.LENGTH_SHORT).show()
+                UiUtils.showToast(appContext, R.string.log_save_failed)
             }
         }
     }
@@ -634,17 +633,19 @@ class LogFragment : SearchWithToolbarRecyclerFragment() {
                     }
                     FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
                 }
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (isAdded) {
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_STREAM, uri)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(shareIntent, getString(R.string.log_share)))
                 }
-                startActivity(Intent.createChooser(shareIntent, getString(R.string.log_share)))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to share logs", e)
-                Toast.makeText(context, R.string.log_save_failed, Toast.LENGTH_SHORT).show()
+                showToast(R.string.log_save_failed)
             }
         }
     }

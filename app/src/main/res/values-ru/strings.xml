@@ -39,6 +39,10 @@
     <string name="failed_to_gain_root">Не удалось получить права суперпользователя!</string>
     <string name="failed_to_stop_process">Не удалось остановить процесс</string>
     <string name="process_stop_requires_root">Этот процесс можно остановить только с правами Root</string>
+    <string name="process_stop_native_title">Остановить нативный процесс?</string>
+    <string name="process_stop_native_message">Остановить процесс %1$s (PID %2$d)? Это может нарушить работу компонентов системы.</string>
+    <string name="process_stop_critical_title">Критический системный процесс</string>
+    <string name="process_stop_critical_message">Остановка %1$s (PID %2$d) с высокой вероятностью приведёт к сбою или немедленной перезагрузке устройства. Всё равно остановить?</string>
     <string name="cache_clear_requires_root">Не удалось очистить кэш через Shizuku. На этой версии Android могут требоваться права Root</string>
     <string name="data_requires_root">Для доступа к данным приложений (/data/data) требуются права Root</string>
     <string name="data_db_requires_root_hint">Для просмотра баз данных приложений (/data/data) требуются права Root. Файл .db из памяти устройства можно открыть через меню.</string>
@@ -143,7 +147,7 @@
     <string name="format_name">Имя: %s</string>
     <string name="view_manifest">Просмотр манифеста</string>
     <string name="Uid">UID</string>
-    <string name="backup_done">Готово! Сохранено в %s</string>
+    <string name="backup_done">Готово! Сохранено: %s</string>
     <string name="log_chip_all">Все</string>
     <string name="log_chip_debug">Отладка</string>
     <string name="log_chip_info">Инфо</string>
@@ -281,7 +285,7 @@
     <string name="backup_type_service">S</string>
     <string name="backup_type_receiver">R</string>
     <string name="backup_type_provider">P</string>
-    <string name="backup_done_count">Готово! Сохранено компонентов: %1$d (%2$s)</string>
+    <string name="backup_done_count">Готово! Сохранено: %1$d (%2$s)</string>
     <string name="backup_no_disabled_found">Отключённых или заблокированных компонентов не найдено</string>
     <string name="backup_no_types_selected">Выберите хотя бы один тип компонентов</string>
     <string name="backup_provider_ifw_unsupported">%s (не поддерживается IFW)</string>

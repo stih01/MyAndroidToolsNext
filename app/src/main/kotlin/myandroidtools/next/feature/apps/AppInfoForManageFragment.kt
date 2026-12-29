@@ -42,11 +42,12 @@ import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.Actio
 import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.feature.about.RenameDialogFragment
+import myandroidtools.next.core.ui.theme.showToast
 import myandroidtools.next.feature.components.ActivityRecyclerListFragment
 import myandroidtools.next.feature.components.ProviderRecyclerListFragment
 import myandroidtools.next.feature.components.ReceiverRecyclerListFragment
 import myandroidtools.next.feature.components.ServiceRecyclerListFragment
+import java.io.File
 import java.util.Objects
 
 class AppInfoForManageFragment : BaseFragment() {
@@ -118,8 +119,7 @@ class AppInfoForManageFragment : BaseFragment() {
                 loadedWithoutRootInIfw = (ifwEntry === IfwEntry.ROOT_ERROR)
                 if (!isAdded) return@launch
                 if (mIfwEntry === IfwEntry.ROOT_ERROR && !isReload) {
-                    Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT)
-                        .show()
+                    showToast(R.string.failed_to_gain_root)
                 }
                 if (!viewsInitialized) {
                     initViews(rootView, applyInitialTab = applyInitialTab)
@@ -136,11 +136,7 @@ class AppInfoForManageFragment : BaseFragment() {
                 loadedWithoutRootInIfw = true
                 if (isAdded) {
                     if (!isReload) {
-                        Toast.makeText(
-                            mContext,
-                            R.string.load_ifw_by_root_failed,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        showToast(R.string.load_ifw_by_root_failed)
                     }
                     if (!viewsInitialized) {
                         initViews(rootView, applyInitialTab = applyInitialTab)
@@ -268,31 +264,27 @@ class AppInfoForManageFragment : BaseFragment() {
                 if (!isAdded) return@launch
                 when (result) {
                     is BackupResult.Success -> {
-                        RenameDialogFragment.newInstance(result.path)
-                            .show(requireActivity().supportFragmentManager, "rename")
+                        showToast(
+                            getString(
+                                R.string.backup_done_count,
+                                result.count,
+                                File(result.path).name
+                            ),
+                            Toast.LENGTH_LONG
+                        )
                     }
                     BackupResult.Empty -> {
-                        Toast.makeText(
-                            requireContext(),
-                            R.string.backup_no_disabled_found,
-                            Toast.LENGTH_LONG
-                        ).show()
+                        showToast(R.string.backup_no_disabled_found, Toast.LENGTH_LONG)
                     }
                     is BackupResult.Error -> {
-                        Toast.makeText(
-                            requireContext(),
-                            result.errorType.toMessageRes(),
-                            Toast.LENGTH_LONG
-                        ).show()
+                        showToast(result.errorType.toMessageRes(), Toast.LENGTH_LONG)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Single app backup failed", e)
-                if (isAdded) {
-                    Toast.makeText(mContext, R.string.operation_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.operation_failed)
             } finally {
                 hideProgressDialog("backup", dialogFm)
             }

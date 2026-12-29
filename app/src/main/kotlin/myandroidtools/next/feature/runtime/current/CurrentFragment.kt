@@ -12,7 +12,6 @@ import android.widget.CompoundButton
 import android.widget.SeekBar
 import android.widget.SeekBar.OnSeekBarChangeListener
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.widget.AppCompatSeekBar
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.edit
@@ -28,6 +27,7 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment.Companion.newInstance
 import myandroidtools.next.core.ui.base.BaseFragment
+import myandroidtools.next.core.ui.theme.showToast
 
 class CurrentFragment : BaseFragment(), View.OnClickListener,
     CompoundButton.OnCheckedChangeListener {
@@ -196,15 +196,13 @@ class CurrentFragment : BaseFragment(), View.OnClickListener,
         val id = v.id
         if (id == R.id.current_activity_parent) {
             if (!Settings.canDrawOverlays(context)) {
-                Toast.makeText(context, R.string.floating_permission_hint, Toast.LENGTH_SHORT)
-                    .show()
+                showToast(R.string.floating_permission_hint)
             } else {
                 handleActivity()
             }
         } else if (id == R.id.current_fragment_parent) {
             if (!Settings.canDrawOverlays(context)) {
-                Toast.makeText(context, R.string.floating_permission_hint, Toast.LENGTH_SHORT)
-                    .show()
+                showToast(R.string.floating_permission_hint)
             } else {
                 handleFragment()
             }

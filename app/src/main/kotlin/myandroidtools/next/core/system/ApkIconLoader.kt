@@ -1,7 +1,10 @@
 package myandroidtools.next.core.system
 
+import android.content.ComponentCallbacks2
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.util.LruCache
 import android.widget.ImageView
@@ -25,9 +28,11 @@ import kotlinx.coroutines.withContext
 class ApkIconLoader private constructor() {
     private val mScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
-    // 512: полный список приложений на современных устройствах; Drawable — разделяемые
-    // ссылки на ресурсы, память почти не растёт. Вытеснение — самоуправление LRU.
-    private val mIconCache = LruCache<String, Drawable>(512)
+    // Кэш ограничен по объёму в килобайтах (16 МБ): на Android 8+ пиксели Bitmap
+    // хранятся в Native Heap, поэтому лимит в штуках не ограничивал реальный расход RAM.
+    private val mIconCache = object : LruCache<String, Drawable>(MAX_CACHE_SIZE_KB) {
+        override fun sizeOf(key: String, value: Drawable): Int = estimateDrawableKb(value)
+    }
 
     @Volatile
     private var mPlaceholderDeferred: Deferred<Drawable?>? = null
@@ -157,8 +162,59 @@ class ApkIconLoader private constructor() {
         }
     }
 
+    /** Сокращает или сбрасывает кэш иконок по сигналу системы о памяти. */
+    fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                mIconCache.evictAll()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                mIconCache.trimToSize(MAX_CACHE_SIZE_KB / 2)
+            }
+        }
+    }
+
+    /** Полностью очищает кэш иконок. */
+    fun clearCache() {
+        mIconCache.evictAll()
+    }
+
     companion object {
+        private const val MAX_CACHE_SIZE_KB = 16 * 1024
+        private const val DEFAULT_DRAWABLE_KB = 16
+
+        @Volatile
+        private var sInstance: ApkIconLoader? = null
+
         /** Общий инстанс: один кэш иконок на всё приложение (см. комментарий к классу). */
-        val instance: ApkIconLoader by lazy { ApkIconLoader() }
+        val instance: ApkIconLoader
+            get() = sInstance ?: synchronized(this) {
+                sInstance ?: ApkIconLoader().also { sInstance = it }
+            }
+
+        /** Вызывает [trimMemory], не инициализируя загрузчик, если он ещё не создавался. */
+        fun trimMemoryIfCreated(level: Int) {
+            sInstance?.trimMemory(level)
+        }
+
+        /** Вызывает [clearCache], не инициализируя загрузчик, если он ещё не создавался. */
+        fun clearCacheIfCreated() {
+            sInstance?.clearCache()
+        }
+
+        private fun estimateDrawableKb(drawable: Drawable, depth: Int = 0): Int {
+            if (depth > 2) return DEFAULT_DRAWABLE_KB
+            return when (drawable) {
+                is BitmapDrawable -> ((drawable.bitmap?.allocationByteCount ?: 0) / 1024).coerceAtLeast(1)
+                is AdaptiveIconDrawable -> {
+                    val bgKb = drawable.background?.let { estimateDrawableKb(it, depth + 1) } ?: 0
+                    val fgKb = drawable.foreground?.let { estimateDrawableKb(it, depth + 1) } ?: 0
+                    (bgKb + fgKb).coerceAtLeast(DEFAULT_DRAWABLE_KB)
+                }
+                else -> DEFAULT_DRAWABLE_KB
+            }
+        }
     }
 }

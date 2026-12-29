@@ -4,6 +4,11 @@
         <item>Third Party</item>
         <item>System</item>
     </string-array>
+    <string-array name="process_fragment_title">
+        <item>Third Party</item>
+        <item>System</item>
+        <item>Native</item>
+    </string-array>
     <string-array name="receiver_fragment_title">
         <item>Actions</item>
         <item>Third Party</item>

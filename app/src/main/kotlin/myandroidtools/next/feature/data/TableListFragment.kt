@@ -32,6 +32,7 @@ import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
 
 class TableListFragment : SearchWithToolbarRecyclerFragment() {
     private var mAdapter: TableAdapter? = null
@@ -146,17 +147,19 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
                     }
                     DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
                 }
-                Toast.makeText(requireContext(), R.string.db_deleted, Toast.LENGTH_SHORT).show()
+                if (!isAdded) return@launch
+                showToast(R.string.db_deleted)
                 startLoadTableNames(false)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Drop table failed: $tableName", e)
-                Toast.makeText(
-                    requireContext(),
-                    e.message ?: getString(R.string.spref_save_failed),
-                    Toast.LENGTH_LONG
-                ).show()
+                if (isAdded) {
+                    showToast(
+                        e.message ?: getString(R.string.spref_save_failed),
+                        Toast.LENGTH_LONG
+                    )
+                }
             }
         }
     }
@@ -220,13 +223,15 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
                     LoadOutcome.Success(list)
                 }
 
+                if (!isAdded) return@launch
+
                 when (result) {
                     LoadOutcome.RootError -> {
                         setEmptyText(getString(R.string.failed_to_gain_root))
                         mAdapter?.setData(emptyList())
                         updateStatusCount(0, 0)
                         setListShown(shown = true, animate = isResumed)
-                        Toast.makeText(requireContext(), R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
+                        showToast(R.string.failed_to_gain_root)
                     }
                     LoadOutcome.CopyError -> {
                         val errRes = if (directFileAccess) R.string.spref_load_failed else R.string.failed_to_gain_root
@@ -234,11 +239,11 @@ class TableListFragment : SearchWithToolbarRecyclerFragment() {
                         mAdapter?.setData(emptyList())
                         updateStatusCount(0, 0)
                         setListShown(shown = true, animate = isResumed)
-                        Toast.makeText(requireContext(), errRes, Toast.LENGTH_SHORT).show()
+                        showToast(errRes)
                     }
                     LoadOutcome.InvalidDb -> {
                         setListShown(shown = true, animate = false)
-                        Toast.makeText(requireContext(), R.string.invalid_db_file, Toast.LENGTH_SHORT).show()
+                        showToast(R.string.invalid_db_file)
                         if (parentFragmentManager.backStackEntryCount > 0) {
                             parentFragmentManager.popBackStack()
                         }

@@ -14,7 +14,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.database.sqlite.transaction
 import androidx.lifecycle.lifecycleScope
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
@@ -32,6 +31,7 @@ import kotlinx.coroutines.withContext
 import com.topjohnwu.superuser.Shell
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.privileges.ShizukuUtil
+import myandroidtools.next.core.ui.theme.UiUtils
 import myandroidtools.next.feature.components.ComponentInspector
 import java.io.File
 
@@ -267,11 +267,7 @@ class UninstalledRecyclerListFragment : BaseAppManageListFragment() {
                         if (!outcome.addedToManage) {
                             (parentFragment as? AppManageParentFragment)?.requestReloadCache()
                         }
-                        Toast.makeText(
-                            appContext,
-                            R.string.uninstall_restore_soft_success_toast,
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        UiUtils.showToast(appContext, R.string.uninstall_restore_soft_success_toast)
                     } else {
                         val errorRes = when {
                             useShizuku && !outcome.shizukuAuthorized ->
@@ -281,14 +277,13 @@ class UninstalledRecyclerListFragment : BaseAppManageListFragment() {
                             else ->
                                 R.string.operation_failed
                         }
-                        Toast.makeText(appContext, errorRes, Toast.LENGTH_SHORT).show()
+                        UiUtils.showToast(appContext, errorRes)
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Restore failed", e)
-                    Toast.makeText(appContext, R.string.operation_failed, Toast.LENGTH_SHORT)
-                        .show()
+                    UiUtils.showToast(appContext, R.string.operation_failed)
                 } finally {
                     isRestoring = false
                 }

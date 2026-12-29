@@ -38,7 +38,7 @@ android {
         // для release остаётся дата yyyyMMddHH. Значение 2100000000 > текущей даты, чтобы debug обновлялся без переустановки.
         def isReleaseBuild = gradle.startParameter.taskNames.any { it.toLowerCase().contains("release") }
         versionCode isReleaseBuild ? new Date().format("yyyyMMddHH").toInteger() : 2100000000
-        versionName "2.0.0"
+        versionName "2.0.1"
 
         // Ограничить языки только английским и русским
         resConfigs "en", "ru"

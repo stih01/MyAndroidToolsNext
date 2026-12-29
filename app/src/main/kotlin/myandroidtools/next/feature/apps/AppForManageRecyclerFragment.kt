@@ -16,7 +16,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.core.database.sqlite.transaction
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.DiffUtil
@@ -26,6 +25,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
+import myandroidtools.next.core.ui.theme.showToast
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -156,10 +156,10 @@ class AppForManageRecyclerFragment : BaseAppManageListFragment() {
                             startActivity(startIntent)
                         } catch (e: Exception) {
                             Log.e(TAG, "Failed to start enabled package $pkg", e)
-                            Toast.makeText(ctx, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                            showToast(R.string.operation_failed)
                         }
                     } else {
-                        Toast.makeText(ctx, R.string.operation_failed, Toast.LENGTH_SHORT).show()
+                        showToast(R.string.operation_failed)
                     }
                 }
             } else if (resultCode == Activity.RESULT_FIRST_USER) {

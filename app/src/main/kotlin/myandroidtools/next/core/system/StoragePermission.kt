@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import myandroidtools.next.R
+import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
 
 /**
  * Общий для AppListForDataFragment и AboutFragment доступ к системному экрану
@@ -28,11 +30,7 @@ import myandroidtools.next.R
 fun Fragment.registerStoragePermissionLauncher(): ActivityResultLauncher<Intent> =
     registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         if (!Environment.isExternalStorageManager()) {
-            Toast.makeText(
-                requireContext(),
-                R.string.permission_request_failed,
-                Toast.LENGTH_SHORT
-            ).show()
+            showToast(R.string.permission_request_failed)
         }
     }
 
@@ -60,7 +58,7 @@ fun createStoragePermissionIntents(context: Context): MutableList<Intent> {
  */
 fun checkSDcard(context: Context?): Boolean {
     if (Environment.getExternalStorageState() != Environment.MEDIA_MOUNTED) {
-        Toast.makeText(context, R.string.media_not_mounted, Toast.LENGTH_LONG).show()
+        UiUtils.showToast(context, R.string.media_not_mounted, Toast.LENGTH_LONG)
         return false
     }
     return Environment.isExternalStorageManager()
@@ -80,5 +78,5 @@ fun Fragment.launchStoragePermissionRequest(launcher: ActivityResultLauncher<Int
             // Пробуем следующий вариант экрана.
         }
     }
-    Toast.makeText(requireContext(), R.string.permission_request_failed, Toast.LENGTH_SHORT).show()
+    showToast(R.string.permission_request_failed)
 }

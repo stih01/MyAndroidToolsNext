@@ -1,6 +1,7 @@
 package myandroidtools.next.feature.components
 
 import android.app.ActivityManager
+import android.content.ComponentCallbacks2
 import android.content.ComponentName
 import android.content.ContentValues
 import android.content.Context
@@ -11,6 +12,7 @@ import android.content.res.Resources
 import android.content.res.XmlResourceParser
 import android.text.TextUtils
 import android.util.Log
+import android.util.LruCache
 import androidx.core.database.sqlite.transaction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -29,9 +31,9 @@ import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.system.AppLog
 import rikka.shizuku.Shizuku
+import java.lang.reflect.Constructor
 import java.lang.reflect.Method
 import java.text.Collator
-import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 
 /**
@@ -57,28 +59,75 @@ object ComponentInspector {
         AssetManager::class.java.getMethod("addAssetPath", String::class.java)
     }
 
+    private val assetManagerConstructor: Constructor<AssetManager>? by lazy {
+        try {
+            AssetManager::class.java.getDeclaredConstructor().apply { isAccessible = true }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun createStandaloneAssetManager(): AssetManager? {
+        return try {
+            assetManagerConstructor?.newInstance()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /** Открытый бинарный `AndroidManifest.xml` пакета и его [Resources]. */
     class ManifestXmlHandle(
         val parser: XmlResourceParser,
-        val resources: Resources
+        val resources: Resources,
+        private val standaloneAssetManager: AssetManager? = null
     ) : AutoCloseable {
         override fun close() {
             try {
                 parser.close()
             } catch (_: Exception) {
             }
+            try {
+                standaloneAssetManager?.close()
+            } catch (_: Exception) {
+            }
         }
     }
 
-    /** Открывает бинарный `AndroidManifest.xml` указанного пакета через [AssetManager.openXmlResourceParser]. */
+    /**
+     * Открывает бинарный `AndroidManifest.xml` указанного пакета через изолированный
+     * [AssetManager] (чтобы не копить пакеты и таблицы ресурсов в системном ResourcesManager),
+     * с фоллбеком на [Context.createPackageContext], если конструктор недоступен.
+     */
+    @Suppress("DEPRECATION")
     fun openManifestXml(
         context: Context,
         packageName: String,
         sourceDir: String? = null
     ): ManifestXmlHandle? {
+        val apkPath = sourceDir ?: context.packageManager.getApplicationInfo(packageName, 0).sourceDir
+        if (apkPath.isNullOrEmpty()) return null
+        val standaloneAssets = createStandaloneAssetManager()
+        if (standaloneAssets != null) {
+            try {
+                val cookie = (addAssetPathMethod.invoke(standaloneAssets, apkPath) as? Int) ?: 0
+                if (cookie == 0) {
+                    standaloneAssets.close()
+                    return null
+                }
+                val parser = standaloneAssets.openXmlResourceParser(cookie, "AndroidManifest.xml")
+                val baseRes = context.resources
+                val resources = Resources(standaloneAssets, baseRes.displayMetrics, baseRes.configuration)
+                return ManifestXmlHandle(parser, resources, standaloneAssets)
+            } catch (e: Exception) {
+                try {
+                    standaloneAssets.close()
+                } catch (_: Exception) {
+                }
+                throw e
+            }
+        }
         val targetContext = context.createPackageContext(packageName, 0)
         val assetManager = targetContext.assets
-        val apkPath = sourceDir ?: context.packageManager.getApplicationInfo(packageName, 0).sourceDir
         val cookie = (addAssetPathMethod.invoke(assetManager, apkPath) as? Int) ?: 0
         if (cookie == 0) return null
         val parser = assetManager.openXmlResourceParser(cookie, "AndroidManifest.xml")
@@ -116,9 +165,12 @@ object ComponentInspector {
         }
     }
 
-    // RAM-кэш распарсенных компонентов по packageName с проверкой lastUpdateTime.
-    // Хранит только статическую структуру манифеста; enabled/isIfwed всегда читаются свежими.
-    private val manifestCache = ConcurrentHashMap<String, CachedPackageComponents>()
+    private const val MAX_MANIFEST_CACHE_ENTRIES = 256
+
+    // Потокобезопасный ограниченный LRU-кэш распарсенных компонентов по packageName
+    // с проверкой lastUpdateTime. Хранит только статическую структуру манифеста;
+    // enabled/isIfwed всегда читаются свежими.
+    private val manifestCache = LruCache<String, CachedPackageComponents>(MAX_MANIFEST_CACHE_ENTRIES)
 
     internal val scanConcurrency: Int by lazy {
         Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
@@ -129,6 +181,25 @@ object ComponentInspector {
         if (!packageName.isNullOrEmpty()) {
             manifestCache.remove(packageName)
         }
+    }
+
+    /** Сокращает или сбрасывает кэш манифестов по сигналу системы о памяти. */
+    fun trimMemory(level: Int) {
+        when {
+            level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL ||
+                level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW -> {
+                manifestCache.evictAll()
+            }
+            level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN -> {
+                manifestCache.trimToSize(MAX_MANIFEST_CACHE_ENTRIES / 2)
+            }
+        }
+    }
+
+    /** Полностью очищает кэш манифестов. */
+    fun clearCache() {
+        manifestCache.evictAll()
     }
 
     /** Параллельно отображает список на [Dispatchers.IO] с ограничением конкурентности. */
@@ -470,7 +541,7 @@ object ComponentInspector {
         }
 
         val cached = if (resolvedLastUpdateTime >= 0L) {
-            manifestCache[packageName]?.takeIf { it.lastUpdateTime == resolvedLastUpdateTime }
+            manifestCache.get(packageName)?.takeIf { it.lastUpdateTime == resolvedLastUpdateTime }
         } else {
             null
         }
@@ -485,7 +556,7 @@ object ComponentInspector {
             )
             if (parsed != null) {
                 if (resolvedLastUpdateTime >= 0L) {
-                    manifestCache[packageName] = parsed
+                    manifestCache.put(packageName, parsed)
                 }
                 parsed.forType(componentType)
             } else {

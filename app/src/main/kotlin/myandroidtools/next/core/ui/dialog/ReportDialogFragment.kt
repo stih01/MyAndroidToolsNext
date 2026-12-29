@@ -14,7 +14,6 @@ import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -29,6 +28,7 @@ import myandroidtools.next.core.system.CrashReportHelper
 import myandroidtools.next.core.system.CrashReportHelper.FeedbackInvalidReason
 import myandroidtools.next.core.system.CrashReportHelper.ReportType
 import myandroidtools.next.core.system.CrashReportHelper.SubmitLimitStatus
+import myandroidtools.next.core.ui.theme.showToast
 
 /**
  * Единый диалог-конструктор для отправки отчёта об автоматическом сбое ([ReportType.CRASH])
@@ -309,9 +309,7 @@ class ReportDialogFragment : DialogFragment() {
                     attachScreenshotBtn?.visibility = View.VISIBLE
                     screenshotPreviewRow?.visibility = View.GONE
                     updateOutsideTouchPolicy()
-                    context?.let {
-                        Toast.makeText(it, R.string.feedback_screenshot_read_failed, Toast.LENGTH_SHORT).show()
-                    }
+                    showToast(R.string.feedback_screenshot_read_failed)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -322,9 +320,7 @@ class ReportDialogFragment : DialogFragment() {
                 attachScreenshotBtn?.visibility = View.VISIBLE
                 screenshotPreviewRow?.visibility = View.GONE
                 updateOutsideTouchPolicy()
-                context?.let {
-                    Toast.makeText(it, R.string.feedback_screenshot_read_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.feedback_screenshot_read_failed)
             }
         }
     }
@@ -436,7 +432,7 @@ class ReportDialogFragment : DialogFragment() {
         val ctx = context ?: return
         val report = buildEffectiveReportText(requireInputValidation = false) ?: return
         CrashReportHelper.copyToClipboard(ctx, report, mode)
-        Toast.makeText(ctx, R.string.crash_report_copied, Toast.LENGTH_SHORT).show()
+        showToast(R.string.crash_report_copied)
     }
 
     private fun handleShareClick(requireValidation: Boolean) {
@@ -459,11 +455,11 @@ class ReportDialogFragment : DialogFragment() {
                 throw e
             } catch (_: ActivityNotFoundException) {
                 CrashReportHelper.copyToClipboard(ctx, report, mode)
-                Toast.makeText(ctx, R.string.crash_report_copied, Toast.LENGTH_SHORT).show()
+                showToast(R.string.crash_report_copied)
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to share report", e)
                 CrashReportHelper.copyToClipboard(ctx, report, mode)
-                Toast.makeText(ctx, R.string.crash_report_copied, Toast.LENGTH_SHORT).show()
+                showToast(R.string.crash_report_copied)
             }
         }
     }
@@ -493,7 +489,7 @@ class ReportDialogFragment : DialogFragment() {
                     val shotResult = CrashReportHelper.uploadScreenshot(appCtx, existingReportId, selectedShot)
                     if (shotResult.isSuccess) {
                         if (isAdded) {
-                            Toast.makeText(requireContext(), R.string.feedback_screenshot_sent, Toast.LENGTH_SHORT).show()
+                            showToast(R.string.feedback_screenshot_sent)
                             dismissAllowingStateLoss()
                         }
                     } else if (isAdded) {
@@ -602,7 +598,7 @@ class ReportDialogFragment : DialogFragment() {
                         } else {
                             R.string.feedback_sent
                         }
-                        Toast.makeText(requireContext(), toastRes, Toast.LENGTH_SHORT).show()
+                        showToast(toastRes)
                         dismissAllowingStateLoss()
                     }
                 } else if (isAdded) {

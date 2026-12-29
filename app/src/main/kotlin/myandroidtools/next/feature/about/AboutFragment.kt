@@ -38,6 +38,8 @@ import myandroidtools.next.core.ui.dialog.ReportDialogFragment
 import myandroidtools.next.core.ui.dialog.UpdateDialogFragment
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
+import java.io.File
 
 class AboutFragment : BaseFragment(), View.OnClickListener {
     private var pm: PackageManager? = null
@@ -198,7 +200,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
         val ctx = mContext ?: return
         if (isCheckingUpdates) return
         if (!UpdateCheckerHelper.isConfigured()) {
-            Toast.makeText(ctx, R.string.update_not_configured, Toast.LENGTH_SHORT).show()
+            showToast(R.string.update_not_configured)
             return
         }
 
@@ -213,29 +215,15 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 if (!isAdded) return@launch
                 when (result) {
                     is UpdateCheckResult.UpdateAvailable -> showUpdateDialog(result.info)
-                    UpdateCheckResult.UpToDate -> Toast.makeText(
-                        requireContext(),
-                        R.string.update_up_to_date,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    is UpdateCheckResult.Error -> Toast.makeText(
-                        requireContext(),
-                        R.string.update_check_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                    UpdateCheckResult.Disabled -> Toast.makeText(
-                        requireContext(),
-                        R.string.update_not_configured,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    UpdateCheckResult.UpToDate -> showToast(R.string.update_up_to_date)
+                    is UpdateCheckResult.Error -> showToast(R.string.update_check_failed)
+                    UpdateCheckResult.Disabled -> showToast(R.string.update_not_configured)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Manual update check failed", e)
-                if (isAdded) {
-                    Toast.makeText(requireContext(), R.string.update_check_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.update_check_failed)
             } finally {
                 isCheckingUpdates = false
                 checkUpdatesBtn?.isEnabled = true
@@ -291,34 +279,23 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 if (!isAdded) return@launch
                 when (result) {
                     is BackupResult.Success -> {
-                        Toast.makeText(
-                            requireContext(),
-                            getString(R.string.backup_done_count, result.count, result.path),
+                        showToast(
+                            getString(R.string.backup_done_count, result.count, File(result.path).name),
                             Toast.LENGTH_LONG
-                        ).show()
+                        )
                     }
                     BackupResult.Empty -> {
-                        Toast.makeText(
-                            requireContext(),
-                            R.string.backup_no_disabled_found,
-                            Toast.LENGTH_LONG
-                        ).show()
+                        showToast(R.string.backup_no_disabled_found, Toast.LENGTH_LONG)
                     }
                     is BackupResult.Error -> {
-                        Toast.makeText(
-                            requireContext(),
-                            result.errorType.toMessageRes(),
-                            Toast.LENGTH_LONG
-                        ).show()
+                        showToast(result.errorType.toMessageRes(), Toast.LENGTH_LONG)
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Backup failed", e)
-                if (isAdded) {
-                    Toast.makeText(requireContext(), R.string.operation_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.operation_failed)
             } finally {
                 CustomProgressDialogFragment.hideProgressDialog("dialog", fm)
             }
@@ -344,9 +321,7 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Restore failed", e)
-                if (isAdded) {
-                    Toast.makeText(requireContext(), R.string.operation_failed, Toast.LENGTH_SHORT).show()
-                }
+                showToast(R.string.operation_failed)
             } finally {
                 CustomProgressDialogFragment.hideProgressDialog("dialog", fm)
             }
@@ -381,16 +356,15 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
                 FatalRestoreError.SHIZUKU_UNAVAILABLE -> R.string.restore_shizuku_unavailable
                 FatalRestoreError.IO_ERROR -> R.string.operation_failed
             }
-            Toast.makeText(ctx, msgRes, Toast.LENGTH_LONG).show()
+            showToast(msgRes, Toast.LENGTH_LONG)
             return
         }
 
         if (report.issues.isEmpty()) {
-            Toast.makeText(
-                ctx,
+            showToast(
                 getString(R.string.restore_summary_ok, report.applied, report.skipped),
                 Toast.LENGTH_LONG
-            ).show()
+            )
             return
         }
 

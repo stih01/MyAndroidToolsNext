@@ -11,7 +11,6 @@ import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.view.ActionMode
 import androidx.appcompat.widget.SearchView
@@ -34,6 +33,7 @@ import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.showToast
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.model.ReceiverWithActionEntry
 import myandroidtools.next.core.model.ServiceEntry
@@ -188,11 +188,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                     sharedPreferences.edit { putBoolean("first_toast", true) }
                 }
                 if (!useParentIfw && RootUtil.isPmByIfw(mContext!!) && !hasLoadIfw && mIfwEntry != null && mIfwEntry!!.status < 0) {
-                    Toast.makeText(
-                        mContext,
-                        R.string.load_ifw_by_root_failed,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(R.string.load_ifw_by_root_failed)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -552,17 +548,15 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                     reloadData(*mSelectedItems)
                 }
                 if (missingComponentCount > 0) {
-                    Toast.makeText(
-                        mContext,
-                        if (targetPositions.size == 1) R.string.component_not_exist else R.string.a_component_not_exist,
-                        Toast.LENGTH_SHORT
-                    ).show()
+                    showToast(
+                        if (targetPositions.size == 1) R.string.component_not_exist else R.string.a_component_not_exist
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Disable task failed", e)
-                Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
+                showToast(R.string.failed_to_gain_root)
             } finally {
                 CustomProgressDialogFragment.hideProgressDialog(PROGRESS_DIALOG_TAG, dialogFm)
             }
@@ -590,28 +584,22 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
 
     private fun handleDisableError(result: DisableResult) {
         when (result.errorType) {
-            1 -> {
-                Toast.makeText(mContext, R.string.disallow_disable_admob, Toast.LENGTH_SHORT).show()
-            }
+            1 -> showToast(R.string.disallow_disable_admob)
 
             3 -> {
-                Toast.makeText(
-                    mContext,
-                    getString(
-                        R.string.shizuku_run_command_failed,
-                        result.errorMessage
-                    ),
-                    Toast.LENGTH_SHORT
-                ).show()
+                if (isAdded) {
+                    showToast(
+                        getString(
+                            R.string.shizuku_run_command_failed,
+                            result.errorMessage
+                        )
+                    )
+                }
             }
 
-            4 -> {
-                Toast.makeText(mContext, R.string.ifw_save_failed, Toast.LENGTH_SHORT).show()
-            }
+            4 -> showToast(R.string.ifw_save_failed)
 
-            else -> {
-                Toast.makeText(mContext, R.string.failed_to_gain_root, Toast.LENGTH_SHORT).show()
-            }
+            else -> showToast(R.string.failed_to_gain_root)
         }
     }
 

@@ -411,4 +411,25 @@
         <item name="colorAccent">?attr/matAccentColor</item>
         <item name="colorControlActivated">?attr/matAccentColor</item>
     </style>
+
+    <style name="ObsidianToolbarOverlay" parent="ThemeOverlay.AppCompat.Dark.ActionBar">
+        <item name="colorControlNormal">?attr/matHeaderTextColor</item>
+        <item name="colorControlActivated">?attr/matHeaderTextColor</item>
+        <item name="android:textColorPrimary">?attr/matHeaderTextColor</item>
+        <item name="android:textColorHint">?attr/matHeaderSubtextColor</item>
+        <item name="android:editTextColor">?attr/matHeaderTextColor</item>
+        <item name="searchViewStyle">@style/ObsidianSearchView</item>
+        <item name="autoCompleteTextViewStyle">@style/ObsidianToolbarSearchText</item>
+    </style>
+
+    <style name="ObsidianSearchView" parent="Widget.AppCompat.SearchView">
+        <item name="queryBackground">@null</item>
+        <item name="submitBackground">@null</item>
+    </style>
+
+    <style name="ObsidianToolbarSearchText" parent="Widget.AppCompat.AutoCompleteTextView">
+        <item name="android:textColor">?attr/matHeaderTextColor</item>
+        <item name="android:textColorHint">?attr/matHeaderSubtextColor</item>
+        <item name="android:textCursorDrawable">@drawable/edittext_cursor_header</item>
+    </style>
 </resources>
