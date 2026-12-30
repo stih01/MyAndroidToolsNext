@@ -163,6 +163,7 @@ class ProcessFragment : BaseFragment(), MenuProvider, SearchView.OnQueryTextList
     override fun onQueryTextSubmit(query: String?): Boolean = true
 
     override fun onQueryTextChange(newText: String?): Boolean {
+        if (view == null) return true
         currentQuery = newText.orEmpty()
         return searchMenuHelper.onQueryTextChange(
             currentQuery,

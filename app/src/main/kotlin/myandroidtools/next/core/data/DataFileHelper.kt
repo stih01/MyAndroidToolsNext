@@ -98,10 +98,16 @@ object DataFileHelper {
             }
         }
 
-        val cmd = RootUtil.wrapRootFsCommand("cat ${RootUtil.quoteSh(fullPath)} > ${RootUtil.quoteSh(tempPath)}")
-        if (!hasWal) return RootUtil.runRootCommand(cmd)
-        val cmdWal = RootUtil.wrapRootFsCommand("cat ${RootUtil.quoteSh("$fullPath-wal")} > ${RootUtil.quoteSh(tempWalPath)}")
-        return RootUtil.runRootCommand(cmd, cmdWal)
+        val qSrc = RootUtil.quoteSh(fullPath)
+        val qTemp = RootUtil.quoteSh(tempPath)
+        val rawCmd = if (!hasWal) {
+            "cat $qSrc > $qTemp"
+        } else {
+            val qSrcWal = RootUtil.quoteSh("$fullPath-wal")
+            val qTempWal = RootUtil.quoteSh(tempWalPath)
+            "cat $qSrc > $qTemp && if [ -f $qSrcWal ]; then cat $qSrcWal > $qTempWal; fi"
+        }
+        return RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
     }
 
     /**
@@ -121,22 +127,40 @@ object DataFileHelper {
 
         if (directFileAccess) {
             File(cachePath).copyTo(File(fullPath), overwrite = true)
-            if (hasWal) {
-                val walFile = File(cacheWalPath)
-                if (walFile.exists()) {
-                    walFile.copyTo(File("$fullPath-wal"), overwrite = true)
-                }
+            val walFile = File(cacheWalPath)
+            val targetWalFile = File("$fullPath-wal")
+            val targetShmFile = File("$fullPath-shm")
+            if (walFile.exists()) {
+                walFile.copyTo(targetWalFile, overwrite = true)
+                if (targetShmFile.exists()) targetShmFile.delete()
+            } else if (hasWal) {
+                if (targetWalFile.exists()) targetWalFile.delete()
+                if (targetShmFile.exists()) targetShmFile.delete()
             }
             return
         }
 
-        val cmd1 = RootUtil.wrapRootFsCommand("cat ${RootUtil.quoteSh(cachePath)} > ${RootUtil.quoteSh(fullPath)}")
-        val result: Boolean = if (!hasWal) {
-            RootUtil.runRootCommand(cmd1)
-        } else {
-            val cmd2 = RootUtil.wrapRootFsCommand("cat ${RootUtil.quoteSh(cacheWalPath)} > ${RootUtil.quoteSh("$fullPath-wal")}")
-            RootUtil.runRootCommand(cmd1, cmd2)
+        val qCache = RootUtil.quoteSh(cachePath)
+        val qTarget = RootUtil.quoteSh(fullPath)
+        val qCacheWal = RootUtil.quoteSh(cacheWalPath)
+        val qTargetWal = RootUtil.quoteSh("$fullPath-wal")
+        val qTargetShm = RootUtil.quoteSh("$fullPath-shm")
+
+        // SQLite при закрытии соединения часто делает checkpoint и удаляет temp2.db-wal.
+        // Поэтому проверяем наличие temp2.db-wal по факту: если он есть — копируем его,
+        // иначе (при исходном hasWal) удаляем устаревшие -wal/-shm на стороне источника,
+        // чтобы не оставить пустой/старый WAL.
+        val rawCmd = buildString {
+            append("cat ").append(qCache).append(" > ").append(qTarget)
+            append(" && if [ -f ").append(qCacheWal).append(" ]; then ")
+            append("cat ").append(qCacheWal).append(" > ").append(qTargetWal)
+            append(" && rm -f ").append(qTargetShm)
+            if (hasWal) {
+                append("; else rm -f ").append(qTargetWal).append(' ').append(qTargetShm)
+            }
+            append("; fi")
         }
+        val result = RootUtil.runRootCommand(RootUtil.wrapRootFsCommand(rawCmd))
         if (!result) throw Exception("Save Failed")
     }
 

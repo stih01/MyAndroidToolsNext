@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import androidx.fragment.app.Fragment
+import androidx.viewpager.widget.ViewPager
 import myandroidtools.next.R
 import kotlin.math.max
 
@@ -63,6 +64,7 @@ object UiUtils {
         handleIme: Boolean = false,
         applyHorizontalPaddingToContent: Boolean = true
     ) {
+        WindowCompat.setDecorFitsSystemWindows(activity.window, false)
         syncSystemBarAppearance(activity, isDark)
         val headerPad = headerContainer?.let { PaddingSnapshot.capture(it) }
         val contentPad = contentContainer?.let { PaddingSnapshot.capture(it) }
@@ -123,15 +125,25 @@ object UiUtils {
             else -> null
         }
 
-        val targets = ArrayList<Pair<View, PaddingSnapshot>>()
+        val targets = ArrayList<InsetTarget>()
         if (headerTarget != null) {
-            targets.add(headerTarget to PaddingSnapshot.capture(headerTarget))
+            targets.add(InsetTarget.padding(headerTarget))
         }
         if (rootView is ViewGroup) {
             for (i in 0 until rootView.childCount) {
                 val child = rootView.getChildAt(i)
-                if (child !== headerRow && child !== headerTarget) {
-                    targets.add(child to PaddingSnapshot.capture(child))
+                if (child === headerRow || child === headerTarget || child.id == R.id.header_divider) {
+                    continue
+                }
+                if (child is ViewPager) {
+                    val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
+                    if (lp != null) {
+                        targets.add(InsetTarget.margin(child, lp))
+                    } else {
+                        targets.add(InsetTarget.padding(child))
+                    }
+                } else {
+                    targets.add(InsetTarget.padding(child))
                 }
             }
         }
@@ -141,13 +153,8 @@ object UiUtils {
             val bars = insets.getInsets(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
-            for ((view, init) in targets) {
-                view.setPadding(
-                    init.left + bars.left,
-                    init.top,
-                    init.right + bars.right,
-                    init.bottom
-                )
+            for (target in targets) {
+                target.apply(bars.left, bars.right)
             }
             insets
         }
@@ -165,6 +172,41 @@ object UiUtils {
             current = current.parent as? View
         }
         return current
+    }
+
+    private class InsetTarget private constructor(
+        private val view: View,
+        private val init: PaddingSnapshot,
+        private val useMargin: Boolean
+    ) {
+        fun apply(insetLeft: Int, insetRight: Int) {
+            if (useMargin) {
+                val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+                val newLeft = init.left + insetLeft
+                val newRight = init.right + insetRight
+                if (lp.leftMargin != newLeft || lp.rightMargin != newRight) {
+                    lp.leftMargin = newLeft
+                    lp.rightMargin = newRight
+                    view.layoutParams = lp
+                }
+            } else {
+                view.setPadding(
+                    init.left + insetLeft,
+                    init.top,
+                    init.right + insetRight,
+                    init.bottom
+                )
+            }
+        }
+
+        companion object {
+            fun padding(v: View) = InsetTarget(v, PaddingSnapshot.capture(v), useMargin = false)
+            fun margin(v: View, lp: ViewGroup.MarginLayoutParams) = InsetTarget(
+                v,
+                PaddingSnapshot(lp.leftMargin, lp.topMargin, lp.rightMargin, lp.bottomMargin),
+                useMargin = true
+            )
+        }
     }
 
     private data class PaddingSnapshot(

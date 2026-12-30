@@ -181,6 +181,8 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
     }
 
     override fun onDestroyView() {
+        searchView?.setOnQueryTextListener(null)
+        searchMenuItem?.setOnActionExpandListener(null)
         searchView = null
         searchMenuItem = null
         toggleMenuItem = null
@@ -225,7 +227,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
                 override fun onMenuItemActionExpand(item: MenuItem): Boolean = true
 
                 override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-                    if (searchQuery.isNotEmpty()) {
+                    if (view != null && searchQuery.isNotEmpty()) {
                         searchQuery = ""
                         applyQueryToChildren()
                     }
@@ -280,6 +282,7 @@ class SearchComponentInAllParentFragment : BaseFragment(), MenuProvider,
     override fun onQueryTextSubmit(query: String?): Boolean = true
 
     override fun onQueryTextChange(newText: String?): Boolean {
+        if (view == null) return true
         val nextQuery = newText.orEmpty()
         if (nextQuery == searchQuery && isDataLoaded) {
             return true

@@ -88,11 +88,6 @@ class SoftTabBar @JvmOverloads constructor(
     val tabCount: Int
         get() = strip.childCount
 
-    fun setIndicatorColor(color: Int) {
-        indicatorPaint.color = color
-        strip.invalidate()
-    }
-
     init {
         isHorizontalScrollBarEnabled = false
         isFillViewport = true

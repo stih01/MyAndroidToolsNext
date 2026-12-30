@@ -1,8 +1,10 @@
 package myandroidtools.next.core.ui.base
 
+import android.graphics.Color
 import android.os.Bundle
 import android.view.Menu
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
 import myandroidtools.next.core.ui.theme.LanguageUtils
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
 import myandroidtools.next.MatApp
@@ -18,6 +20,16 @@ open class BaseActivity : AppCompatActivity() {
         cfg.locale = locale
         resources.updateConfiguration(cfg, resources.displayMetrics)
         super.onCreate(savedInstanceState)
+        // Явный edge-to-edge на API 30–37: защищает от бага Android 15 (EDGE_TO_EDGE_ENFORCED),
+        // когда после Activity.recreate() DecorView сдвигает mContentRoot на высоту баров
+        // и обнуляет status_bar_inset, оставляя statusBarBackground INVISIBLE.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.TRANSPARENT
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
     }
 
     override fun onPrepareOptionsMenu(menu: Menu?): Boolean {

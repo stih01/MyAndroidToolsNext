@@ -77,6 +77,8 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
     private var totalRows = 0
     private var hasWal = false
     private var directFileAccess = false
+    @Volatile
+    private var hasUnsavedChanges = false
     private var loadJob: Job? = null
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -457,8 +459,10 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
                             deleteRowsByPrimaryKey(db, sqlTable, filter, fallbackLimitClause, e)
                         }
                     }
-                    if (count > 0) {
+                    if (count > 0 || hasUnsavedChanges) {
+                        hasUnsavedChanges = true
                         DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
+                        hasUnsavedChanges = false
                     }
                     count
                 }
@@ -759,7 +763,9 @@ class TableSingleFragment : BaseFragment(), MenuProvider {
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 withContext(Dispatchers.IO) {
+                    hasUnsavedChanges = true
                     DataFileHelper.saveTempDbToSource(appContext, targetPath, hasWal, directFileAccess)
+                    hasUnsavedChanges = false
                 }
             } catch (e: CancellationException) {
                 throw e

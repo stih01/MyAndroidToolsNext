@@ -2,6 +2,7 @@ package myandroidtools.next.core.ui.navigation
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -71,6 +72,20 @@ class NavigationMenuPresenter {
                     R.layout.design_grid_navigation_item_header,
                     mMenuView, false
                 ) as LinearLayout
+            mMenuView!!.addItemDecoration(object : RecyclerView.ItemDecoration() {
+                override fun getItemOffsets(
+                    outRect: Rect,
+                    view: View,
+                    parent: RecyclerView,
+                    state: RecyclerView.State
+                ) {
+                    if (view === mHeaderLayout) {
+                        outRect.set(0, 0, 0, 0)
+                    } else {
+                        outRect.set(mInsetLeft, 0, mInsetRight, 0)
+                    }
+                }
+            })
         }
         return mMenuView
     }
@@ -158,6 +173,7 @@ class NavigationMenuPresenter {
      * не сдвигая саму панель от левого края экрана.
      */
     fun applySystemInsets(top: Int, left: Int, right: Int, bottom: Int) {
+        val horizontalChanged = mInsetLeft != left || mInsetRight != right
         mInsetTop = top
         mInsetLeft = left
         mInsetRight = right
@@ -166,7 +182,9 @@ class NavigationMenuPresenter {
 
         applyHeaderInsets()
         updateMenuViewPadding()
-        updateMenuItemMargins()
+        if (horizontalChanged) {
+            mMenuView?.invalidateItemDecorations()
+        }
     }
 
     private fun applyHeaderInsets() {
@@ -183,25 +201,6 @@ class NavigationMenuPresenter {
         val menuView = mMenuView ?: return
         val topPadding = if (mHeaderLayout?.isEmpty() != false) mPaddingTopDefault else 0
         menuView.setPadding(0, topPadding, 0, mMenuPaddingBottomDefault + mInsetBottom)
-    }
-
-    private fun updateMenuItemMargins() {
-        val menuView = mMenuView ?: return
-        for (i in 0 until menuView.childCount) {
-            val child = menuView.getChildAt(i)
-            if (child !== mHeaderLayout) {
-                applyItemHorizontalMargins(child)
-            }
-        }
-    }
-
-    private fun applyItemHorizontalMargins(view: View) {
-        val lp = view.layoutParams as? ViewGroup.MarginLayoutParams ?: return
-        if (lp.leftMargin != mInsetLeft || lp.rightMargin != mInsetRight) {
-            lp.leftMargin = mInsetLeft
-            lp.rightMargin = mInsetRight
-            view.layoutParams = lp
-        }
     }
 
     private abstract class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView)
@@ -311,9 +310,6 @@ class NavigationMenuPresenter {
         }
 
         override fun onBindViewHolder(holder: ViewHolder, position: Int) {
-            if (holder !is HeaderViewHolder) {
-                applyItemHorizontalMargins(holder.itemView)
-            }
             when (val entry = mItems[position]) {
                 is DrawerMenu.Entry.Header -> {}
                 is DrawerMenu.Entry.Subheader -> {

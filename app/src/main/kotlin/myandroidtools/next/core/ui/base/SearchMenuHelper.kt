@@ -72,6 +72,10 @@ class SearchMenuHelper {
     fun detach() {
         searchDebounceJob?.cancel()
         searchDebounceJob = null
+        // Снимаем слушатель до обнуления ссылок: иначе при сворачивании SearchView
+        // в тулбаре (например, через OnBackInvokedCallback) onActionViewCollapsed()
+        // вызовет onQueryTextChange("") уже после onDestroyView(), когда view == null.
+        searchView?.setOnQueryTextListener(null)
         // Разрываем связь fragment -> MenuItem -> toolbar/menu, чтобы уничтоженное
         // View (MenuItemImpl -> MenuBuilder -> ActionMenuView -> Toolbar) не удерживалось.
         searchView = null

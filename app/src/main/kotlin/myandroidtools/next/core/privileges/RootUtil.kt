@@ -226,8 +226,11 @@ object RootUtil {
     fun runRootCommand(vararg cmd: String?): Boolean {
         if (isRootGrantedOrInit()) {
             val result = Shell.cmd(*cmd).exec()
-            if (!result.isSuccess && Shell.getCachedShell()?.isAlive != true) {
-                refreshRootAccess(force = true)
+            if (!result.isSuccess) {
+                Log.w(TAG, "runRootCommand failed (code=${result.code}): err=${result.err}")
+                if (Shell.getCachedShell()?.isAlive != true) {
+                    refreshRootAccess(force = true)
+                }
             }
             return result.isSuccess
         } else {

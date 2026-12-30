@@ -10,6 +10,7 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.MenuItem
 import android.view.View
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.core.content.ContextCompat
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 import myandroidtools.next.core.system.CrashReportHelper
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.ui.theme.UpdateStatusIndicator
 import myandroidtools.next.core.system.UpdateCheckerHelper
 import myandroidtools.next.feature.data.AppListForDataFragment
 import myandroidtools.next.feature.apps.AppManageParentFragment
@@ -240,6 +242,12 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
         val header = mNavigationView?.getHeaderView() ?: return
         header.findViewById<TextView?>(R.id.drawer_version)?.text =
             getString(R.string.drawer_version_format, BuildConfig.VERSION_NAME)
+        val drawerUpdateStatus = header.findViewById<ImageView?>(R.id.drawer_update_status)
+        UpdateStatusIndicator.bind(
+            view = drawerUpdateStatus,
+            state = UpdateCheckerHelper.indicatorState.value,
+            onHeader = true
+        )
         val channelRow = header.findViewById<View?>(R.id.drawer_channel_row)
         val drawerBadge = header.findViewById<TextView?>(R.id.drawer_channel_badge)
         ToolbarStyleHelper.bindChannelTrigger(
@@ -262,6 +270,11 @@ open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSel
                 launch {
                     RootUtil.channelFlow.collect {
                         ToolbarStyleHelper.updateChannelBadge(drawerBadge, R.drawable.ic_swap_vert_small)
+                    }
+                }
+                launch {
+                    UpdateCheckerHelper.indicatorState.collect { state ->
+                        UpdateStatusIndicator.bind(drawerUpdateStatus, state, onHeader = true)
                     }
                 }
             }

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.system.CrashReportHelper
+import myandroidtools.next.core.system.UpdateCheckerHelper
 import myandroidtools.next.core.ui.theme.LanguageUtils
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.feature.components.ComponentInspector
@@ -28,7 +29,6 @@ import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.debug.DebugPaletteBridge
 import java.io.File
 
 class MatApp : Application(), Thread.UncaughtExceptionHandler {
@@ -50,6 +50,7 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         ThemeHelper.cacheAccent(defaultPrefs)
         ManualEnableStore.init(defaultPrefs)
         RootUtil.syncChannelFromPrefs(defaultPrefs)
+        UpdateCheckerHelper.initFromPrefs(defaultPrefs)
 
         // Страховка для обновлений со старых версий: раньше иконкой лаунчера
         // управляли через setComponentEnabledSetting (MainActivity/MainDarkActivity),
@@ -86,7 +87,6 @@ class MatApp : Application(), Thread.UncaughtExceptionHandler {
         mDefaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler(this)
         registerScreenTracker()
-        DebugPaletteBridge.init(this)
     }
 
     override fun onTrimMemory(level: Int) {

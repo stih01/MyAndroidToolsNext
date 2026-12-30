@@ -210,6 +210,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
         searchFilterJob?.cancel()
         searchFilterJob = null
 
+        // Снимаем слушатель до обнуления ссылок, чтобы сворачивание SearchView в тулбаре
+        // после onDestroyView() не дёрнуло onQueryTextChange("") с view == null.
+        searchView?.setOnQueryTextListener(null)
         // Разрываем связь fragment -> MenuItem -> toolbar/menu, чтобы уничтоженное
         // View (MenuItemImpl -> MenuBuilder -> ActionMenuView -> Toolbar) не удерживалось.
         searchView = null
@@ -334,6 +337,7 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
     }
 
     protected fun triggerSearchFilter(query: String?, immediate: Boolean = false) {
+        if (view == null) return
         val normalized = query.orEmpty()
         val adapter = mAdapter ?: return
         searchFilterJob?.cancel()

@@ -3,12 +3,16 @@ package myandroidtools.next.core.system
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.TrafficStats
 import android.net.Uri
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import myandroidtools.next.BuildConfig
 import myandroidtools.next.MatApp
@@ -46,6 +50,13 @@ object UpdateCheckerHelper {
         data class Error(val reason: String) : UpdateCheckResult
     }
 
+    sealed interface UpdateIndicatorState {
+        data object None : UpdateIndicatorState
+        data object Checking : UpdateIndicatorState
+        data object UpToDate : UpdateIndicatorState
+        data class Available(val version: String) : UpdateIndicatorState
+    }
+
     private data class ParsedVersion(
         val core: List<Int>,
         val preRelease: List<String>
@@ -54,15 +65,29 @@ object UpdateCheckerHelper {
     private const val TAG = "UpdateCheckerHelper"
     private const val PREF_LAST_UPDATE_CHECK_MS = "last_update_check_ms"
     private const val PREF_SKIPPED_UPDATE_VERSION = "skipped_update_version"
-    private const val AUTO_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1000L
+    private const val PREF_CACHED_UPDATE_STATUS = "cached_update_status"
+    private const val PREF_CACHED_UPDATE_VERSION = "cached_update_version"
+    private const val STATUS_UP_TO_DATE = "up_to_date"
+    private const val STATUS_AVAILABLE = "available"
+    private const val AUTO_CHECK_INTERVAL_MS = 2L * 60L * 60L * 1000L
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 10_000
     private const val MAX_MANIFEST_BYTES = 64 * 1024
     private const val MAX_VERSION_CHARS = 32
     private const val MAX_CHANGELOG_CHARS = 4_000
 
+    private val _indicatorState = MutableStateFlow<UpdateIndicatorState>(UpdateIndicatorState.None)
+    val indicatorState: StateFlow<UpdateIndicatorState> = _indicatorState.asStateFlow()
+
     @Volatile
     private var autoCheckedInSession = false
+
+    fun initFromPrefs(
+        prefs: SharedPreferences,
+        currentVersion: String = BuildConfig.VERSION_NAME
+    ) {
+        _indicatorState.value = loadCachedState(prefs, currentVersion)
+    }
 
     fun isConfigured(): Boolean = isSafeHttpsUrl(BuildConfig.UPDATE_MANIFEST_URL)
 
@@ -99,12 +124,17 @@ object UpdateCheckerHelper {
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
         val manifestUrl = BuildConfig.UPDATE_MANIFEST_URL.trim()
         if (!isSafeHttpsUrl(manifestUrl)) {
+            _indicatorState.value = UpdateIndicatorState.None
             return@withContext UpdateCheckResult.Disabled
         }
 
         val prefs = MatApp.getPrefs(context)
+        val currentVersion = getInstalledVersionName(context)
+        val cachedState = loadCachedState(prefs, currentVersion)
+
         if (!manual) {
             if (autoCheckedInSession) {
+                _indicatorState.value = cachedState
                 return@withContext UpdateCheckResult.UpToDate
             }
             val now = System.currentTimeMillis()
@@ -112,31 +142,51 @@ object UpdateCheckerHelper {
             val elapsed = now - lastCheck
             if (lastCheck > 0L && elapsed in 0L until AUTO_CHECK_INTERVAL_MS) {
                 autoCheckedInSession = true
+                _indicatorState.value = cachedState
                 return@withContext UpdateCheckResult.UpToDate
             }
             autoCheckedInSession = true
         }
 
+        val previousState = _indicatorState.value
+            .takeUnless { it is UpdateIndicatorState.Checking }
+            ?: cachedState
+        _indicatorState.value = UpdateIndicatorState.Checking
+
         val body = try {
             fetchManifestJson(manifestUrl)
         } catch (e: CancellationException) {
+            _indicatorState.value = previousState
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "Update check failed: ${e.message}")
+            _indicatorState.value = previousState
             return@withContext UpdateCheckResult.Error(e.message ?: "Network error")
         }
 
         val info = parseManifest(body)
-            ?: return@withContext UpdateCheckResult.Error("Invalid update manifest")
+        if (info == null) {
+            _indicatorState.value = previousState
+            return@withContext UpdateCheckResult.Error("Invalid update manifest")
+        }
 
-        prefs.edit()
-            .putLong(PREF_LAST_UPDATE_CHECK_MS, System.currentTimeMillis())
-            .apply()
-
-        val currentVersion = getInstalledVersionName(context)
+        val nowMs = System.currentTimeMillis()
         if (!isVersionNewer(info.version, currentVersion)) {
+            prefs.edit()
+                .putLong(PREF_LAST_UPDATE_CHECK_MS, nowMs)
+                .putString(PREF_CACHED_UPDATE_STATUS, STATUS_UP_TO_DATE)
+                .putString(PREF_CACHED_UPDATE_VERSION, normalizeVersion(currentVersion))
+                .apply()
+            _indicatorState.value = UpdateIndicatorState.UpToDate
             return@withContext UpdateCheckResult.UpToDate
         }
+
+        prefs.edit()
+            .putLong(PREF_LAST_UPDATE_CHECK_MS, nowMs)
+            .putString(PREF_CACHED_UPDATE_STATUS, STATUS_AVAILABLE)
+            .putString(PREF_CACHED_UPDATE_VERSION, info.version)
+            .apply()
+        _indicatorState.value = UpdateIndicatorState.Available(info.version)
 
         if (!manual) {
             val skipped = prefs.getString(PREF_SKIPPED_UPDATE_VERSION, null).orEmpty()
@@ -146,6 +196,41 @@ object UpdateCheckerHelper {
         }
 
         UpdateCheckResult.UpdateAvailable(info)
+    }
+
+    private fun loadCachedState(
+        prefs: SharedPreferences,
+        currentVersion: String
+    ): UpdateIndicatorState {
+        val status = prefs.getString(PREF_CACHED_UPDATE_STATUS, null).orEmpty()
+        val cachedVersion = normalizeVersion(prefs.getString(PREF_CACHED_UPDATE_VERSION, null).orEmpty())
+        return when (status) {
+            STATUS_AVAILABLE -> {
+                if (cachedVersion.isNotEmpty() && isVersionNewer(cachedVersion, currentVersion)) {
+                    UpdateIndicatorState.Available(cachedVersion)
+                } else {
+                    prefs.edit()
+                        .remove(PREF_CACHED_UPDATE_STATUS)
+                        .remove(PREF_CACHED_UPDATE_VERSION)
+                        .apply()
+                    UpdateIndicatorState.None
+                }
+            }
+
+            STATUS_UP_TO_DATE -> {
+                if (cachedVersion.isEmpty() || !isVersionNewer(currentVersion, cachedVersion)) {
+                    UpdateIndicatorState.UpToDate
+                } else {
+                    prefs.edit()
+                        .remove(PREF_CACHED_UPDATE_STATUS)
+                        .remove(PREF_CACHED_UPDATE_VERSION)
+                        .apply()
+                    UpdateIndicatorState.None
+                }
+            }
+
+            else -> UpdateIndicatorState.None
+        }
     }
 
     private fun getInstalledVersionName(context: Context): String {

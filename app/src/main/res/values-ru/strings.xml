@@ -348,15 +348,16 @@
     <string name="update_check_button">Проверить обновления</string>
     <string name="update_checking">Проверка…</string>
     <string name="update_available_title">Доступна версия %s</string>
-    <string name="update_available_message">На GitHub доступна новая версия приложения.</string>
     <string name="update_whats_new">Что нового</string>
     <string name="update_open_github">Открыть GitHub</string>
-    <string name="update_later">Позже</string>
     <string name="update_skip_version">Пропустить</string>
     <string name="update_up_to_date">Установлена последняя версия</string>
     <string name="update_check_failed">Не удалось проверить обновления</string>
     <string name="update_not_configured">Источник обновлений ещё не настроен</string>
     <string name="update_open_failed">Не найден браузер для открытия ссылки</string>
+    <string name="update_status_checking">Проверка обновлений</string>
+    <string name="update_status_up_to_date">Установлена последняя версия</string>
+    <string name="update_status_available">Доступна новая версия</string>
 
     <string name="appearance_category">Оформление</string>
     <string name="accent_mint">Мятный</string>

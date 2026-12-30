@@ -16,7 +16,9 @@ import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import myandroidtools.next.R
@@ -38,6 +40,7 @@ import myandroidtools.next.core.ui.dialog.ReportDialogFragment
 import myandroidtools.next.core.ui.dialog.UpdateDialogFragment
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.theme.UpdateStatusIndicator
 import myandroidtools.next.core.ui.theme.showToast
 import java.io.File
 
@@ -73,6 +76,20 @@ class AboutFragment : BaseFragment(), View.OnClickListener {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         initActionbar(0, getString(R.string.about))
+
+        val updateStatusView = view.findViewById<ImageView?>(R.id.version_update_status)
+        UpdateStatusIndicator.bind(
+            view = updateStatusView,
+            state = UpdateCheckerHelper.indicatorState.value,
+            onHeader = false
+        )
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                UpdateCheckerHelper.indicatorState.collect { state ->
+                    UpdateStatusIndicator.bind(updateStatusView, state, onHeader = false)
+                }
+            }
+        }
     }
 
     override fun onAttach(context: Context) {

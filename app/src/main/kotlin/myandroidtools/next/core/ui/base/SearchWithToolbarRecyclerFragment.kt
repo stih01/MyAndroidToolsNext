@@ -43,6 +43,7 @@ open class SearchWithToolbarRecyclerFragment : RecyclerWithToolbarFragment(),
     override fun onQueryTextSubmit(query: String?): Boolean = true
 
     override fun onQueryTextChange(newText: String?): Boolean {
+        if (view == null) return true
         return searchMenuHelper.onQueryTextChange(
             newText,
             recyclerAdapter as? Filterable,
