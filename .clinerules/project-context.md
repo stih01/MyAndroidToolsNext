@@ -4,7 +4,7 @@
 Android-приложение для управления компонентами установленных приложений
 (Activities, Services, Receivers, Providers) через Shizuku, IFW или Root (libsu).
 Форк открытого кода `cn.wq.myandroidtoolspro` (перенесён в `myandroidtools.next`),
-поддерживается и дорабатывается. Версия `2.0.0`. Язык ответов и коммитов — русский.
+поддерживается и дорабатывается. Версия `2.0.1`. Язык ответов и коммитов — русский.
 
 ## Модули
 - Единственный модуль `:app` — namespace / applicationId `myandroidtools.next`.
@@ -45,7 +45,7 @@ Android-приложение для управления компонентам�
   Новые репозитории добавлять только с `content { includeGroup ... }`
 
 ## Команды и версии
-- `versionName` задаётся вручную (`2.0.0`), `versionCode` = дата `yyyyMMddHH` для release (для debug фиксированный `2100000000`).
+- `versionName` задаётся вручную (`2.0.1`), `versionCode` = дата `yyyyMMddHH` для release (для debug фиксированный `2100000000`).
 - Локально `./gradlew` не запускать: пользователь собирает и ставит APK через Build + Install в VS Code.
 
 ## Корутины

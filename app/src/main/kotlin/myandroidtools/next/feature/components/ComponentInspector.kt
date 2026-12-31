@@ -454,10 +454,10 @@ object ComponentInspector {
         context: Context,
         currentPkgName: String?
     ): MutableList<ActivityManager.RunningServiceInfo> {
-        val cmd = if (TextUtils.isEmpty(currentPkgName)) {
+        val cmd = if (currentPkgName.isNullOrEmpty()) {
             COMMAND_GET_RUNNING_SERVICE_FOR_ALL
         } else {
-            String.format(COMMAND_GET_RUNNING_SERVICE_FOR_SINGLE, currentPkgName)
+            String.format(COMMAND_GET_RUNNING_SERVICE_FOR_SINGLE, RootUtil.quoteSh(currentPkgName))
         }
 
         var result: MutableList<String?>? = null

@@ -677,8 +677,9 @@ abstract class MultiSelectionRecyclerListFragment<T : ComponentEntry>
                 val cmd =
                     "pm " + (if (target.enableTarget) "enable " else "disable ") +
                         RootUtil.quoteSh(target.componentName.flattenToString())
-                val process = ShizukuUtil.newShizukuProcess(cmd)
-                if (process.waitFor() != 0) throw Exception("Exit code " + process.exitValue())
+                val res = ShizukuUtil.runShizukuCommandForFullResult(cmd)
+                    ?: throw Exception("Shizuku command failed")
+                if (res.exitCode != 0) throw Exception("Exit code " + res.exitCode)
                 updates.add(
                     ManualEnableStore.Update(
                         target.componentName.packageName,

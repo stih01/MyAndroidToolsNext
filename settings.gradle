@@ -3,15 +3,6 @@ pluginManagement {
         google()
         mavenCentral()
         gradlePluginPortal()
-        // JitPack поднят выше зеркал: libsu/Shizuku публикуются только там
-        maven { url 'https://jitpack.io' }
-
-        // maven.rikka.app временно недоступен (DNS NXDOMAIN), закомментирован как fallback
-        // maven { url 'https://maven.rikka.app/repository/maven-public/' }
-
-        // Китайские зеркала опрашиваются только в крайнем случае
-        maven { url 'https://maven.aliyun.com/repository/public' }
-        maven { url 'https://maven.aliyun.com/repository/google' }
     }
 }
 dependencyResolutionManagement {

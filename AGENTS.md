@@ -5,7 +5,7 @@
 
 ## Паспорт проекта (кратко)
 
-- **Приложение**: MyAndroidToolsPro, версия `2.0.0`. Форк открытого кода `cn.wq.myandroidtoolspro` (пакет перенесён в `myandroidtools.next`), дорабатывается и поддерживается. Язык ответов и коммитов — **русский**.
+- **Приложение**: MyAndroidToolsPro, версия `2.0.1`. Форк открытого кода `cn.wq.myandroidtoolspro` (пакет перенесён в `myandroidtools.next`), дорабатывается и поддерживается. Язык ответов и коммитов — **русский**.
 - **Назначение**: управление компонентами установленных приложений (Activities, Services, Receivers, Providers) и их данными через **Shizuku**, **IFW** или **Root (libsu)**.
 - **Единственный модуль**: `:app`, namespace / applicationId `myandroidtools.next`. Модули `:core` и `:GridNavigationView` слиты в `:app` и удалены.
 - **Стек**: Kotlin 2.2.10 · AGP 9.3.1 · Gradle 9.7.0 · JDK 17 · Groovy DSL · minSdk 30 / targetSdk 37 / compileSdk 37 → проверки `Build.VERSION.SDK_INT` не нужны.

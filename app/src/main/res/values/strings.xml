@@ -23,7 +23,6 @@
     <string name="search">Search</string>
     <string name="save">Save</string>
     <string name="refresh">Refresh</string>
-    <string name="level">Level</string>
     <string name="hint_app_search">search by name</string>
     <string name="hint_process_search">search by pid/uid</string>
     <string name="hint_logcat_search">search by tag / pid / log</string>
@@ -51,21 +50,12 @@
     <string name="log_chip_info">Info</string>
     <string name="log_chip_warn">Warn</string>
     <string name="log_chip_error">Error</string>
-    <string name="format_save_path">Saved in %s</string>
-    <string name="need_external_storage">Don\'t find external storage!</string>
 
     <string name="query">Query</string>
     <string name="selectAll">Select/Deselect All</string>
-    <string name="pre_value">Value:</string>
     <string name="edit">Edit</string>
     <string name="trueValue" translatable="false">True</string>
     <string name="falseValue" translatable="false">False</string>
-    <string name="input_error_int">It\'s not a valid integer value.</string>
-    <string name="type">type</string>
-    <string name="name">name</string>
-    <string name="value">value</string>
-    <string name="format_type">Type: %s</string>
-    <string name="format_name">Name: %s</string>
 
     <string name="backup">Backup</string>
     <string name="backup_only_3rd_party">Only third party apps</string>
@@ -93,7 +83,6 @@
 
     <string name="installed_time">Installed</string>
     <string name="package_label">Package</string>
-    <string name="package_name">Package name:</string>
     <string name="package_name_system">System</string>
     <string name="package_name_third_party">Third-party</string>
     <string name="apk_path">APK path</string>
@@ -168,7 +157,6 @@
     <string name="backup_rename_title">Rename the backup file</string>
     <string name="backup_file_exists">A file with this name already exists.</string>
     <string name="backup_file_name_empty">The file name should not be empty</string>
-    <string name="backup_content_empty">The file content should not be empty</string>
     <string name="backup_file_rename_failed">Rename failed.</string>
     <string name="backup_file_ext_wrong">The file name must end with \".json\"</string>
     <string name="open_database_in_sdcard">Open DB file from storage</string>
@@ -187,13 +175,10 @@
 
     <!-- current -->
     <string name="current">Current</string>
-    <string name="current_accessibility_service_summary">MyAndroidTools need this to display current activity.</string>
     <string name="current_activity_title">Display Current Activity</string>
     <string name="current_fragment_title">Display Current Fragment</string>
     <string name="current_fragment_time_title">Interval Time (millisecond)</string>
     <string name="accessibility_dialog_title">Hint</string>
-    <string name="accessibility_dialog_message_enable">You have to enable the accessibility service named \"Current Activity(MAT)\" in the system settings.\r\n\r\nClick OK to enable it.</string>
-    <string name="accessibility_dialog_message_disable">You have to disable the accessibility service named \"Current Activity(MAT)\" in the system settings.\r\n\r\nClick OK to disable it.</string>
     <string name="current_activity_move_title">Move mode</string>
     <string name="current_activity_move_summary">In move mode,you can drag the floating view.</string>
     <string name="current_fragment_empty">*Not found fragment currentlly*</string>
@@ -264,7 +249,6 @@
     <string name="db_drop_table_title">Delete table</string>
     <string name="db_drop_table_message">Delete table \"%s\" and all its data?</string>
     <string name="db_row_count">%d rows</string>
-    <string name="db_table_empty">No rows</string>
     <string name="db_filter_label">Filter: %s</string>
     <string name="db_deleted">Deleted</string>
     <string name="db_row_title">Row #%d</string>

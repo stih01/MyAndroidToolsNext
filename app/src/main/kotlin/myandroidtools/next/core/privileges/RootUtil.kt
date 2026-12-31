@@ -2,7 +2,6 @@ package myandroidtools.next.core.privileges
 
 import android.content.Context
 import android.os.Looper
-import android.text.TextUtils
 import android.util.Log
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException
@@ -14,8 +13,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import myandroidtools.next.MatApp
 import myandroidtools.next.core.ui.base.BaseActivity
-import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 
@@ -212,16 +209,6 @@ object RootUtil {
         return Shell.cmd(cmd).exec().out
     }
 
-    /** Проверяет успешность выполнения команды без root (код возврата 0). */
-    fun runCommandWithoutRoot(cmd: String?): Boolean {
-        try {
-            val process = Runtime.getRuntime().exec(cmd)
-            return process.waitFor() == 0
-        } catch (_: Exception) {
-            return false
-        }
-    }
-
     /** Выполняет одну или несколько команд от имени root; возвращает `true` при успехе. */
     fun runRootCommand(vararg cmd: String?): Boolean {
         if (isRootGrantedOrInit()) {
@@ -235,50 +222,6 @@ object RootUtil {
             return result.isSuccess
         } else {
             return false
-        }
-    }
-
-    /** Выполняет команду через `su` с mount-master и возвращает объединённый stdout+stderr. */
-    fun runRootCommandForAllResultMountMaster(cmd: String?): MutableList<String?>? {
-        val suVariants = arrayOf<Array<String?>?>(
-            arrayOf("su", "-M", "-c", cmd),
-            arrayOf("su", "--mount-master", "-c", cmd),
-            arrayOf("su", "-c", cmd)
-        )
-        for (suArgs in suVariants) {
-            val output = runProcess(*suArgs!!)
-            if (output != null) {
-                Log.d(
-                    TAG,
-                    "runRootCommandForAllResultMountMaster: вариант [" + TextUtils.join(
-                        " ",
-                        suArgs
-                    ) + "] -> " + output
-                )
-                return output
-            }
-        }
-        return null
-    }
-
-    private fun runProcess(vararg args: String?): MutableList<String?>? {
-        try {
-            val process = Runtime.getRuntime().exec(args)
-            val stdout = BufferedReader(InputStreamReader(process.inputStream))
-            val stderr = BufferedReader(InputStreamReader(process.errorStream))
-            val lines: MutableList<String?> = ArrayList()
-            var line: String?
-            while ((stdout.readLine().also { line = it }) != null) {
-                lines.add(line)
-            }
-            while ((stderr.readLine().also { line = it }) != null) {
-                lines.add(line)
-            }
-            process.waitFor()
-            return lines
-        } catch (e: Exception) {
-            Log.e(TAG, "runProcess error:", e)
-            return null
         }
     }
 

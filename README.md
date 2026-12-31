@@ -1,6 +1,6 @@
 # MyAndroidTools (`myandroidtools.next`)
 
-**Версия:** `2.0.0` · **Android:** 11+ (API 30–37) · **ABI:** `arm64-v8a` · **Языки:** Русский, English
+**Версия:** `2.0.1` · **Android:** 11+ (API 30–37) · **ABI:** `arm64-v8a` · **Языки:** Русский, English
 
 Современный форк открытого проекта [wangqi060934/MyAndroidToolsPro](https://github.com/wangqi060934/MyAndroidToolsPro) для управления компонентами установленных приложений, их данными и системной диагностикой.
 
@@ -59,7 +59,7 @@ update.manifestUrl=https://example.com/update.json
 
 # English
 
-**Version:** `2.0.0` · **Android:** 11+ (API 30–37) · **ABI:** `arm64-v8a` · **Languages:** English, Russian
+**Version:** `2.0.1` · **Android:** 11+ (API 30–37) · **ABI:** `arm64-v8a` · **Languages:** English, Russian
 
 A maintained fork of the open-source [wangqi060934/MyAndroidToolsPro](https://github.com/wangqi060934/MyAndroidToolsPro) app for managing Android app components, app data, and runtime diagnostics.
 

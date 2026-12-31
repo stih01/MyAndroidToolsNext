@@ -48,28 +48,23 @@
     <string name="data_db_requires_root_hint">Для просмотра баз данных приложений (/data/data) требуются права Root. Файл .db из памяти устройства можно открыть через меню.</string>
     <string name="no_files_found">Файлы не найдены</string>
     <string name="no_apps_found">Приложения не найдены. Убедитесь, что в root-менеджере включён глобальный режим пространства имён (Global Mount Namespace).</string>
-    <string name="format_save_path">Сохранено в %s</string>
     <string name="full_or_short">Полный / краткий</string>
     <string name="hint_app_manage_search">по имени приложения/пакета</string>
     <string name="hint_app_search">поиск по имени</string>
     <string name="hint_first_time">Совет</string>
     <string name="hint_logcat_search">поиск по тегу, PID или тексту</string>
     <string name="hint_process_search">поиск по PID/UID</string>
-    <string name="input_error_int">"Недопустимое целое значение".</string>
     <string name="installed_time">Установлено</string>
-    <string name="level">Уровень</string>
     <string name="logcat">Журнал</string>
     <string name="media_not_mounted">Карта не установлена!</string>
     <string name="multi_select">Мультивыбор</string>
     <string name="multi_select_count">Выбрано: %1$d</string>
-    <string name="need_external_storage">"Нет внешних накопителей!"</string>
     <string name="ok">ОК</string>
     <string name="open">Запуск</string>
     <string name="operation_done">Выполнено!</string>
     <string name="operation_failed">Ошибка операции!</string>
     <string name="other_info">ПРОЧЕЕ</string>
     <string name="package_label">Пакет</string>
-    <string name="package_name">Имя пакета:</string>
     <string name="package_name_system">Системное</string>
     <string name="package_name_third_party">Стороннее</string>
     <string name="permission_request_failed">Нет разрешения на доступ к файлам</string>
@@ -96,7 +91,6 @@
     <string name="log_paused_status">Пауза</string>
     <string name="log_live_status">Поток</string>
     <string name="close">Закрыть</string>
-    <string name="pre_value">Значение:</string>
     <string name="process">Процессы</string>
     <string name="query">Запрос</string>
     <string name="refresh">Обновить</string>
@@ -127,7 +121,6 @@
     <string name="choose_db_from_sdcard">Выбор файла БД</string>
     <string name="create_table_statement">SQL создания таблицы</string>
     <string name="invalid_db_file">Недопустимый файл базы данных</string>
-    <string name="name">Имя</string>
     <string name="open_database_in_sdcard">Открыть файл БД с накопителя</string>
     <string name="search_component_in_all_apps">Поиск во всех приложениях</string>
     <string name="search_all_services_menu">Поиск всех сервисов</string>
@@ -138,13 +131,9 @@
     <string name="search_in_all_provider">Все провайдеры</string>
     <string name="search_in_all_receiver">Все ресиверы</string>
     <string name="search_in_all_services">Все сервисы</string>
-    <string name="type">Тип</string>
     <string name="uninstall_restore_action">Восстановить</string>
     <string name="uninstall_restore_confirm_title">Восстановить приложение?</string>
     <string name="uninstall_restore_soft_success_toast">Приложение восстановлено.</string>
-    <string name="value">Значение</string>
-    <string name="format_type">Тип: %s</string>
-    <string name="format_name">Имя: %s</string>
     <string name="view_manifest">Просмотр манифеста</string>
     <string name="Uid">UID</string>
     <string name="backup_done">Готово! Сохранено: %s</string>
@@ -169,7 +158,6 @@
     <string name="disable_self_confirm_message">Приложение %1$s (%2$s) будет немедленно отключено и закрыто. Включить его обратно можно будет только через системные настройки или ADB.</string>
     <string name="accessibility_dialog_title">Совет</string>
     <string name="current">Текущие</string>
-    <string name="current_accessibility_service_summary">Это нужно MyAndroidTools для показа текущей активности.</string>
     <string name="current_activity_move_summary">Возможность перемещать информационное окно.</string>
     <string name="current_activity_move_title">Режим перемещения</string>
     <string name="current_activity_summary_root">Необходим корневой доступ</string>
@@ -179,12 +167,6 @@
     <string name="current_fragment_time_title">Интервал времени (миллисекунды)</string>
     <string name="current_fragment_title">Показ текущего фрагмента</string>
     <string name="floating_permission_hint">Вы должны предоставить разрешение, позволяющее этому приложению отображение поверх других приложений.</string>
-    <string name="accessibility_dialog_message_disable">"Вы должны отключить службу доступа с именем «Текущая активность (MAT)» в системных настройках.
-
-Нажмите «ОК» для продолжения."</string>
-    <string name="accessibility_dialog_message_enable">"Вы должны включить службу доступа с именем «Текущая активность (MAT)» в системных настройках.
-
-Нажмите «ОК» для продолжения."</string>
     <string name="textsize">Размер текста</string>
     <string name="parent_directory">Родительский каталог</string>
     <string name="usage_permission_hint">Вам необходимо предоставить разрешение на доступ к данным об использовании приложений.</string>
@@ -240,7 +222,6 @@
     <string name="db_drop_table_title">Удалить таблицу</string>
     <string name="db_drop_table_message">Удалить таблицу «%s» и все её данные?</string>
     <string name="db_row_count">%d строк</string>
-    <string name="db_table_empty">Нет записей</string>
     <string name="db_filter_label">Фильтр: %s</string>
     <string name="db_deleted">Удалено</string>
     <string name="db_row_title">Строка #%d</string>
@@ -262,7 +243,6 @@
     <string name="db_parent_dir_label">.. (родительский каталог)</string>
 
     <!-- Резервное копирование и восстановление -->
-    <string name="backup_content_empty">Содержимое файла пусто</string>
     <string name="backup_file_ext_wrong">Имя файла должно оканчиваться на «.json»</string>
     <string name="failed_to_load_backup_file">Не удалось загрузить файл резервной копии</string>
     <string name="hint_delete_empty_backup_file">В этом файле не найдено ни одного компонента. Удалить файл?</string>
