@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "MyAndroidToolsPro"
+rootProject.name = "MyAndroidToolsNext"
 include ':app'
