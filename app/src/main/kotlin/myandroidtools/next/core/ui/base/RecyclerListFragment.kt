@@ -15,7 +15,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.list.DividerItemDecoration
 import myandroidtools.next.core.ui.list.RecyclerListView
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 open class RecyclerListFragment : Fragment() {
     var recyclerAdapter: RecyclerView.Adapter<*>? = null

@@ -21,7 +21,7 @@ import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job

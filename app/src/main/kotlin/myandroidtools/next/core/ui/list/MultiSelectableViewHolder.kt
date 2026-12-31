@@ -6,7 +6,7 @@ import android.view.View.OnLongClickListener
 import androidx.core.graphics.drawable.toDrawable
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 abstract class MultiSelectableViewHolder(itemView: View) :
     RecyclerView.ViewHolder(itemView), OnLongClickListener, View.OnClickListener {

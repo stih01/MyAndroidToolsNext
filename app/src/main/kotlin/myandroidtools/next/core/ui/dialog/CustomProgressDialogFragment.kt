@@ -13,7 +13,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import java.lang.ref.WeakReference
 import java.util.WeakHashMap
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 class CustomProgressDialogFragment : DialogFragment() {
     private var dismissRequested = false

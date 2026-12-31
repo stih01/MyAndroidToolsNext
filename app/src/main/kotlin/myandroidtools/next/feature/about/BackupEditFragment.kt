@@ -35,9 +35,9 @@ import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.util.UiUtils
+import myandroidtools.next.core.ui.util.showToast
 import java.io.File
 import java.util.Locale
 

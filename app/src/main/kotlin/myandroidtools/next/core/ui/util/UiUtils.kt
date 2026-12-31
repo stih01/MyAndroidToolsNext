@@ -1,4 +1,4 @@
-package myandroidtools.next.core.ui.theme
+package myandroidtools.next.core.ui.util
 
 import android.app.Activity
 import android.content.ClipData

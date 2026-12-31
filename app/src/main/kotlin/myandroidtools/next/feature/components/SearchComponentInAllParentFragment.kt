@@ -37,8 +37,8 @@ import myandroidtools.next.core.ui.base.BaseFragment
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.FirstToastDialog
 import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.util.showToast
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread

@@ -12,7 +12,7 @@ import androidx.fragment.app.DialogFragment
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
 import myandroidtools.next.core.data.ComponentBackupManager
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

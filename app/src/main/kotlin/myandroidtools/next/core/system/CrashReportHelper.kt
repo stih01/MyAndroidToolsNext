@@ -30,9 +30,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import myandroidtools.next.core.privileges.ShizukuUtil
-import myandroidtools.next.core.ui.theme.LanguageUtils
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 /**
  * Хранение, форматирование и отправка локальных отчётов о сбоях и обратной связи.

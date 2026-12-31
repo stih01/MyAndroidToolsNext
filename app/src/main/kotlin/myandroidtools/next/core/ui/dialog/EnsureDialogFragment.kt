@@ -6,7 +6,7 @@ import androidx.annotation.StringRes
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.DialogFragment
 import myandroidtools.next.R
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 /**
  * Диалог подтверждения деструктивного или важного действия.

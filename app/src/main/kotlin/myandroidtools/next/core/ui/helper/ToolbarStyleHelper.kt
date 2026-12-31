@@ -1,5 +1,6 @@
-package myandroidtools.next.core.ui.theme
+package myandroidtools.next.core.ui.helper
 
+import myandroidtools.next.core.ui.util.UiUtils
 import android.app.Activity
 import android.content.Context
 import android.content.pm.PackageManager

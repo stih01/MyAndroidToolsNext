@@ -30,7 +30,7 @@ import androidx.viewpager.widget.ViewPager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch

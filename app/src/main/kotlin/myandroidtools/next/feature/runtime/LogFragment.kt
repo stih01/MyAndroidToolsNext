@@ -32,9 +32,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.privileges.ShizukuUtil
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.util.UiUtils
+import myandroidtools.next.core.ui.util.showToast
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CancellationException

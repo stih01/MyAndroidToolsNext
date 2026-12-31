@@ -31,8 +31,8 @@ import java.io.File
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.UiUtils
+import myandroidtools.next.core.ui.util.showToast
 
 class TableListFragment : SearchWithToolbarRecyclerFragment() {
     private var mAdapter: TableAdapter? = null

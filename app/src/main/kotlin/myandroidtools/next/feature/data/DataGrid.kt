@@ -18,7 +18,7 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.withClip
 import androidx.core.util.size
 import myandroidtools.next.R
-import myandroidtools.next.core.ui.theme.UiUtils.getColorFromAttr
+import myandroidtools.next.core.ui.util.UiUtils.getColorFromAttr
 import kotlin.math.ceil
 import kotlin.math.max
 

@@ -35,7 +35,7 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.privileges.ShizukuUtil
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import com.topjohnwu.superuser.Shell
 import java.io.File
 import java.io.FileOutputStream

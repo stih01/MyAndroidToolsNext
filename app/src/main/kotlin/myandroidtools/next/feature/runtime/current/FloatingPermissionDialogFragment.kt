@@ -8,7 +8,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.os.BundleCompat
 import androidx.fragment.app.DialogFragment
 import myandroidtools.next.R
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 
 class FloatingPermissionDialogFragment : DialogFragment() {
     override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {

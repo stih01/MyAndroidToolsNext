@@ -28,7 +28,7 @@ import myandroidtools.next.core.ui.list.AbstractComponentAdapter
 import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
 import myandroidtools.next.core.ui.list.MultiSelectionUtils
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import java.util.Objects
 
 /**

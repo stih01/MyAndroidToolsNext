@@ -19,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.system.CrashReportHelper
 import myandroidtools.next.core.system.UpdateCheckerHelper
-import myandroidtools.next.core.ui.theme.LanguageUtils
+import myandroidtools.next.core.system.LanguageUtils
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.feature.components.ComponentInspector
 import kotlin.concurrent.thread

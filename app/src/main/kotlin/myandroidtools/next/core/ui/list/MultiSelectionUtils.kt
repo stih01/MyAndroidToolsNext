@@ -8,8 +8,8 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ActionMode
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.list.RecyclerListView.OnRecyclerItemClickListener
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.util.UiUtils
 
 object MultiSelectionUtils {
     @JvmStatic

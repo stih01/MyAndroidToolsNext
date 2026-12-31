@@ -9,7 +9,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.model.ReceiverWithActionEntry
 import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import java.util.Locale
 
 abstract class AbstractComponentAdapter<T : ComponentEntry?>(context: Context) :

@@ -33,7 +33,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.privileges.ShizukuUtil
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers

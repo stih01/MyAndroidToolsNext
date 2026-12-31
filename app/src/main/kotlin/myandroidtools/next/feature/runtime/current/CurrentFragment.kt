@@ -27,7 +27,7 @@ import myandroidtools.next.MatApp
 import myandroidtools.next.R
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment.Companion.newInstance
 import myandroidtools.next.core.ui.base.BaseFragment
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 
 class CurrentFragment : BaseFragment(), View.OnClickListener,
     CompoundButton.OnCheckedChangeListener {

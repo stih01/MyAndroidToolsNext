@@ -5,8 +5,8 @@ import android.os.Bundle
 import android.view.Menu
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
-import myandroidtools.next.core.ui.theme.LanguageUtils
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
+import myandroidtools.next.core.system.LanguageUtils
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
 import myandroidtools.next.MatApp
 
 open class BaseActivity : AppCompatActivity() {

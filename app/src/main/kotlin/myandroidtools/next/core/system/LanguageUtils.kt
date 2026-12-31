@@ -1,4 +1,4 @@
-package myandroidtools.next.core.ui.theme
+package myandroidtools.next.core.system
 
 import android.content.SharedPreferences
 import android.content.res.Resources

@@ -1,5 +1,6 @@
-package myandroidtools.next.core.ui.theme
+package myandroidtools.next.core.ui.helper
 
+import myandroidtools.next.core.ui.util.UiUtils
 import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.content.res.ColorStateList

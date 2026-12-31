@@ -27,7 +27,7 @@ import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.theme.TabStyleHelper
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import myandroidtools.next.core.system.ApkIconLoader
 import myandroidtools.next.core.data.DBHelper
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance

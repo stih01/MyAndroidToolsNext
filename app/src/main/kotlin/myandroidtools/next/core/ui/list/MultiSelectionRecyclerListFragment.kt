@@ -31,9 +31,9 @@ import myandroidtools.next.core.privileges.IfwUtil.IfwEntry
 import myandroidtools.next.core.privileges.IfwUtil.loadAllIfwFile
 import myandroidtools.next.core.privileges.ShizukuUtil
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.util.UiUtils
+import myandroidtools.next.core.ui.util.showToast
 import myandroidtools.next.core.model.ComponentEntry
 import myandroidtools.next.core.model.ReceiverWithActionEntry
 import myandroidtools.next.core.model.ServiceEntry

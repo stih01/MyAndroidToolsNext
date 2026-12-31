@@ -14,7 +14,7 @@ import androidx.fragment.app.DialogFragment
 import myandroidtools.next.R
 import myandroidtools.next.core.system.UpdateCheckerHelper
 import myandroidtools.next.core.system.UpdateCheckerHelper.UpdateInfo
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import kotlin.math.ceil
 
 /**

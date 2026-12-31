@@ -35,7 +35,7 @@ import myandroidtools.next.core.data.ComponentBackupManager
 import myandroidtools.next.core.data.ComponentBackupManager.BackupFileMeta
 import myandroidtools.next.core.data.ComponentBackupManager.Mechanism
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date

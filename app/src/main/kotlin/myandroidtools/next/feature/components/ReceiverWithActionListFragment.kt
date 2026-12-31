@@ -41,7 +41,7 @@ import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.data.ManualEnableStore
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 class ReceiverWithActionListFragment :
     MultiSelectionRecyclerListFragment<ReceiverWithActionEntry>() {

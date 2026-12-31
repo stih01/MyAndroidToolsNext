@@ -32,7 +32,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.base.BaseFragment
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import myandroidtools.next.feature.data.DataGrid.OnLongPressListener
 import myandroidtools.next.feature.data.DataGrid.OnSelectChangedListener
 import kotlinx.coroutines.CancellationException
@@ -43,7 +43,7 @@ import kotlinx.coroutines.withContext
 import kotlin.math.ceil
 import myandroidtools.next.core.ui.dialog.EnsureDialogFragment
 import myandroidtools.next.core.data.DataFileHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 class TableSingleFragment : BaseFragment(), MenuProvider {
     private var progressContainer: View? = null

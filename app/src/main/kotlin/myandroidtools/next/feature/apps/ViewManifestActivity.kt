@@ -24,8 +24,8 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.util.UiUtils
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -128,7 +128,7 @@ class ViewManifestActivity : BaseActivity() {
 
         packageName = intent.extras?.getString("packageName")
 
-        setContentView(R.layout.activity_view_manifest2)
+        setContentView(R.layout.activity_view_manifest)
         val rootView = findViewById<View>(R.id.manifest_root)
         val statusBarSpacer = findViewById<View>(R.id.status_bar_inset)
         val headerContainer = findViewById<View>(R.id.manifest_header_container)

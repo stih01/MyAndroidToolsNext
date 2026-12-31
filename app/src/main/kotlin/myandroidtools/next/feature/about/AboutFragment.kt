@@ -39,9 +39,9 @@ import myandroidtools.next.core.ui.dialog.CustomProgressDialogFragment
 import myandroidtools.next.core.ui.dialog.ReportDialogFragment
 import myandroidtools.next.core.ui.dialog.UpdateDialogFragment
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.core.ui.theme.UpdateStatusIndicator
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.UiUtils
+import myandroidtools.next.core.ui.helper.UpdateStatusIndicator
+import myandroidtools.next.core.ui.util.showToast
 import java.io.File
 
 class AboutFragment : BaseFragment(), View.OnClickListener {

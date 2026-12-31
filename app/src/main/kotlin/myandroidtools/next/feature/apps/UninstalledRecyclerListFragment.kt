@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 import com.topjohnwu.superuser.Shell
 import myandroidtools.next.core.privileges.RootUtil
 import myandroidtools.next.core.privileges.ShizukuUtil
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import myandroidtools.next.feature.components.ComponentInspector
 import java.io.File
 

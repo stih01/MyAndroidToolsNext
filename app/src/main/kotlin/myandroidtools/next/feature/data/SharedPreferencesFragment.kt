@@ -32,7 +32,7 @@ import androidx.recyclerview.widget.RecyclerView
 import myandroidtools.next.R
 import myandroidtools.next.core.ui.list.ListQueryFilter
 import myandroidtools.next.core.ui.base.SearchWithToolbarRecyclerFragment
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -46,7 +46,7 @@ import java.io.IOException
 import java.util.Locale
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 class SharedPreferencesFragment : SearchWithToolbarRecyclerFragment() {
     private var mAdapter: SPrefsAdapter? = null

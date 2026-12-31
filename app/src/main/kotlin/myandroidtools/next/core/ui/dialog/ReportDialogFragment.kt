@@ -28,7 +28,7 @@ import myandroidtools.next.core.system.CrashReportHelper
 import myandroidtools.next.core.system.CrashReportHelper.FeedbackInvalidReason
 import myandroidtools.next.core.system.CrashReportHelper.ReportType
 import myandroidtools.next.core.system.CrashReportHelper.SubmitLimitStatus
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 
 /**
  * Единый диалог-конструктор для отправки отчёта об автоматическом сбое ([ReportType.CRASH])

@@ -31,7 +31,7 @@ import myandroidtools.next.core.ui.list.MultiSelectableViewHolder
 import myandroidtools.next.core.ui.list.MultiSelectionUtils
 import myandroidtools.next.core.ui.theme.TabStyleHelper
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 import java.io.File
 import java.util.UUID
 import kotlin.concurrent.thread

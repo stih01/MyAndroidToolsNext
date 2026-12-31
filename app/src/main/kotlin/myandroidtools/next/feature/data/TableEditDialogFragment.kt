@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import myandroidtools.next.core.data.DataFileHelper
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 
 /**
  * Диалог добавления, редактирования или клонирования строки таблицы SQLite.

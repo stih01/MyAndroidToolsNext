@@ -25,7 +25,7 @@ import myandroidtools.next.R
 import myandroidtools.next.core.data.DBHelper.Companion.getInstance
 import myandroidtools.next.core.ui.list.FilterableListAdapter
 import myandroidtools.next.core.ui.list.ListQueryFilter
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.showToast
 import myandroidtools.next.feature.runtime.current.FloatingPermissionDialogFragment
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers

@@ -41,8 +41,8 @@ import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment
 import myandroidtools.next.core.ui.list.MultiSelectionRecyclerListFragment.ActionModeLefecycleCallback
 import myandroidtools.next.core.ui.theme.SoftTabBar
 import myandroidtools.next.core.ui.theme.TabStyleHelper
-import myandroidtools.next.core.ui.theme.UiUtils
-import myandroidtools.next.core.ui.theme.showToast
+import myandroidtools.next.core.ui.util.UiUtils
+import myandroidtools.next.core.ui.util.showToast
 import myandroidtools.next.feature.components.ActivityRecyclerListFragment
 import myandroidtools.next.feature.components.ProviderRecyclerListFragment
 import myandroidtools.next.feature.components.ReceiverRecyclerListFragment

@@ -26,8 +26,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import myandroidtools.next.core.system.CrashReportHelper
 import myandroidtools.next.core.ui.theme.ThemeHelper
-import myandroidtools.next.core.ui.theme.ToolbarStyleHelper
-import myandroidtools.next.core.ui.theme.UpdateStatusIndicator
+import myandroidtools.next.core.ui.helper.ToolbarStyleHelper
+import myandroidtools.next.core.ui.helper.UpdateStatusIndicator
 import myandroidtools.next.core.system.UpdateCheckerHelper
 import myandroidtools.next.feature.data.AppListForDataFragment
 import myandroidtools.next.feature.apps.AppManageParentFragment
@@ -47,7 +47,7 @@ import kotlin.concurrent.thread
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.core.data.DataFileHelper
 import myandroidtools.next.core.privileges.RootUtil
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 open class MainActivity : BaseActivity(), GridNavigationView.OnNavigationItemSelectedListener {
     private var mDrawerLayout: DrawerLayout? = null

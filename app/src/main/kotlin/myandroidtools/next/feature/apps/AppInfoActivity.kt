@@ -5,7 +5,7 @@ import android.view.View
 import myandroidtools.next.core.ui.theme.ThemeHelper
 import myandroidtools.next.core.ui.base.BaseActivity
 import myandroidtools.next.R
-import myandroidtools.next.core.ui.theme.UiUtils
+import myandroidtools.next.core.ui.util.UiUtils
 
 class AppInfoActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
